@@ -492,7 +492,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
         (long)self.queryGen,(long)self.droppedCallbacks,(unsigned long)self.members.count,self.maskSummary?:@"未探"];
     if(self.memberSource.length)[t appendFormat:@"成员来源: %@（备用数据源，非全量）\n",self.memberSource];
     if(self.rateLimited&&!self.members.count)
-        [t appendString:@"结论: 疑似限流（web+native 双通道均被拒 -11001/20003），成员接口被服务端拒绝，非代码丢弃\n"];
+        [t appendString:@"结论: 探针试满全部组合仍无成员数据（各组合状态见上方），备用数据源亦无数据\n"];
     else if(!self.members.count&&self.total.longLongValue>0)
         [t appendString:@"成员为0原因: 接口未返回成员行（见上方探针/club_user_list状态），非全部加载完成\n"];
     UIPasteboard.generalPasteboard.string=t;
@@ -504,7 +504,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     [self.view endEditing:YES];
     self.statusLabel.text=@"正在解析主播…";
     self.members=[NSMutableArray new]; self.diag=[NSMutableArray new]; self.fieldKeys=[NSMutableArray new]; self.rawTotal=0; self.dedupDropped=0;
-    self.queryGen++; self.droppedCallbacks=0; self.emptyRetried=NO; self.awaitingRetry=NO; self.rateLimited=NO; self.offset=0; self.hasMore=YES; self.loading=NO; self.probed=NO; self.autoLimit=2000; self.pausedByLimit=NO; self.lastPageRaw=0; [self.backfillTried removeAllObjects]; [self.backfillQueue removeAllObjects]; self.bestPath=nil; self.bestParams=nil; self.bestType=@"1"; self.bestSource=@"1"; self.bestChannel=@"web"; self.maskSummary=@""; self.memberSource=@""; self.fallbackTried=NO;
+    self.queryGen++; self.droppedCallbacks=0; self.emptyRetried=NO; self.awaitingRetry=NO; self.rateLimited=NO; self.offset=0; self.hasMore=YES; self.loading=NO; self.probed=NO; self.autoLimit=2000; self.pausedByLimit=NO; self.lastPageRaw=0; [self.backfillTried removeAllObjects]; [self.backfillQueue removeAllObjects]; self.bestPath=nil; self.bestParams=nil; self.bestType=@"1"; self.bestSource=@"1"; self.bestChannel=@"native"; self.maskSummary=@""; self.memberSource=@""; self.fallbackTried=NO;
     self.total=self.litCount=self.todayNew=nil; self.clubName=@""; [self renderStats]; [self.tableView reloadData];
     self.service=[DyyinFansService new];
     __weak typeof(self) weak=self;
@@ -652,10 +652,9 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
             if(ACValidClubName(cached)){ self.clubName=cached; [self renderStats]; }
         }@catch(__unused NSException *e){}
     }
-    __weak typeof(self) weak=self; NSInteger gen=self.queryGen;
+    __weak typeof(self) weak=self;
     [self webGet:@"/webcast/fansclub/homepage/" params:[self webParams:@{}] reply:^(id body,NSError *error){
         dispatch_async(dispatch_get_main_queue(),^{
-            if(gen!=weak.queryGen){weak.droppedCallbacks++;return;} // 只丢明确过期的旧代次回调
             id hdata=[body isKindOfClass:NSDictionary.class]?body[@"data"]:nil;
             id ci=[hdata isKindOfClass:NSDictionary.class]?hdata[@"club_info"]:nil;
             [weak.diag addObject:[NSString stringWithFormat:@"homepage:%@",[weak statusOf:body error:error]]];
@@ -743,23 +742,24 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     return @{@"rows":@(rows),@"unName":@(unName),@"unHandle":@(unHandle),@"mystery":mystery};
 }
 - (void)probeMask{
-    // 1.0 脱敏探针：web 接口（live.douyin.com + web 参数）为主通道，native 作兜底；
-    // 依次试 type/source/通道，选未打码最多者分页
+    // 1.0 脱敏探针（00:13 版行为）：依次试 type/source/通道，选未打码比例最高者分页
+    // 回退 00:13 版探针：native 组合在前、web 在后，试满全部组合按未打码比例选最优，
+    // 不因单个 -11001/20003 提前停探或跳过同通道剩余组合。
     NSArray *variants=@[
-        @{@"label":@"web t1 s1",@"type":@"1",@"source":@"1",@"channel":@"web"},
-        @{@"label":@"web t0 s1",@"type":@"0",@"source":@"1",@"channel":@"web"},
-        @{@"label":@"web t3 s1",@"type":@"3",@"source":@"1",@"channel":@"web"},
-        @{@"label":@"native t0 s1",@"type":@"0",@"source":@"1",@"channel":@"native"},
         @{@"label":@"native t1 s1",@"type":@"1",@"source":@"1",@"channel":@"native"},
+        @{@"label":@"native t0 s1",@"type":@"0",@"source":@"1",@"channel":@"native"},
         @{@"label":@"native t3 s1",@"type":@"3",@"source":@"1",@"channel":@"native"},
         @{@"label":@"native t1 s0",@"type":@"1",@"source":@"0",@"channel":@"native"},
         @{@"label":@"native t1 s2",@"type":@"1",@"source":@"2",@"channel":@"native"},
         @{@"label":@"native t1 无source",@"type":@"1",@"source":@"",@"channel":@"native"},
+        @{@"label":@"web t1 s1",@"type":@"1",@"source":@"1",@"channel":@"web"},
+        @{@"label":@"web t0 s1",@"type":@"0",@"source":@"1",@"channel":@"web"},
+        @{@"label":@"web t3 s1",@"type":@"3",@"source":@"1",@"channel":@"web"},
     ];
     self.statusLabel.text=@"正在探脱敏变体…";
-    __weak typeof(self) weak=self; NSInteger gen=self.queryGen;
+    __weak typeof(self) weak=self;
     __block NSInteger idx=0; __block id bestBody=nil; __block NSDictionary *bestVar=nil; __block double bestScore=-1;
-    NSMutableSet *rejectedChannels=[NSMutableSet new]; // 被服务端拒绝的通道（web/native 分开记）
+    __block NSInteger rejectedCount=0; // 仅诊断计数，不停探、不跳组合
     NSMutableArray *holder=[NSMutableArray new];
     void (^finish)(void)=^{
         if(bestVar){ weak.bestType=bestVar[@"type"]; weak.bestSource=bestVar[@"source"]; weak.bestChannel=bestVar[@"channel"]; }
@@ -777,12 +777,10 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
         [holder removeAllObjects];
     };
     void (^step)(void)=^{
-        // 跳过已被拒绝通道的剩余组合；web+native 都被拒才判定限流停探
-        while(idx<(NSInteger)variants.count&&[rejectedChannels containsObject:variants[idx][@"channel"]])idx++;
         if(idx>=(NSInteger)variants.count){
-            if(rejectedChannels.count>=2&&!bestBody){
+            if(rejectedCount>0&&!bestBody){
                 weak.rateLimited=YES;
-                [weak.diag addObject:@"web+native 双通道均被拒绝，判定限流停止探针"];
+                [weak.diag addObject:@"探针试满全部组合仍无成员数据（被拒组合见上方）"];
             }
             finish(); return;
         }
@@ -790,7 +788,6 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
         NSDictionary *params=@{@"type":v[@"type"],@"source":v[@"source"],@"offset":@0,@"count":@100};
         [weak webGet:@"/webcast/fansclub/club_user_list/" params:params channel:v[@"channel"] reply:^(id body,NSError *error){
             dispatch_async(dispatch_get_main_queue(),^{
-                if(gen!=weak.queryGen){weak.droppedCallbacks++;return;}
                 NSDictionary *sc=[weak maskScore:body];
                 NSInteger rows=[sc[@"rows"] integerValue],un=[sc[@"unName"] integerValue],uh=[sc[@"unHandle"] integerValue];
                 NSMutableArray *ms=[NSMutableArray new];
@@ -799,17 +796,11 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
                 [weak.diag addObject:[NSString stringWithFormat:@"探针 %@:%@/%ld 未打码名%ld 号%ld mystery_man{%@}",
                     v[@"label"],st,(long)rows,(long)un,(long)uh,[ms componentsJoinedByString:@","]]];
                 if([st isEqual:@"err-11001"]||[st isEqual:@"-11001"]||[st isEqual:@"20003"]||[st isEqual:@"err20003"]){
-                    // 单通道被拒不等于全限流：记下该通道，跳过其剩余组合，继续试另一通道；
-                    // 双通道都拒才在 step 顶部判定限流停探
-                    [rejectedChannels addObject:v[@"channel"]];
-                    [weak.diag addObject:[NSString stringWithFormat:@"探针 %@ 通道被拒（%@），跳过该通道剩余组合，继续试另一通道",v[@"channel"],st]];
-                    ((void (^)(void))holder.firstObject)();
-                    return;
+                    rejectedCount++; // 只计数，继续试满剩余组合（00:13 版行为）
                 }
                 double score=rows>0?(un*2.0+uh)/(rows*3.0):0; // 按未打码比例打分，行少但全未打码不吃亏
                 if(rows>0&&score>bestScore){bestScore=score;bestBody=body;bestVar=v;}
                 weak.statusLabel.text=[NSString stringWithFormat:@"探脱敏 %ld/%lu · %@ 未打码 %ld/%ld",(long)idx,(unsigned long)variants.count,v[@"label"],(long)un,(long)rows];
-                if(rows>0&&un*2>=rows){ finish(); return; } // 过半未打码直接用
                 ((void (^)(void))holder.firstObject)();
             });
         }];
@@ -843,7 +834,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
 - (void)tryParamVariantsThenFallback{
     if(self.fallbackTried){ [self fallbackFailed]; return; }
     self.fallbackTried=YES;
-    __weak typeof(self) weak=self; NSInteger gen=self.queryGen;
+    __weak typeof(self) weak=self;
     NSMutableArray *steps=[NSMutableArray new];
     // 参数变体：解析主播已拿到 sec_uid 时，club_user_list 带 sec_anchor_id 各试一次（web/native）；
     // anchor_open_id 解析结果里没有，不试。证据：仓内守护名单参数含 sec_anchor_id。
@@ -874,7 +865,6 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
         weak.statusLabel.text=[NSString stringWithFormat:@"成员接口被拒，尝试备用数据源 %@…",item[@"label"]];
         [weak webGet:item[@"path"] params:item[@"params"] channel:item[@"channel"] reply:^(id body,NSError *error){
             dispatch_async(dispatch_get_main_queue(),^{
-                if(gen!=weak.queryGen){weak.droppedCallbacks++;return;}
                 NSString *st=[weak statusOf:body error:error];
                 NSMutableArray *found=[NSMutableArray new]; NSInteger raw=0;
                 if([item[@"source"] length]){
@@ -930,11 +920,10 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
 - (void)loadMembers{
     if(self.loading||!self.hasMore||self.pausedByLimit)return;
     self.loading=YES;
-    __weak typeof(self) weak=self; NSInteger gen=self.queryGen;
+    __weak typeof(self) weak=self;
     NSDictionary *params=[self webParams:@{@"type":self.bestType?:@"1",@"source":self.bestSource?:@"1",@"offset":@(self.offset),@"count":@100}];
     [self webGet:@"/webcast/fansclub/club_user_list/" params:params channel:self.bestChannel?:@"auto" reply:^(id body,NSError *error){
         dispatch_async(dispatch_get_main_queue(),^{
-            if(gen!=weak.queryGen){weak.droppedCallbacks++;return;}
             NSInteger raw=0;
             NSMutableArray *found=body&&!error?[weak extract:body rawCount:&raw]:[NSMutableArray new];
             [weak.diag addObject:[NSString stringWithFormat:@"club_user_list:%@/%ld",
@@ -942,12 +931,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
             [weak.members addObjectsFromArray:found];
             weak.offset+=raw; weak.loading=NO;
             weak.hasMore=raw>=50; weak.lastPageRaw=raw; weak.lastOK=body&&!error;
-            NSString *lst=[weak statusOf:body error:error];
-            if([lst isEqual:@"err-11001"]||[lst isEqual:@"-11001"]||[lst isEqual:@"20003"]||[lst isEqual:@"err20003"]){
-                weak.rateLimited=YES; weak.hasMore=NO;
-                if(!weak.members.count)weak.awaitingRetry=YES;
-                [weak.diag addObject:@"分页遇限流码停止拉取，等待点按重试"];
-            } else if(!weak.members.count&&raw==0&&weak.total.longLongValue>0){
+            if(!weak.members.count&&raw==0&&weak.total.longLongValue>0){
                 weak.hasMore=NO; weak.awaitingRetry=YES;
                 [weak.diag addObject:@"club_user_list返回0行但总成员>0，等待点按重试"];
             }
