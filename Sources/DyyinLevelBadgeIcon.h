@@ -8,3 +8,5 @@ UIImage *DyyinLevelBadgeImage(NSInteger level);
 // 找不到 Lv. 时追加到末尾；等级 >75 保留文字（图标封顶 75，避免数字不实）。
 // 无徽章图（等级 <1 无真实等级）时返回带 font/color 的纯文本富文本，不冒充图标。
 NSAttributedString *DyyinLevelBadgeAttributedText(NSString *text, NSInteger level, UIFont *font, UIColor *color);
+// 样式页预览专用：不受星牌查询开关影响，始终显示图标以便调样式。
+NSAttributedString *DyyinLevelBadgePreviewAttributedText(NSString *text, NSInteger level, UIFont *font, UIColor *color);

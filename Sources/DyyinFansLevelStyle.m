@@ -23,9 +23,12 @@ NSDictionary *DyyinFansLevelStyle(void) {
 @interface DyyinFansLevelLabel ()
 @property(nonatomic) CGFloat capsuleScale;
 @property(nonatomic) UIActivityIndicatorView *loadingIndicator;
+- (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style preview:(BOOL)preview;
 @end
 @implementation DyyinFansLevelLabel
-- (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style {
+- (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style { [self configureLevel:level style:style preview:NO]; }
+- (void)configureLevelPreview:(NSNumber *)level style:(NSDictionary *)style { [self configureLevel:level style:style preview:YES]; }
+- (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style preview:(BOOL)preview {
     [self.loadingIndicator stopAnimating];
     [self.loadingIndicator removeFromSuperview];
     self.loadingIndicator = nil;
@@ -37,8 +40,10 @@ NSDictionary *DyyinFansLevelStyle(void) {
     self.backgroundColor = [style[@"fillEnabled"] boolValue] ? DyyinColorFromHex(style[@"fill"], UIColor.clearColor) : UIColor.clearColor;
     if (level && level.integerValue >= 0) {
         self.hidden = NO;
-        self.attributedText = DyyinLevelBadgeAttributedText([@"Lv." stringByAppendingString:level.stringValue],
-            level.integerValue, self.font, self.textColor);
+        NSString *levelText = [@"Lv." stringByAppendingString:level.stringValue];
+        self.attributedText = preview
+            ? DyyinLevelBadgePreviewAttributedText(levelText, level.integerValue, self.font, self.textColor)
+            : DyyinLevelBadgeAttributedText(levelText, level.integerValue, self.font, self.textColor);
     } else {
         self.text = nil;
         self.attributedText = nil;
@@ -94,7 +99,7 @@ NSDictionary *DyyinFansLevelStyle(void) {
     self.title = @"等级胶囊样式";
     self.draft = [DyyinFansLevelStyle() mutableCopy];
     self.badge = [DyyinFansLevelLabel new];
-    [self.badge configureLevel:@32 style:self.draft];
+    [self.badge configureLevelPreview:@32 style:self.draft];
     DyyinStyleController(self);
     self.tableView.backgroundColor = DyyinBackground();
     self.tableView.rowHeight = UITableViewAutomaticDimension;
@@ -174,7 +179,7 @@ NSDictionary *DyyinFansLevelStyle(void) {
 - (void)sizeChanged:(UISlider *)slider {
     NSString *key = slider.tag == 0 ? @"capsuleScale" : @"fontScale";
     self.draft[key] = @(round(slider.value * 100) / 100);
-    [self.badge configureLevel:@32 style:self.draft];
+    [self.badge configureLevelPreview:@32 style:self.draft];
     NSIndexPath *path = [NSIndexPath indexPathForRow:slider.tag inSection:1];
     UITableViewCell *cell = [self.tableView cellForRowAtIndexPath:path];
     UILabel *label = (UILabel *)[cell.contentView viewWithTag:701];
@@ -185,7 +190,7 @@ NSDictionary *DyyinFansLevelStyle(void) {
     [tableView deselectRowAtIndexPath:path animated:YES];
     if (path.section == 2) {
         self.draft = [DyyinLevelNormalize(nil) mutableCopy];
-        [self.badge configureLevel:@32 style:self.draft];
+        [self.badge configureLevelPreview:@32 style:self.draft];
         [self.tableView reloadData]; return;
     }
     if (path.section != 1 || path.row < 3) return;
@@ -199,13 +204,13 @@ NSDictionary *DyyinFansLevelStyle(void) {
     CGFloat r, g, b, a;
     if (![picker.selectedColor getRed:&r green:&g blue:&b alpha:&a] || !self.colorKey) return;
     self.draft[self.colorKey] = [NSString stringWithFormat:@"#%02X%02X%02X", (unsigned)lround(r * 255), (unsigned)lround(g * 255), (unsigned)lround(b * 255)];
-    [self.badge configureLevel:@32 style:self.draft];
+    [self.badge configureLevelPreview:@32 style:self.draft];
     NSIndexPath *index = [NSIndexPath indexPathForRow:[self.colorKey isEqual:@"text"] ? 3 : 4 inSection:1];
     [self.tableView cellForRowAtIndexPath:index].accessoryView.backgroundColor = picker.selectedColor;
 }
 - (void)fillToggled:(UISwitch *)toggle {
     self.draft[@"fillEnabled"] = @(toggle.on);
-    [self.badge configureLevel:@32 style:self.draft];
+    [self.badge configureLevelPreview:@32 style:self.draft];
 }
 - (void)save {
     DyyinSet(@"fans.levelFillEnabled", @([self.draft[@"fillEnabled"] boolValue]));

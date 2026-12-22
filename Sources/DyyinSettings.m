@@ -895,11 +895,11 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
                 DyyinRow(@"查主播粉丝团", @"总成员 · 点亮人数 · 成员列表（管理/点亮）", @"action", @"fans.anchorClub", @"person.3.fill")]),
             DyyinSection(@"主页粉丝数据", @"进入用户主页后自动查询，并显示在“粉丝”标题右侧。", @[
                 DyyinRow(@"显示消费等级", @"随星牌查询启用", @"switch", @"fans.profileLevel", @"diamond"),
-                DyyinRow(@"等级图标", @"开：显示消费等级徽章图标；关：只显示 Lv.X 文字", @"switch", @"fans.levelIconEnabled", @"diamond.fill"),
                 DyyinRow(@"胶囊彩色底", @"开：等级胶囊显示自定义配色底；关：透明底只显示图标/文字", @"switch", @"fans.levelFillEnabled", @"capsule.fill"),
                 DyyinRow(@"等级胶囊样式", @"全屏预览 · 自定义胶囊大小、字号与配色", @"action", @"fans.levelStyle", @"paintpalette")]),
-            DyyinSection(@"主播行显示", @"粉丝牌、会员、星守护文字固定显示，图标在文字后面；此处只控制图标，修改立即生效。", @[
-                DyyinRow(@"主播行图标", @"开：主播行显示粉丝牌、会员、星守护徽章图标", @"switch", @"fans.rowIconEnabled", @"star.fill"),
+            DyyinSection(@"主播行显示", @"灯牌、会员、星守护的图标与文字显示方式；两个开关都关或都开时图标+文字一起显示。无图标的状态（如未加入/未开通）保留文字。", @[
+                DyyinRow(@"只显示图标", @"开：灯牌/会员/星守护只显图标不显文字", @"switch", @"fans.iconOnly", @"photo"),
+                DyyinRow(@"只显示文字", @"开：灯牌/会员/星守护只显文字不显图标", @"switch", @"fans.textOnly", @"textformat"),
                 DyyinRow(@"等级文字", @"开：文字带 Lv.等级；关：不带（等级在图标上）", @"switch", @"fans.levelTextEnabled", @"textformat.123"),
 ])
         ];

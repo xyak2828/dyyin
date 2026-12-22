@@ -72,12 +72,12 @@ NSString *DyyinFansRelationBadgeText(NSDictionary *row) {
 }
 NSString *DyyinFansRelationGuardianText(NSDictionary *row) {
     if ([row[@"guardianState"] isEqual:@"not_guardian"]) return @"未开通星守护";
-    if (![row[@"guardianState"] isEqual:@"guardian"]) return @"星守护 · 没开通";
+    if (![row[@"guardianState"] isEqual:@"guardian"]) return @"星守护 · 待确认"; // 无证据不默认没开通
     NSInteger level = FLevel(row[@"guardianLevel"]), days = FLevel(row[@"guardianDays"]);
     NSInteger totalDays = FLevel(row[@"guardianTotalDays"]);
     // 1.1-41 文字固定显示状态；等级文字开关默认关，开时带 Lv.等级
     NSMutableArray *parts = [NSMutableArray arrayWithObject:@"星守护 · 已开通"];
-    if (DyyinBool(@"fans.levelTextEnabled") && level > 0) [parts addObject:[NSString stringWithFormat:@"Lv.%ld", (long)level]];
+    if ((DyyinBool(@"fans.levelTextEnabled") || [row[@"levelTextAlways"] boolValue]) && level > 0) [parts addObject:[NSString stringWithFormat:@"Lv.%ld", (long)level]];
     NSDateFormatter *format = [NSDateFormatter new];
     format.dateFormat = @"yyyy-MM-dd";
     format.timeZone = [NSTimeZone timeZoneWithName:@"Asia/Shanghai"];
@@ -95,9 +95,9 @@ NSString *DyyinFansRelationGuardianText(NSDictionary *row) {
 }
 static NSString *DyyinFansRelationMemberTextInternal(NSDictionary *row, BOOL includeAnnual) {
     if ([row[@"memberState"] isEqual:@"not_member"]) return @"未加入专属会员";
-    if (![row[@"memberState"] isEqual:@"member"]) return @"会员 · 未加入";
+    if (![row[@"memberState"] isEqual:@"member"]) return @"专属会员 · 待确认"; // 无证据不默认未加入
     NSInteger level=FLevel(row[@"memberLevel"]);
-    NSMutableArray *parts=[NSMutableArray arrayWithObject:(DyyinBool(@"fans.levelTextEnabled") && level>0) ? [NSString stringWithFormat:@"已加入专属会员 Lv.%ld",(long)level] : @"已加入专属会员"];
+    NSMutableArray *parts=[NSMutableArray arrayWithObject:((DyyinBool(@"fans.levelTextEnabled") || [row[@"levelTextAlways"] boolValue]) && level>0) ? [NSString stringWithFormat:@"已加入专属会员 Lv.%ld",(long)level] : @"已加入专属会员"];
     NSString *typeText=FText(row[@"memberTypeText"]);
     double start=[row[@"memberStart"] isKindOfClass:NSNumber.class] ? [row[@"memberStart"] doubleValue] : 0;
     double expire=[row[@"memberExpire"] isKindOfClass:NSNumber.class] ? [row[@"memberExpire"] doubleValue] : 0;

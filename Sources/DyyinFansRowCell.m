@@ -81,11 +81,57 @@ static NSMutableAttributedString *DyyinRowTextWithBadgeAfterLevel(NSString *text
     [ms appendAttributedString:[NSAttributedString attributedStringWithAttachment:att]];
     return ms;
 }
+// 星守护本地兜底图标：紫粉胶囊+白心+等级，与会员 V 胶囊同风格同位置（文字后）。
+// 接口徽章图优先；无图/下载失败才用本地图，绝不只剩文字。
+static UIImage *DyyinGuardianLocalBadgeImage(NSInteger level) {
+    @try {
+    NSString *cacheKey=[NSString stringWithFormat:@"guardian-local/%ld",(long)level];
+    UIImage *cached=[DyyinBadgeCache() objectForKey:cacheKey];
+    if (cached) return cached;
+    CGFloat h=48, w=level>0?92:72;
+    UIGraphicsBeginImageContextWithOptions(CGSizeMake(w,h), NO, 3.0);
+    UIBezierPath *capsule=[UIBezierPath bezierPathWithRoundedRect:CGRectMake(0,0,w,h) cornerRadius:h/2.0];
+    [capsule addClip];
+    CGContextRef ctx=UIGraphicsGetCurrentContext();
+    CGColorSpaceRef cs=CGColorSpaceCreateDeviceRGB();
+    NSArray *colors=@[(id)[UIColor colorWithRed:0.62 green:0.20 blue:0.85 alpha:1].CGColor,
+                      (id)[UIColor colorWithRed:0.95 green:0.30 blue:0.65 alpha:1].CGColor];
+    CGGradientRef grad=CGGradientCreateWithColors(cs,(CFArrayRef)colors,NULL);
+    if (ctx&&grad) CGContextDrawLinearGradient(ctx,grad,CGPointMake(0,0),CGPointMake(w,h),0);
+    if (grad) CGGradientRelease(grad);
+    if (cs) CGColorSpaceRelease(cs);
+    UIImage *heart=nil;
+    if (@available(iOS 13,*)) heart=[UIImage systemImageNamed:@"heart.fill"];
+    if (heart) {
+        UIImage *white=[heart imageWithTintColor:UIColor.whiteColor renderingMode:UIImageRenderingModeAlwaysOriginal];
+        [white drawInRect:CGRectMake(10,10,28,28)];
+    }
+    if (level>0) {
+        NSString *lv=[NSString stringWithFormat:@"%ld",(long)level];
+        NSDictionary *attrs=@{NSFontAttributeName:[UIFont boldSystemFontOfSize:26],NSForegroundColorAttributeName:UIColor.whiteColor};
+        CGSize sz=[lv sizeWithAttributes:attrs];
+        [lv drawAtPoint:CGPointMake(42+(w-42-sz.width)/2.0,(h-sz.height)/2.0) withAttributes:attrs];
+    }
+    UIImage *out=UIGraphicsGetImageFromCurrentImageContext();
+    UIGraphicsEndImageContext();
+    if (out) [DyyinBadgeCache() setObject:out forKey:cacheKey];
+    return out;
+    } @catch (__unused NSException *ignored) { return nil; }
+}
+static BOOL DyyinRowPrependEmbeddedBadge(UILabel *label, UIImage *image);
+static void DyyinRowPrependBadgeLocalFallback(UILabel *label, NSString *url, NSString *fallback, UIImage *local, NSString *identity, DyyinFansRowCell *cell);
 static void DyyinRowPrependBadgeFallback(UILabel *label, NSString *url, NSString *fallback, NSString *identity, DyyinFansRowCell *cell);
 static void DyyinRowPrependBadge(UILabel *label, NSString *url, NSString *identity, DyyinFansRowCell *cell) { DyyinRowPrependBadgeFallback(label,url,nil,identity,cell); }
 static void DyyinRowPrependBadgeFallback(UILabel *label, NSString *url, NSString *fallback, NSString *identity, DyyinFansRowCell *cell) {
+    DyyinRowPrependBadgeLocalFallback(label,url,fallback,nil,identity,cell);
+}
+static void DyyinRowPrependBadgeLocalFallback(UILabel *label, NSString *url, NSString *fallback, UIImage *local, NSString *identity, DyyinFansRowCell *cell) {
     @try {
-    if (!label || ![url isKindOfClass:NSString.class] || ![url hasPrefix:@"http"]) return;
+    if (!label) return;
+    if (![url isKindOfClass:NSString.class] || ![url hasPrefix:@"http"]) {
+        if (local) DyyinRowPrependEmbeddedBadge(label,local);
+        return;
+    }
     NSString *text=label.text ?: @""; UIFont *font=label.font ?: [UIFont systemFontOfSize:13]; UIColor *color=label.textColor ?: UIColor.labelColor;
     __weak DyyinFansRowCell *weakCell=cell; __weak UILabel *weakLabel=label;
 #pragma clang diagnostic push
@@ -109,11 +155,11 @@ static void DyyinRowPrependBadgeFallback(UILabel *label, NSString *url, NSString
     UIImage *cached=[DyyinBadgeCache() objectForKey:cacheKey];
     if (cached) { apply(cached); return; }
     NSURL *badgeURL=[NSURL URLWithString:url];
-    if (!badgeURL) { if (fallback.length) DyyinRowPrependBadge(label,fallback,identity,cell); return; }
+    if (!badgeURL) { if (fallback.length) DyyinRowPrependBadgeLocalFallback(label,fallback,nil,local,identity,cell); else if (local) apply(local); return; }
     [[[NSURLSession sharedSession] dataTaskWithURL:badgeURL completionHandler:^(NSData *data, NSURLResponse *r, NSError *e){
         @try {
         UIImage *image=data.length ? DyyinTrimTransparent(DyyinCropStarGuardTail([UIImage imageWithData:data],url)) : nil;
-        if (!image) { if (fallback.length) dispatch_async(dispatch_get_main_queue(),^{ if (weakCell && weakLabel) DyyinRowPrependBadge(weakLabel,fallback,identity,weakCell); }); return; }
+        if (!image) { dispatch_async(dispatch_get_main_queue(),^{ if (weakCell && weakLabel) { if (fallback.length) DyyinRowPrependBadgeLocalFallback(weakLabel,fallback,nil,local,identity,weakCell); else if (local) apply(local); } }); return; }
         [DyyinBadgeCache() setObject:image forKey:cacheKey];
         dispatch_async(dispatch_get_main_queue(),^{ apply(image); });
         } @catch (__unused NSException *ignored) {}
@@ -256,6 +302,7 @@ static BOOL DyyinRowPrependEmbeddedBadge(UILabel *label, UIImage *image) {
     self.handleLabel.text=[NSString stringWithFormat:@"抖音号：%@",text(entry[@"handle"]).length ? entry[@"handle"] : @"暂未提供"];
     // 1.1-47 消费金额单独一行，不挤抖音号旁。
     self.amountLabel.text=amount; self.amountLabel.hidden=!amount.length;
+    self.amountLabel.textColor=UIColor.systemRedColor; // 消费金额行红色（粉丝团/星牌同款行一致）
     self.detailLabel.text=detail; self.detailLabel.hidden=!detail.length;
     self.detailLabel.textColor=UIColor.secondaryLabelColor;
     self.memberLabel.hidden=YES; self.memberLabel.text=nil;
@@ -287,10 +334,15 @@ static BOOL DyyinRowPrependEmbeddedBadge(UILabel *label, UIImage *image) {
     NSMutableDictionary *entry=[([row[@"entry"] isKindOfClass:NSDictionary.class] ? row[@"entry"] : @{}) mutableCopy];
     NSString *identity=DyyinFansRelationIdentity(row);
     if (identity.length) entry[@"id"]=identity;
-    // 1.1-41 文字固定显示（无文字开关）；仅图标可开关，图标在文字后面。
-    BOOL clubIcon=DyyinBool(@"fans.rowIconEnabled");
-    BOOL memberIcon=DyyinBool(@"fans.rowIconEnabled");
-    BOOL guardianIcon=DyyinBool(@"fans.rowIconEnabled");
+    // 只显示图标 / 只显示文字独立开关（星牌查询设置页·主播行显示）：
+    // 只图标开、只文字关 -> 只显图标；只文字开、只图标关 -> 只显文字；
+    // 都关或都开 -> 图标+文字。启用星牌查询开关只管功能，不管图标。
+    // 粉丝团行与星牌行共用本 cell，行为一致。
+    BOOL iconOnly=DyyinBool(@"fans.iconOnly") && !DyyinBool(@"fans.textOnly");
+    BOOL textOnly=DyyinBool(@"fans.textOnly") && !DyyinBool(@"fans.iconOnly");
+    BOOL clubIcon=!textOnly;
+    BOOL memberIcon=!textOnly;
+    BOOL guardianIcon=!textOnly;
     [self configureEntry:entry detail:DyyinFansRelationBadgeText(row)];
     NSInteger clubLevel=[row[@"clubLevel"] isKindOfClass:NSNumber.class] ? [row[@"clubLevel"] integerValue] : 0;
     BOOL clubEmbedded=clubIcon && [row[@"clubState"] isEqual:@"joined"] && clubLevel>=1 && clubLevel<=20;
@@ -306,6 +358,17 @@ static BOOL DyyinRowPrependEmbeddedBadge(UILabel *label, UIImage *image) {
     self.guardianLabel.text=DyyinFansRelationGuardianText(row);
     self.guardianLabel.hidden=!self.guardianLabel.text.length;
     self.guardianLabel.textColor=[row[@"guardianState"] isEqual:@"guardian"] ? UIColor.systemPurpleColor : UIColor.secondaryLabelColor;
+    // 只显示图标：有图标可显的行清掉文字（徽章函数以 label.text 为底，空文字只剩图标）；
+    // 无图标状态（未加入/未开通/无徽章图）保留文字，避免整行空白丢信息。
+    if (iconOnly) {
+        BOOL clubHasIcon=clubEmbedded || ([row[@"clubBadgeURL"] isKindOfClass:NSString.class] && [row[@"clubBadgeURL"] length]) || ([row[@"clubBadgeFallbackURL"] isKindOfClass:NSString.class] && [row[@"clubBadgeFallbackURL"] length]);
+        if (clubHasIcon) self.detailLabel.text=@"";
+        if ([row[@"memberState"] isEqual:@"member"]) self.memberLabel.text=@"";
+        if ([row[@"guardianState"] isEqual:@"guardian"]) self.guardianLabel.text=@"";
+        self.detailLabel.hidden=!self.detailLabel.text.length && !clubHasIcon;
+        self.memberLabel.hidden=!self.memberLabel.text.length && ![row[@"memberState"] isEqual:@"member"];
+        self.guardianLabel.hidden=!self.guardianLabel.text.length && ![row[@"guardianState"] isEqual:@"guardian"];
+    }
     if (clubIcon) {
         BOOL done=NO;
         if (clubEmbedded) done=DyyinRowPrependEmbeddedBadge(self.detailLabel,
@@ -326,7 +389,15 @@ static BOOL DyyinRowPrependEmbeddedBadge(UILabel *label, UIImage *image) {
                 DyyinRowPrependBadge(self.memberLabel,memberBadgeURL,self.representedID,self);
         }
     }
-    if (guardianIcon) DyyinRowPrependBadge(self.guardianLabel,row[@"guardianBadgeURL"],self.representedID,self);
+    if (guardianIcon && [row[@"guardianState"] isEqual:@"guardian"]) {
+        // 星守护图标：接口徽章图优先，无图按等级拼 CDN 图，再不行本地紫粉胶囊兜底。
+        NSInteger guardianLevel=[row[@"guardianLevel"] isKindOfClass:NSNumber.class] ? [row[@"guardianLevel"] integerValue] : 0;
+        NSString *guardianBadgeURL=[row[@"guardianBadgeURL"] isKindOfClass:NSString.class] ? row[@"guardianBadgeURL"] : nil;
+        if (!guardianBadgeURL.length && guardianLevel>0)
+            guardianBadgeURL=[NSString stringWithFormat:@"https://p3-webcast.douyinpic.com/img/webcast/star_guard_advanced_badge_%ld_xmp.png~tplv-obj.image",(long)guardianLevel];
+        DyyinRowPrependBadgeLocalFallback(self.guardianLabel,guardianBadgeURL,nil,
+            DyyinGuardianLocalBadgeImage(guardianLevel),self.representedID,self);
+    }
     self.accessoryType=UITableViewCellAccessoryNone; self.selectionStyle=UITableViewCellSelectionStyleNone;
     } @catch (__unused NSException *ignored) {}
 }
