@@ -215,7 +215,7 @@ static NSString *DyyinMessageAccountID(id message) {
     if (bound.length) return bound;
     Ivar rootIvar = class_getInstanceVariable(NSClassFromString(@"TIMXOModel"), "_r");
     const char *encoding = rootIvar ? ivar_getTypeEncoding(rootIvar) : NULL;
-    id root = encoding && encoding[0] == '@' && [message isKindOfClass:NSClassFromString(@"TIMXOModel")] ? object_getIvar(message, rootIvar) : nil;
+    id root = encoding && encoding[0] == '@' && encoding[1] != '?' && [message isKindOfClass:NSClassFromString(@"TIMXOModel")] ? object_getIvar(message, rootIvar) : nil;
     NSString *account = DyyinIdentifier(DyyinRead(DyyinRead(root, @"config"), @"uid"));
     if (!account.length || [account isEqualToString:@"0"]) {
         if (root) return nil; // 没有 UID 的 SDK 实例不得继承另一个前台账号。

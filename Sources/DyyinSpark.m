@@ -62,7 +62,7 @@ static NSString *DyyinSparkSDKAccount(id conversation) {
     if (!model || ![native isKindOfClass:model]) return nil;
     Ivar rootIvar = class_getInstanceVariable(model, "_r");
     const char *encoding = rootIvar ? ivar_getTypeEncoding(rootIvar) : NULL;
-    if (!encoding || encoding[0] != '@') return nil;
+    if (!encoding || encoding[0] != '@' || encoding[1] == '?') return nil;
     id root = object_getIvar(native, rootIvar);
     NSString *account = DyyinIdentifier(DyyinRead(DyyinRead(root, @"config"), @"uid"));
     return account.length && ![account isEqualToString:@"0"] ? account : nil;

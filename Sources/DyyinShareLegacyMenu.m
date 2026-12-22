@@ -89,7 +89,8 @@ static void SLLPrepareBody(id panel,BOOL syncViews) {
     for (NSUInteger i=0;i<2;i++) {
 
         Ivar ivar=class_getInstanceVariable(object_getClass(panel),i ? "_secondRowView" : "_firstRowView");
-        id row=ivar && ivar_getTypeEncoding(ivar)[0]=='@' ? object_getIvar(panel,ivar) : nil;
+        const char *rowType=ivar ? ivar_getTypeEncoding(ivar) : NULL;
+        id row=rowType && rowType[0]=='@' && rowType[1]!='?' ? object_getIvar(panel,ivar) : nil;
         if (![row isKindOfClass:UICollectionView.class]) continue;
         BOOL different=!DyyinShareSameItems(SLLRead(row,@"items"),filtered[i]);
         BOOL hide=[filtered[i] count]==0;

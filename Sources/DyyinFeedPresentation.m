@@ -1069,7 +1069,7 @@ static void DyyinFeedUpdateTabBar(UIView *bar) {
 
         Ivar ivar = class_getInstanceVariable(object_getClass(bar), [[@"_" stringByAppendingString:key] UTF8String]);
         const char *type = ivar ? ivar_getTypeEncoding(ivar) : NULL;
-        id view = type && type[0] == '@' ? object_getIvar(bar, ivar) : nil;
+        id view = type && type[0] == '@' && type[1] != '?' ? object_getIvar(bar, ivar) : nil;
         if ([view isKindOfClass:UIView.class] && view != bar) [backgrounds addObject:view];
     }
     for (UIView *view in bar.subviews) {
@@ -2151,7 +2151,7 @@ static void DyyinFeedUpdateDetailBottom(id coordinator) {
     if (![container isKindOfClass:UIView.class]) return;
     Ivar ivar=class_getInstanceVariable(object_getClass(coordinator),"_bottomBarBackgroundView");
     const char *encoding=ivar ? ivar_getTypeEncoding(ivar) : NULL;
-    UIView *background=encoding && encoding[0]=='@' ? object_getIvar(coordinator,ivar) : nil;
+    UIView *background=encoding && encoding[0]=='@' && encoding[1]!='?' ? object_getIvar(coordinator,ivar) : nil;
     if (![background isKindOfClass:UIView.class]) return;
     UIViewController *detail=DyyinFeedDetailOwnerForView(container);
     if (detail) [DyyinFeedControllers addObject:detail];

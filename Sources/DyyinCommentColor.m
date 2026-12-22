@@ -581,11 +581,11 @@ static NSDictionary *DyyinCommentNativePlan(NSString *content,id nativeExtras,NS
     NSMutableArray *positions=[NSMutableArray arrayWithCapacity:originals.count];
     for (id span in originals) {
         if (![span isKindOfClass:extraClass]) return nil;
-        id start=[span valueForKey:@"start"], end=[span valueForKey:@"end"];
+        id start=DyyinRead(span,@"start"), end=DyyinRead(span,@"end");
         if (!start || !end) return nil;
         NSMutableDictionary *position=@{@"start":start,@"end":end}.mutableCopy;
         if (preset) {
-            id type=[span valueForKey:@"type"];
+            id type=DyyinRead(span,@"type");
             if (![type isKindOfClass:NSNumber.class]) return nil;
             position[@"type"]=type;
         }

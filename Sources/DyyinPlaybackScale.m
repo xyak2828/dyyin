@@ -37,7 +37,9 @@ static BOOL PSRight(UIView *view) {
     if ([view.accessibilityLabel isEqual:@"right"]) return YES;
     for (UIView *child in view.subviews) {
         if ([DyyinRead(child,@"elementClassName") isEqual:@"AWEPlayInteractionUserAvatarOptElementElement"]) return YES;
-        if ([NSStringFromClass(child.class) isEqual:@"AWEPlayInteractionUserAvatarView"]) return YES;
+        NSString *childClass=NSStringFromClass(child.class);
+        if ([childClass isEqual:@"AWEPlayInteractionUserAvatarView"] ||
+            [childClass isEqual:@"AWEPlayInteractionUserProfileContainerView"]) return YES;
     }
     return NO;
 }

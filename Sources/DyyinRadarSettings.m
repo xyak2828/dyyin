@@ -28,7 +28,7 @@
     if (section == 1) return @"可多选互关好友，也可输入未互关用户的抖音号，核对后添加。";
     if (section == 2) return @"获赞指对方收到的赞；喜欢指对方点赞的作品。四项数量和个人简介变化均会记录并提醒；首次成功读取仅建立基线。";
     if (section == 3) return @"仅保存文字和作品链接，不下载视频。自动清理在抖音前台执行；清空档案不会重置检测基线。";
-    return @"适配抖音 39.9.0 接口 · iOS 14 及以上";
+    return @"适配抖音 39.9.0 / 41.4.0 接口 · iOS 14 及以上";
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     NSDictionary *options = DyyinRadarStore.shared.options;

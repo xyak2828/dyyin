@@ -1663,10 +1663,11 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
                 DyyinRow(@"插件名称", @"抖音功能优化", @"info", @"pluginName", @"app.badge"),
                 DyyinRow(@"版本号", DyyinVersion, @"info", @"pluginVersion", @"number.circle"),
                 DyyinRow(@"构建时间", DyyinBuildTimeLabel(), @"info", @"buildTime", @"clock")]),
-            DyyinSection(@"使用指南", @"仅在抖音 39.9.0 版本测试使用，其他版本的兼容性可能不同。", @[
+            DyyinSection(@"使用指南", @"适配抖音 39.9.0 与 41.4.0（41.4.0 签名注入实测主要功能正常，未逐一验证全部功能）。", @[
                 DyyinRow(@"使用须知", @"个人学习使用、免费获取与版本说明", @"action", @"usageNotice", @"doc.text"),
                 DyyinRow(@"更新日志", @"查看各版本的主要变化", @"nav", @"changelog", @"clock.arrow.circlepath"),
-                DyyinRow(@"使用说明", @"消息留存、编辑历史与常用设置", @"action", @"help", @"book.closed")]),
+                DyyinRow(@"使用说明", @"消息留存、编辑历史与常用设置", @"action", @"help", @"book.closed"),
+                DyyinRow(@"兼容性自检 · 复制报告", @"复制抖音版本、Hook 成败与关键类缺失清单", @"action", @"compatCheck", @"stethoscope")]),
             DyyinSection(@"偏好管理", @"重置仅恢复 抖音功能优化 设置，不删除已保存的消息。", @[
                 DyyinRow(@"恢复默认设置", @"保留消息记录，关闭福袋自动参与", @"danger", @"reset", @"arrow.counterclockwise")])
         ];
@@ -2885,6 +2886,11 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     if ([key isEqualToString:@"liveCardAppearance"]) { DyyinPresentLiveAppearanceEditor(self); return; }
     if ([key isEqualToString:@"usageNotice"]) { DyyinPresentUsageNotice(self, nil); return; }
     if ([key isEqualToString:@"help"]) { DyyinPresentHelp(self); return; }
+    if ([key isEqualToString:@"compatCheck"]) {
+        UIPasteboard.generalPasteboard.string = DyyinCompatibilityReport();
+        DyyinSuccessToast(@"兼容性自检报告已复制");
+        return;
+    }
     if ([key isEqualToString:@"reset"]) DyyinConfirm(self, @"恢复默认设置？", @"各项增强功能将关闭，样式恢复默认。已保存的撤回记录和编辑历史继续保留。", @"恢复默认", YES, ^{
         DyyinResetSettings(); DyyinSuccessToast(@"已恢复默认设置");
     });

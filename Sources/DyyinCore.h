@@ -25,6 +25,8 @@ FOUNDATION_EXPORT NSString *DyyinCurrentAccountID(void);
 FOUNDATION_EXPORT BOOL DyyinHook(Class cls, SEL selector, IMP replacement, IMP *original);
 FOUNDATION_EXPORT void DyyinRecordHook(NSString *name, BOOL installed);
 FOUNDATION_EXPORT NSDictionary<NSString *, NSNumber *> *DyyinHookReport(void);
+FOUNDATION_EXPORT NSDictionary<NSString *, NSString *> *DyyinHookEncodingReport(void);
+FOUNDATION_EXPORT NSString *DyyinCompatibilityReport(void);
 FOUNDATION_EXPORT UIWindow *DyyinActiveWindow(void);
 FOUNDATION_EXPORT UIViewController *DyyinTopController(void);
 FOUNDATION_EXPORT UIUserInterfaceStyle DyyinInterfaceStyle(void);

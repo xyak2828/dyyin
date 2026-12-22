@@ -290,6 +290,26 @@ NSString *DyyinIdentifier(id value) {
 NSString *DyyinCurrentAccountID(void) {
     return DyyinAccountScopeCurrentID();
 }
+static NSMutableDictionary *DyyinHookResults(void) {
+    static NSMutableDictionary *results; static dispatch_once_t once;
+    dispatch_once(&once, ^{ results = [NSMutableDictionary new]; });
+    return results;
+}
+static NSMutableDictionary *DyyinHookEncodings(void) {
+    static NSMutableDictionary *encodings; static dispatch_once_t once;
+    dispatch_once(&once, ^{ encodings = [NSMutableDictionary new]; });
+    return encodings;
+}
+void DyyinRecordHook(NSString *name, BOOL installed) {
+    if (!name) return;
+    @synchronized (DyyinHookResults()) { DyyinHookResults()[name] = @(installed); }
+}
+NSDictionary *DyyinHookReport(void) {
+    @synchronized (DyyinHookResults()) { return [DyyinHookResults() copy]; }
+}
+NSDictionary *DyyinHookEncodingReport(void) {
+    @synchronized (DyyinHookEncodings()) { return [DyyinHookEncodings() copy]; }
+}
 BOOL DyyinHook(Class cls, SEL selector, IMP replacement, IMP *original) {
     if (!cls || !selector || !replacement || !original) return NO;
     static NSObject *installationLock; static dispatch_once_t once;
@@ -297,6 +317,22 @@ BOOL DyyinHook(Class cls, SEL selector, IMP replacement, IMP *original) {
     @synchronized (installationLock) {
         Method method = class_getInstanceMethod(cls, selector);
         if (!method) return NO;
+        // 签名校验（41.4.0 防御）：登记 method type encoding 供兼容性自检比对；
+        // 参数个数与 selector 冒号数不一致说明 ABI 已变，替换 IMP 按旧签名调用会闪退，拒绝安装。
+        // 返回/参数具体类型无法从 replacement IMP 反推，只记录不拦截，避免误杀正常 hook。
+        const char *encoding = method_getTypeEncoding(method);
+        NSString *hookKey = [NSString stringWithFormat:@"%@.%@", NSStringFromClass(cls), NSStringFromSelector(selector)];
+        if (encoding) @synchronized (DyyinHookEncodings()) { DyyinHookEncodings()[hookKey] = @(encoding); }
+        NSMethodSignature *signature = nil;
+        @try { signature = encoding ? [NSMethodSignature signatureWithObjCTypes:encoding] : nil; }
+        @catch (__unused NSException *exception) { signature = nil; }
+        if (signature) {
+            NSUInteger colons = [[NSStringFromSelector(selector) componentsSeparatedByString:@":"] count] - 1;
+            if (signature.numberOfArguments != colons + 2) {
+                DyyinRecordHook([@"签名不匹配 " stringByAppendingString:hookKey], NO);
+                return NO;
+            }
+        }
         IMP previous = method_getImplementation(method);
         if (previous == replacement) return YES;
         *original = previous;
@@ -306,17 +342,42 @@ BOOL DyyinHook(Class cls, SEL selector, IMP replacement, IMP *original) {
         return YES;
     }
 }
-static NSMutableDictionary *DyyinHookResults(void) {
-    static NSMutableDictionary *results; static dispatch_once_t once;
-    dispatch_once(&once, ^{ results = [NSMutableDictionary new]; });
-    return results;
-}
-void DyyinRecordHook(NSString *name, BOOL installed) {
-    if (!name) return;
-    @synchronized (DyyinHookResults()) { DyyinHookResults()[name] = @(installed); }
-}
-NSDictionary *DyyinHookReport(void) {
-    @synchronized (DyyinHookResults()) { return [DyyinHookResults() copy]; }
+NSString *DyyinCompatibilityReport(void) {
+    NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+    NSMutableString *report = [NSMutableString stringWithFormat:
+        @"抖音功能优化 兼容性自检\n抖音版本 %@ (build %@)\n插件版本 %@ · 构建 %@\n系统 %@\n",
+        info[@"CFBundleShortVersionString"] ?: @"未知", info[@"CFBundleVersion"] ?: @"未知",
+        DyyinVersion, DyyinBuildTime, UIDevice.currentDevice.systemVersion ?: @"未知"];
+    NSDictionary<NSString *, NSNumber *> *hooks = DyyinHookReport();
+    NSArray<NSString *> *names = [hooks.allKeys sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
+    NSUInteger ok = 0;
+    for (NSString *name in names) if (hooks[name].boolValue) ok++;
+    [report appendFormat:@"\n[Hook 登记 %lu 成功 / %lu 失败]\n", (unsigned long)ok, (unsigned long)(names.count - ok)];
+    for (NSString *name in names) [report appendFormat:@"%@ %@\n", hooks[name].boolValue ? @"✓" : @"✗", name];
+    NSDictionary<NSString *, NSString *> *encodings = DyyinHookEncodingReport();
+    [report appendFormat:@"\n[Hook 签名 encoding %lu 条]\n", (unsigned long)encodings.count];
+    for (NSString *key in [encodings.allKeys sortedArrayUsingSelector:@selector(localizedStandardCompare:)])
+        [report appendFormat:@"%@ = %@\n", key, encodings[key]];
+    NSArray<NSString *> *keyClasses = @[
+        @"AWESettingsViewModel", @"AWESettingsTableViewController", @"AWESettingItemModel", @"AWESettingSectionModel",
+        @"AWENormalModeTabBar", @"AWENormalModeTabBarGeneralButton", @"AWENormalModeTabBarGeneralPlusButton",
+        @"AWEPlayInteractionViewController", @"AWEPlayInteractionUserAvatarView", @"AWEPlayInteractionUserProfileContainerView",
+        @"AWEFeedTableViewController", @"AWEFeedContainerViewController", @"AWEFeedIPhoneAutoPlayManager",
+        @"AWEDPlayerFeedPlayerViewController", @"AWEDPlayerViewController_Merge", @"AWEAwemeModel",
+        @"AWECommentModel", @"AWECommentContainerViewController", @"AWETextExtra",
+        @"AWECommentPanelContainerSwiftImpl.CommentContainerInnerViewController",
+        @"AWECommentInputViewSwiftImpl.CommentInputContainerView",
+        @"IESLiveAudienceViewController", @"IESLiveDIManager", @"IESLiveLotteryFragment", @"HTSLiveDiggView",
+        @"HTSLiveUserAPI", @"HTSLiveRoomAPI", @"IESLiveRedEnvelopeFragment",
+        @"TIMXOConversation", @"TIMXOMessage", @"TIMXOModel", @"AWEIMRecallMessage", @"AWEIMMessageListViewController",
+        @"AWENetworkService", @"AWEUserService", @"AWERouter", @"HTSServiceCenter", @"AWESearchUserManager",
+        @"AWEUserModel", @"AWEProfileHeaderMyProfileViewController", @"AWESharePanelController"];
+    NSMutableArray<NSString *> *missing = [NSMutableArray new];
+    for (NSString *name in keyClasses) if (!NSClassFromString(name)) [missing addObject:name];
+    [report appendFormat:@"\n[关键类缺失 %lu / %lu]\n", (unsigned long)missing.count, (unsigned long)keyClasses.count];
+    for (NSString *name in missing) [report appendFormat:@"✗ %@\n", name];
+    if (!missing.count) [report appendString:@"（无）\n"];
+    return report;
 }
 UIWindow *DyyinActiveWindow(void) {
     UIWindow *candidate = nil;

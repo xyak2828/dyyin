@@ -81,7 +81,7 @@ static id DyyinCEObject(id object, NSString *key) {
     for (NSString *name in @[key, [@"_" stringByAppendingString:key]]) {
         Ivar slot = class_getInstanceVariable(object_getClass(object), name.UTF8String);
         const char *encoding = slot ? ivar_getTypeEncoding(slot) : NULL;
-        if (encoding && encoding[0] == '@') return object_getIvar(object, slot);
+        if (encoding && encoding[0] == '@' && encoding[1] != '?') return object_getIvar(object, slot);
     }
     return nil;
 }

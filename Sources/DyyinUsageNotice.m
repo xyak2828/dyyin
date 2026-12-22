@@ -141,7 +141,7 @@ BOOL DyyinUsageNoticeAccepted(void) {
     paragraph.paragraphSpacing = 14;
     NSString *warning = @"本插件仅用于个人学习与交流，不得用于商业用途。";
     NSString *consent = @"点击“我已知晓”并继续使用，即表示本人已阅读并知悉以上内容。";
-    NSString *text = [NSString stringWithFormat:@"%@\n本插件免费提供，请勿购买或付费获取。请遵守平台规则，按需开启功能；自动互动等功能的使用结果以平台实际处理为准。\n版本说明\n仅在抖音 39.9.0 版本测试使用，其他版本可能存在兼容性差异。如遇异常，请先关闭相关功能。\n%@", warning, consent];
+    NSString *text = [NSString stringWithFormat:@"%@\n本插件免费提供，请勿购买或付费获取。请遵守平台规则，按需开启功能；自动互动等功能的使用结果以平台实际处理为准。\n版本说明\n适配抖音 39.9.0 与 41.4.0（41.4.0 签名注入实测主要功能正常，未逐一验证全部功能），其他版本可能存在兼容性差异。如遇异常，请先关闭相关功能，并可在关于插件页复制兼容性自检报告。\n%@", warning, consent];
     NSMutableAttributedString *body = [[NSMutableAttributedString alloc] initWithString:text attributes:@{
         NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.secondaryLabelColor,
         NSParagraphStyleAttributeName: paragraph
