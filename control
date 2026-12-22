@@ -1,0 +1,9 @@
+Package: com.dyyin.douyin
+Name: 抖音功能优化
+Version: 1.0
+Architecture: iphoneos-arm64
+Maintainer: 抖音功能优化
+Author: 抖音功能优化
+Section: Tweaks
+Depends: firmware (>= 14.0)
+Description: 抖音功能优化 · 消息留存、特别关注、直播信息、直播间工具、星牌查询、操作确认与播放增强。适配抖音 39.9.0。
