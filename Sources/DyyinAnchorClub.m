@@ -17,6 +17,14 @@ static NSString *ACFmt(NSNumber *n){ if(!n)return @"—"; NSNumberFormatter *f=[
 // 真名/真号统一提取：解析层与脱敏探针共用，保证探针判未打码、页面就显示真值。
 // 打码判定认任意星号（***、**、单* 都是脱敏形态），不再只认 ***。
 static BOOL ACMaskedValue(NSString *v){ return [v containsString:@"*"]||[v containsString:@"＊"]; }
+// Canonical Key 归一化：去前缀/空白、大小写统一，入池Key与查询Key同规，解决池内有数据交叉匹配为0
+static NSString *ACCanonicalKey(NSString *v){
+    NSString *t=[[v?:@"" stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] lowercaseString];
+    for(NSString *pre in @[@"av:",@"sec_uid:",@"uid:",@"handle:"]) if([t hasPrefix:pre]){ t=[t substringFromIndex:pre.length]; break; }
+    return [[t componentsSeparatedByCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] componentsJoinedByString:@""];
+}
+static BOOL ACPlaceholderValue(NSString *v){ return !v.length||ACMaskedValue(v)||[v isEqual:@"111111"]||[v isEqual:@"0"]; }
+static NSString *ACHandleFromUser(NSDictionary *user);
 static NSString *ACNameFromUser(NSDictionary *user){
     NSString *masked=@"";
     for(NSString *k in @[@"nickname",@"remark_name",@"webcast_nick",@"display_name",@"name",@"nick_name",@"user_name",@"screen_name",@"desensitized_nickname"]){
@@ -77,15 +85,35 @@ static void ACDeepScanIDs(id obj, NSMutableArray *uids, NSMutableArray *secs, in
     }
     for(id v in [d allValues])ACDeepScanIDs(v,uids,secs,depth+1);
 }
-static NSArray *ACAltUIDs(NSDictionary *user){
+static __attribute__((unused)) NSArray *ACAltUIDs(NSDictionary *user){
     NSMutableArray *out=[NSMutableArray new],*secs=[NSMutableArray new];
     ACDeepScanIDs(user,out,secs,0);
     return out;
 }
-static NSString *ACDeepSecUID(NSDictionary *user){
+static __attribute__((unused)) NSString *ACDeepSecUID(NSDictionary *user){
     NSMutableArray *uids=[NSMutableArray new],*secs=[NSMutableArray new];
     ACDeepScanIDs(user,uids,secs,0);
     return secs.firstObject?:@"";
+}
+static BOOL ACValidSecUID(NSString *v){ return [v hasPrefix:@"MS4wLjAB"]&&v.length>=20&&v.length<=128&&!ACMaskedValue(v)&&[v rangeOfCharacterFromSet:[NSCharacterSet characterSetWithCharactersInString:@" \t\n"]].location==NSNotFound; }
+// 统一身份提取：uid 只认显式字段经 ACNumericUID 校验，altUIDs 为其他已验证候选（不直接 firstObject 当 uid），
+// sec_uid 查格式/长度/脱敏，脱敏ID/头像文件名数字绝不当UID。无有效标识 identity_valid=NO（no_valid_id，不请求）。
+static NSDictionary *ACExtractIdentity(NSDictionary *user){
+    NSString *uid0=[ACStr(ACFirst(user,@[@"id_str",@"uid",@"user_id",@"id"])) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    NSMutableArray *alt=[NSMutableArray new],*secs=[NSMutableArray new];
+    ACDeepScanIDs(user,alt,secs,0);
+    NSString *uid=ACNumericUID(uid0)?uid0:@"";
+    if(uid.length)[alt removeObject:uid];
+    NSString *sec=[ACStr(ACFirst(user,@[@"sec_uid",@"sec_user_id",@"secUID",@"secUid"])) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if(!ACValidSecUID(sec))sec=secs.firstObject?:@"";
+    if(!ACValidSecUID(sec))sec=@"";
+    NSString *name=ACNameFromUser(user),*handle=ACHandleFromUser(user);
+    NSString *avatar=@"";
+    id av=ACFirst(user,@[@"avatar_thumb",@"avatar_medium",@"avatar_larger",@"avatar"]);
+    if([av isKindOfClass:NSDictionary.class]){ id list=ACFirst(av,@[@"url_list",@"urlList"]); if([list isKindOfClass:NSArray.class]&&[list count])avatar=ACStr(list[0]); }
+    else avatar=ACStr(av);
+    BOOL valid=uid.length>0||sec.length>0||alt.count>0;
+    return @{@"uid":uid,@"sec_uid":sec,@"altUIDs":alt,@"display_id":ACValidHandle(handle)?handle:@"",@"nickname":ACMaskedValue(name)?@"":name,@"avatar":avatar,@"identity_valid":@(valid)};
 }
 // 首行样本字段状态（不露真值）：空/打码/真值/数字uid/字典·键数/数组·条数
 static NSString *ACFieldState(id v){
@@ -121,7 +149,7 @@ static NSString *ACAvatarKey(NSString *s){
     NSRange tilde=[t rangeOfString:@"~"]; if(tilde.location!=NSNotFound)t=[t substringToIndex:tilde.location];
     NSRange dot=[t rangeOfString:@"." options:NSBackwardsSearch];
     if(dot.location!=NSNotFound&&dot.location>0)t=[t substringToIndex:dot.location];
-    return t.lowercaseString;
+    return ACCanonicalKey(t);
 }
 static NSString *ACAvatarKeyFromUser(NSDictionary *user, NSDictionary *club){
     NSString *k=ACAvatarKey(ACStr(club[@"user_avatar_url"]));
@@ -467,21 +495,20 @@ static void ACCollect(id obj, NSMutableArray *out, NSMutableSet *seen, int depth
     if([club[@"data"] isKindOfClass:NSDictionary.class])club=club[@"data"];
     NSString *name=ACNameFromUser(user); // mystery_man=1 不强制打码，接口给真名就显示真名
     NSNumber *level=ACNum(ACFirst(club,@[@"level",@"fansclub_level",@"medal_level",@"badge_level",@"fans_level"]));
-    NSString *uid0=ACStr(ACFirst(user,@[@"id_str",@"uid",@"user_id",@"id"]));
     NSString *handle0=ACHandleFromUser(user);
     if(name.length&&((level&&level.integerValue>0)||ACCollectAllowNoLevel)){
-        NSArray *altUIDs=ACAltUIDs(user); // id_str 打码时 id/webcast_uid/user_open_id 可能仍是真数字 uid
-        NSString *uid=ACNumericUID(uid0)?uid0:(altUIDs.firstObject?:uid0);
-        NSString *sec=ACStr(ACFirst(user,@[@"sec_uid",@"sec_user_id",@"secUID",@"secUid"]));
-        if(![sec hasPrefix:@"MS4wLjAB"]||sec.length<20||ACMaskedValue(sec))sec=ACDeepSecUID(user); // 顶层打码时深挖嵌套/二维码链接里的 sec_uid
+        NSDictionary *ident=ACExtractIdentity(user);
+        NSArray *altUIDs=ident[@"altUIDs"];
+        NSString *uid=ident[@"uid"]; // 只认显式校验uid，altUIDs不直接firstObject
+        NSString *sec=ident[@"sec_uid"];
         NSString *avatar0=@"";
         id av0=ACFirst(user,@[@"avatar_thumb",@"avatar_medium",@"avatar_larger",@"avatar"]);
         if([av0 isKindOfClass:NSDictionary.class]){ id list=ACFirst(av0,@[@"url_list",@"urlList"]); if([list isKindOfClass:NSArray.class]&&[list count])avatar0=ACStr(list[0]); }
         else avatar0=ACStr(av0);
         // 去重键：sec_uid > 真实uid > 头像 > 真实抖音号 > 页内索引（脱敏111111/N***不再塌缩）
         NSString *key=nil;
-        if(sec.length&&![sec isEqual:@"111111"])key=[@"sec:" stringByAppendingString:sec];
-        else if(uid.length&&![uid isEqual:@"111111"])key=[@"uid:" stringByAppendingString:uid];
+        if(ACValidSecUID(sec))key=[@"sec:" stringByAppendingString:sec];
+        else if(ACNumericUID(uid))key=[@"uid:" stringByAppendingString:uid];
         else if(avatar0.length)key=[@"av:" stringByAppendingString:avatar0];
         else if(handle0.length&&![handle0 isEqual:@"111111"])key=[@"h:" stringByAppendingString:handle0];
         else key=fallbackKey.length?fallbackKey:[NSString stringWithFormat:@"idx:%lu",(unsigned long)seen.count];
@@ -515,7 +542,7 @@ static void ACCollect(id obj, NSMutableArray *out, NSMutableSet *seen, int depth
                 @"member":@([rel[@"memberState"] isEqual:@"member"]),@"guardian":@([rel[@"guardianState"] isEqual:@"guardian"]),
                 @"handle":handle0,
                 @"fans":ACNum(ACFirst(user,@[@"follower_count",@"fans_count",@"followerCount"]))?:@0,
-                @"level":level?:@0,@"lit":@(lit),@"litKnown":@(litKnown),@"avatar":avatar,@"avatarKey":ACAvatarKeyFromUser(user,club),@"admin":@(admin)} mutableCopy];
+                @"level":level?:@0,@"lit":@(lit),@"litKnown":@(litKnown),@"avatar":avatar,@"avatarKey":ACAvatarKeyFromUser(user,club),@"admin":@(admin),@"identityValid":ident[@"identity_valid"],@"noValidID":@(![ident[@"identity_valid"] boolValue])} mutableCopy];
             [memberRow addEntriesFromDictionary:rel];
             [out addObject:memberRow];
         }
@@ -542,7 +569,7 @@ static void ACCollect(id obj, NSMutableArray *out, NSMutableSet *seen, int depth
 @property(nonatomic,strong) UIButton *detectBtn,*searchBtn; @property(nonatomic) BOOL detecting,querying; @property(nonatomic,copy) NSString *lastDetectText;
 @property(nonatomic,copy) NSString *memberSource,*rosterSource; @property(nonatomic) BOOL fallbackTried;
 @property(nonatomic,strong) NSMutableSet *webClients;
-@property(nonatomic) NSInteger bfOK,bfFail,bfNoID,bfEnqueued; /* bfEnqueued: 本轮回填已入队请求数，上限60 */ @property(nonatomic,strong) NSMutableDictionary *bfCache; // 在途 web 签名请求 client，回调后移除
+@property(nonatomic) NSInteger bfOK,bfFail,bfNoID,bfEnqueued,bfCacheHit,bfRequested,bfMismatch,bfAPIMasked,bfValidUID,bfValidSec; @property(nonatomic,strong) NSMutableSet *bfIdentityTried; /* bfEnqueued: 本轮回填已入队请求数，上限60 */ @property(nonatomic,strong) NSMutableDictionary *bfCache; // 在途 web 签名请求 client，回调后移除
 @property(nonatomic,strong) NSMutableDictionary *realPool; // 头像键->真名行（守护/排行/homepage 合并用）
 @property(nonatomic) BOOL mergeTried,poolExpandTried,t0Unmasked,awaitingPageRetry; @property(nonatomic) NSInteger mergeMatched,pageRetryCount;
 @property(nonatomic,strong) NSMutableDictionary *typeUnmasked,*typePoolAdded; // type->是否未打码≥50% / type->入池行数（t0点亮 t3 t4没点亮）
@@ -803,7 +830,9 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     [t appendFormat:@"代次: %ld 丢弃过期回调: %ld 位成员: %lu 探针选用: %@\n",
         (long)self.queryGen,(long)self.droppedCallbacks,(unsigned long)self.members.count,self.maskSummary?:@"未探"];
     if(self.memberSource.length)[t appendFormat:@"成员来源: %@（备用数据源，非全量）\n",self.memberSource];
-    [t appendFormat:@"真名回填: 成功%ld 失败%ld 标识脱敏无法回填%ld 已入队%ld/60\n",(long)self.bfOK,(long)self.bfFail,(long)self.bfNoID,(long)self.bfEnqueued];
+    NSInteger noID=0; for(NSDictionary *mm in self.members)if([mm[@"noValidID"] boolValue])noID++;
+    [t appendFormat:@"资料补全统计: 原始%lu 有效UID%ld 有效sec%ld 无有效身份%ld 缓存命中%ld 实际请求%ld 成功%ld 失败%ld 身份不匹配%ld 接口脱敏%ld 已入队%ld/60\n",(unsigned long)self.members.count,(long)self.bfValidUID,(long)self.bfValidSec,(long)noID,(long)self.bfCacheHit,(long)self.bfRequested,(long)self.bfOK,(long)self.bfFail,(long)self.bfMismatch,(long)self.bfAPIMasked,(long)self.bfEnqueued];
+    [t appendFormat:@"未补全分类: A无有效UID/sec=%ld B接口不支持/未请求=%ld C请求失败=%ld D接口返回脱敏=%ld E身份不匹配未关联=%ld F缓存命中=%ld\n",(long)noID,(long)MAX(0,(NSInteger)self.members.count-self.bfRequested-noID),(long)self.bfFail,(long)self.bfAPIMasked,(long)self.bfMismatch,(long)self.bfCacheHit];
     [t appendFormat:@"真名合并总计: 匹配%ld 位（真名池 %lu 行，来源明细见上方接口状态）\n",(long)self.mergeMatched,(unsigned long)self.realPool.count];
     {
         NSInteger mYes=0,mNo=0,mUnk=0,gYes=0,gNo=0,gUnk=0,mEv=0,gEv=0;
@@ -842,7 +871,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     [self.view endEditing:YES];
     self.statusLabel.text=@"正在解析主播…";
     self.members=[NSMutableArray new]; self.diag=[NSMutableArray new]; self.fieldKeys=[NSMutableArray new]; self.rawTotal=0; self.dedupDropped=0;
-    self.queryGen++; self.droppedCallbacks=0; self.emptyRetried=NO; self.awaitingRetry=NO; self.rateLimited=NO; self.offset=0; self.hasMore=YES; self.loading=NO; self.probed=NO; self.autoLimit=2000; self.pausedByLimit=NO; self.lastPageRaw=0; [self.backfillTried removeAllObjects]; [self.backfillQueue removeAllObjects]; self.bestPath=nil; self.bestParams=nil; self.bestType=@"1"; self.bestSource=@"1"; self.bestChannel=@"web"; self.maskSummary=@""; self.memberSource=@""; self.rosterSource=@""; self.fallbackTried=NO; self.bfOK=0; self.bfFail=0; self.bfNoID=0; self.bfEnqueued=0; self.realPool=[NSMutableDictionary new]; self.mergeTried=NO; self.mergeMatched=0; self.poolExpandTried=NO; self.t0Unmasked=NO; self.typeUnmasked=[NSMutableDictionary new]; self.typePoolAdded=[NSMutableDictionary new]; self.awaitingPageRetry=NO; self.pageRetryCount=0;
+    self.queryGen++; self.droppedCallbacks=0; self.emptyRetried=NO; self.awaitingRetry=NO; self.rateLimited=NO; self.offset=0; self.hasMore=YES; self.loading=NO; self.probed=NO; self.autoLimit=2000; self.pausedByLimit=NO; self.lastPageRaw=0; [self.backfillTried removeAllObjects]; [self.backfillQueue removeAllObjects]; self.bestPath=nil; self.bestParams=nil; self.bestType=@"1"; self.bestSource=@"1"; self.bestChannel=@"web"; self.maskSummary=@""; self.memberSource=@""; self.rosterSource=@""; self.fallbackTried=NO; self.bfOK=0; self.bfFail=0; self.bfNoID=0; self.bfEnqueued=0; self.bfCacheHit=0; self.bfRequested=0; self.bfMismatch=0; self.bfAPIMasked=0; self.bfValidUID=0; self.bfValidSec=0; self.bfIdentityTried=[NSMutableSet new]; self.realPool=[NSMutableDictionary new]; self.mergeTried=NO; self.mergeMatched=0; self.poolExpandTried=NO; self.t0Unmasked=NO; self.typeUnmasked=[NSMutableDictionary new]; self.typePoolAdded=[NSMutableDictionary new]; self.awaitingPageRetry=NO; self.pageRetryCount=0;
     self.total=self.litCount=self.todayNew=nil; self.clubName=@""; [self renderStats]; [self.tableView reloadData];
     [self setQuerying:YES];
     NSInteger gen=self.queryGen;
@@ -1313,8 +1342,15 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     if(!self.realPool)self.realPool=[NSMutableDictionary new];
     NSInteger added=0;
     for(NSDictionary *m in rows){
-        NSString *k=m[@"avatarKey"]?:@"";
-        if(!k.length||self.realPool[k])continue;
+        NSString *k=ACCanonicalKey(m[@"avatarKey"]?:@"");
+        if(!k.length)continue;
+        if(self.realPool[k]){ // 字段级非空覆盖：已有池行只补空字段，掩码/占位绝不覆盖明文
+            NSMutableDictionary *ex=[self.realPool[k] mutableCopy]; BOOL ch=NO;
+            if(ACPlaceholderValue(ex[@"name"]?:@"")&&!ACPlaceholderValue(m[@"name"]?:@"")){ex[@"name"]=m[@"name"];ch=YES;}
+            if(!ACValidHandle(ex[@"handle"]?:@"")&&ACValidHandle(m[@"handle"]?:@"")){ex[@"handle"]=m[@"handle"];ch=YES;}
+            if(ch){self.realPool[k]=ex;added++;}
+            continue;
+        }
         NSMutableDictionary *poolRow=[@{@"name":m[@"name"]?:@"",@"handle":m[@"handle"]?:@"",@"level":m[@"level"]?:@0} mutableCopy];
         for(NSString *rk in @[@"memberState",@"memberLevel",@"memberExpire",@"memberStart",@"memberTypeText",@"memberAnnual",@"memberEvidence",
                               @"guardianState",@"guardianLevel",@"guardianExpire",@"guardianStart",@"guardianDays",@"guardianTotalDays",@"guardianEvidence",@"guardianBadgeURL",@"memberBadgeURL"])
@@ -1330,7 +1366,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     NSInteger matched=0; BOOL anyChanged=NO;
     for(NSUInteger i=0;i<self.members.count;i++){
         NSDictionary *m=self.members[i];
-        NSString *k=m[@"avatarKey"]?:@"";
+        NSString *k=ACCanonicalKey(m[@"avatarKey"]?:@"");
         if(!k.length)continue;
         NSDictionary *hit=self.realPool[k];
         if(![hit isKindOfClass:NSDictionary.class]){
@@ -1691,7 +1727,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)ip{
     DyyinFansRowCell *cell=[t dequeueReusableCellWithIdentifier:@"relation" forIndexPath:ip];
     NSDictionary *m=self.members[ip.row];
-    NSString *realHandle=ACValidHandle(m[@"handle"]?:@"")?m[@"handle"]:@"未公开（已脱敏）"; // 0/全零/111111/打码占位一律未公开
+    NSString *realHandle=ACValidHandle(m[@"handle"]?:@"")?m[@"handle"]:([m[@"lit"] boolValue]?@"未公开（未匹配真名）":@"未公开（接口脱敏）"); // 状态拆分 API_MASKED/UNMATCHED
     NSMutableDictionary *entry=[@{@"id":m[@"uid"]?:@"",@"name":m[@"name"]?:@"",@"handle":realHandle,@"avatarURL":m[@"avatar"]?:@""} mutableCopy];
     if([m[@"payLevel"] integerValue]>=0)entry[@"payLevel"]=m[@"payLevel"];
     if([m[@"payDiamondMin"] longLongValue]>0)entry[@"payDiamondMin"]=m[@"payDiamondMin"];
@@ -1723,8 +1759,11 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     for(NSUInteger i=0;i<self.members.count;i++){
         if(![self.members[i][@"key"] isEqual:key])continue;
         NSMutableDictionary *m=[self.members[i] mutableCopy];
-        if(name.length&&!ACMaskedValue(name))m[@"name"]=name;
+        if(name.length&&!ACMaskedValue(name))m[@"name"]=name; // 字段独立合并，脱敏不覆盖真实
         if(ACValidHandle(handle))m[@"handle"]=handle;
+        if(ACStr(hit[@"avatar"]).length)m[@"avatar"]=hit[@"avatar"];
+        if(ACNumericUID(ACStr(hit[@"uid"])))m[@"uid"]=hit[@"uid"];
+        if(ACValidSecUID(ACStr(hit[@"secUID"])))m[@"secUID"]=hit[@"secUID"];
         self.members[i]=m;
         if(i<(NSUInteger)[self.tableView numberOfRowsInSection:0])
             [self.tableView reloadRowsAtIndexPaths:@[[NSIndexPath indexPathForRow:i inSection:0]] withRowAnimation:UITableViewRowAnimationNone];
@@ -1736,27 +1775,38 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
     if(!masked)return;
     NSString *key=m[@"key"]?:@""; if(!key.length||[self.backfillTried containsObject:key])return;
     NSString *sec=m[@"secUID"]?:@"";
-    BOOL secOK=[sec hasPrefix:@"MS4wLjAB"]&&sec.length>=20&&!ACMaskedValue(sec);
+    BOOL secOK=ACValidSecUID(sec); if(secOK)self.bfValidSec++;
     // 数字 uid 候选：uid 本身 + id/webcast_uid/user_open_id 等未脱敏字段（altUIDs 解析时已筛）
     NSMutableArray *uids=[NSMutableArray new];
     if(ACNumericUID(m[@"uid"]?:@""))[uids addObject:m[@"uid"]];
-    for(NSString *u in (m[@"altUIDs"]?:@[]))if(ACNumericUID(u)&&![uids containsObject:u])[uids addObject:u];
+    for(NSString *u in (m[@"altUIDs"]?:@[]))if(ACNumericUID(u)&&![uids containsObject:u])[uids addObject:u]; if(uids.count)self.bfValidUID++;
     // 本地缓存命中直接填，不发请求（跨会话复用；任一标识键命中即可）
     NSMutableArray *cacheKeys=[NSMutableArray new];
     if(secOK)[cacheKeys addObject:sec];
     [cacheKeys addObjectsFromArray:uids];
     for(NSString *ck in cacheKeys){
         NSDictionary *hit=[[self bfCacheDict] objectForKey:ck];
-        if([hit isKindOfClass:NSDictionary.class]){ [self.backfillTried addObject:key]; self.bfOK++; [self applyBackfill:hit key:key]; return; }
+        if([hit isKindOfClass:NSDictionary.class]){ [self.backfillTried addObject:key]; self.bfCacheHit++; self.bfOK++; [self applyBackfill:hit key:key]; return; }
     }
-    if(!secOK&&!uids.count){ [self.backfillTried addObject:key]; self.bfNoID++; return; } // 标识全脱敏，不发请求
+    if(!secOK&&!uids.count){ // 解除硬短路：先查本地历史池/缓存（头像键），命中直接填；未命中记UNMATCHED退避，不发无效请求
+        NSString *ak=ACCanonicalKey(m[@"avatarKey"]?:@"");
+        NSDictionary *hit=ak.length?self.realPool[ak]:nil;
+        if(![hit isKindOfClass:NSDictionary.class]&&ak.length)hit=[[self bfCacheDict] objectForKey:[@"av:" stringByAppendingString:ak]];
+        [self.backfillTried addObject:key];
+        if([hit isKindOfClass:NSDictionary.class]&&!ACPlaceholderValue(hit[@"name"]?:@"")){ self.bfOK++; [self applyBackfill:hit key:key]; }
+        else self.bfNoID++;
+        return;
+    }
+    NSString *identKey=secOK?sec:uids.firstObject;
+    if([self.bfIdentityTried containsObject:identKey])return; // 同身份不重复请求
     if(self.bfEnqueued>=60)return; // 本轮回填网络请求上限60，防风控；不标记已试，诊断计数可见
+    [self.bfIdentityTried addObject:identKey];
     [self.backfillTried addObject:key];
     self.bfEnqueued++;
     NSMutableArray *inputs=[NSMutableArray new];
     if(secOK)[inputs addObject:[@"sec_uid:" stringByAppendingString:sec]];
     for(NSString *u in uids)[inputs addObject:[@"uid:" stringByAppendingString:u]]; // 逐个候选 uid 试，失败换下一个
-    [self.backfillQueue addObject:@{@"key":key,@"inputs":inputs,@"cacheKey":secOK?sec:uids.firstObject,@"gen":@(self.queryGen)}];
+    [self.backfillQueue addObject:@{@"key":key,@"inputs":inputs,@"cacheKey":secOK?sec:uids.firstObject,@"reqSec":secOK?sec:@"",@"reqUIDs":uids,@"gen":@(self.queryGen)}];
     [self pumpBackfill];
 }
 - (void)enqueueMaskedBackfill{ // 首屏全部打码行主动入队（网络请求上限60），不只等 willDisplay、不只扫前60行
@@ -1772,7 +1822,7 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
         self.backfillActive++;
         DyyinFansService *svc=[DyyinFansService new]; [self.backfillServices addObject:svc];
         __weak typeof(self) weak=self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.25*self.backfillActive*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((0.25*self.backfillActive+MIN(self.bfFail,8)*0.2)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
             [weak runBackfill:job svc:svc index:0];
         });
     }
@@ -1786,12 +1836,20 @@ static UILabel *ACLabel(NSString *t, CGFloat s, UIFontWeight w, UIColor *c){
             if([job[@"gen"] integerValue]!=weak.queryGen){ // 旧查询回填不写新列表
                 weak.backfillActive--; [weak.backfillServices removeObject:svc]; weak.droppedCallbacks++; [weak pumpBackfill]; return;
             }
+            weak.bfRequested++;
             NSString *name=[person isKindOfClass:NSDictionary.class]?ACStr(person[@"name"]):@"";
             NSString *handle=[person isKindOfClass:NSDictionary.class]?ACStr(person[@"handle"]):@"";
+            NSString *rUID=[person isKindOfClass:NSDictionary.class]?ACStr(person[@"uid"]):@"";
+            NSString *rSec=[person isKindOfClass:NSDictionary.class]?ACStr(person[@"secUID"]):@"";
+            BOOL idMatch=YES;
+            if(ACNumericUID(rUID)&&[job[@"reqUIDs"] count]&&![job[@"reqUIDs"] containsObject:rUID])idMatch=NO;
+            if(ACValidSecUID(rSec)&&ACStr(job[@"reqSec"]).length&&![rSec isEqual:job[@"reqSec"]])idMatch=NO;
+            if([person isKindOfClass:NSDictionary.class]&&!idMatch){ weak.bfMismatch++; [weak runBackfill:job svc:svc index:idx+1]; return; } // 串号丢弃
             BOOL got=(name.length&&!ACMaskedValue(name))||ACValidHandle(handle);
+            if([person isKindOfClass:NSDictionary.class]&&!got&&(ACMaskedValue(name)||ACMaskedValue(handle)))weak.bfAPIMasked++;
             if(got){
                 weak.backfillActive--; [weak.backfillServices removeObject:svc]; weak.bfOK++;
-                NSDictionary *hit=@{@"name":name?:@"",@"handle":handle?:@""};
+                NSDictionary *hit=@{@"name":ACMaskedValue(name)?@"":(name?:@""),@"handle":ACValidHandle(handle)?handle:@"",@"avatar":ACStr(person[@"avatar"])?:@"",@"uid":ACNumericUID(rUID)?rUID:@"",@"secUID":ACValidSecUID(rSec)?rSec:@""};
                 [[weak bfCacheDict] setObject:hit forKey:job[@"cacheKey"]];
                 [[weak bfCacheDict] writeToFile:[weak bfCachePath] atomically:YES];
                 [weak applyBackfill:hit key:job[@"key"]];
