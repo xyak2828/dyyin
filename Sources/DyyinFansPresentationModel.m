@@ -53,8 +53,15 @@ NSString *DyyinFansRelationBadgeText(NSDictionary *row) {
     if (![row[@"clubState"] isEqual:@"joined"]) return @"灯牌状态待确认";
     NSString *name=FText(row[@"clubName"]);
     if ([@[@"粉丝",@"粉丝团",@"粉丝灯牌",@"灯牌",@"团",@"粉丝牌",@"fans",@"fan",@"club"] containsObject:name.lowercaseString]) name=@""; // 1.0 通用名过滤
-    if (!name.length) { NSDictionary *e=[row[@"entry"] isKindOfClass:NSDictionary.class]?row[@"entry"]:@{}; name=FText(e[@"clubName"]);
+    NSDictionary *entry=[row[@"entry"] isKindOfClass:NSDictionary.class]?row[@"entry"]:@{};
+    if (!name.length) { name=FText(entry[@"clubName"]);
         if ([@[@"粉丝",@"粉丝团",@"粉丝灯牌",@"灯牌",@"团",@"粉丝牌",@"fans",@"fan",@"club"] containsObject:name.lowercaseString]) name=@""; }
+    if (!name.length) { // 历史/缓存行可能没带团名：按主播 uid 查团名缓存（熄灭也要显示团名）
+        @try { id cache=[DyyinPreferences() dictionaryForKey:@"dyyin.clubNameCache.v1"];
+            NSString *cached=[cache isKindOfClass:NSDictionary.class] ? FText(cache[FText(entry[@"uid"])]) : @"";
+            if (![@[@"粉丝",@"粉丝团",@"粉丝灯牌",@"灯牌",@"团",@"粉丝牌",@"fans",@"fan",@"club"] containsObject:cached.lowercaseString]) name=cached;
+        } @catch (__unused NSException *e) {}
+    }
     NSString *badge=name.length ? [NSString stringWithFormat:@"粉丝灯牌 · %@",name] : @"粉丝灯牌";
     NSString *light=[row[@"light"] isEqual:@"lit"] ? @"已点亮" : [row[@"light"] isEqual:@"unlit"] ? @"已熄灭" : @"亮灭待确认";
     // 1.1-41 文字固定显示状态；等级文字开关默认关（等级在图标上），开时带 Lv.等级

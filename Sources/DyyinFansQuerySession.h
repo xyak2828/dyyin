@@ -17,5 +17,7 @@ NSString *DyyinFansBeijingTime(NSDate *date);
 - (void)resume;
 - (void)pause;
 - (void)saveResult;
+// 已加入但团名为空的行入队补查，与主查询同时进行（打开已保存结果时也可调用；同会话失败过的不重复查）。
+- (void)backfillClubNamesIfNeeded;
 - (NSDictionary *)record;
 @end

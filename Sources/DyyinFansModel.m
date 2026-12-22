@@ -280,6 +280,37 @@ NSString *DyyinFansPersonName(NSDictionary *person) {
     for (NSString *key in @[@"name", @"handle", @"uid", @"secUID"]) if (DyyinFansString(person[key]).length) return person[key];
     return @"用户";
 }
+BOOL DyyinFansValidClubName(NSString *n);
+NSString *DyyinFansClubNameFromInfo(id info) {
+    if (!info || info == NSNull.null) return @"";
+    // 熄灭时 club_name 常是通用名「粉丝」或空串，真实团名在 fans_name；逐字段取第一个有效团名，
+    // 通用名不算数、继续往后找，避免堵住后面的真实来源。
+    for (NSString *key in @[@"fans_name",@"club_name",@"clubName",@"fansclub_name",@"fans_club_name",@"medal_name",@"badge_name",@"name",@"title"]) {
+        NSString *name = DyyinFansString(DyyinFansRead(info, key));
+        if (DyyinFansValidClubName(name)) return name;
+    }
+    id nested = DyyinFansFirst(info, @[@"club_info",@"clubInfo"]);
+    if (nested && nested != info) return DyyinFansClubNameFromInfo(nested);
+    return @"";
+}
+NSString *DyyinFansClubNameFromClubResponse(id response) {
+    // homepage/club_user_list 响应：团名在 data.club_info（fans_name 可能是通用名「粉丝」，
+    // 此时真名在 name，提取器逐字段过滤通用名）；club_info 缺失时再看成员行 club_name。
+    if (!response || response == NSNull.null) return @"";
+    id data = DyyinFansRead(response, @"data");
+    if (!data || data == NSNull.null) data = response;
+    NSString *name = DyyinFansClubNameFromInfo(DyyinFansFirst(data, @[@"club_info",@"clubInfo"]));
+    if (name.length) return name;
+    id rows = DyyinFansFirst(data, @[@"club_user_list",@"user_list",@"members"]);
+    if ([rows isKindOfClass:NSArray.class]) {
+        for (id row in rows) {
+            id info = DyyinFansFirst(row, @[@"user_fansclub_info",@"user_fans_club_info",@"fansclub_info",@"fans_club"]);
+            NSString *candidate = DyyinFansString(DyyinFansFirst(info, @[@"club_name",@"fans_name",@"fansclub_name",@"fans_club_name"]));
+            if (DyyinFansValidClubName(candidate)) return candidate;
+        }
+    }
+    return @"";
+}
 static NSDictionary *DyyinFansClub(id raw) {
     if (!raw) return nil;
     NSNumber *level = DyyinFansInteger(DyyinFansRead(raw, @"level"));
@@ -287,7 +318,7 @@ static NSDictionary *DyyinFansClub(id raw) {
     if (membership && membership.integerValue == 0) return nil;
     if (DyyinFansRead(raw,@"hasLevel") && ![DyyinFansRead(raw,@"hasLevel") boolValue]) level=nil;
     NSString *anchor = DyyinFansString(DyyinFansFirst(raw, @[@"anchor_id", @"anchorId", @"anchorID"]));
-    NSString *name = DyyinFansString(DyyinFansFirst(raw, @[@"club_name", @"clubName"]));
+    NSString *name = DyyinFansClubNameFromInfo(raw);
     if ((!DyyinFansUID(anchor) && !name.length) || (level && level.integerValue > 1000)) return nil;
     if ((!level || !level.integerValue) && !name.length) return nil;
     NSMutableDictionary *club = [@{@"anchorUID": DyyinFansUID(anchor) ? anchor : @"", @"clubName": name, @"anchorName": @"", @"avatarURL": @""} mutableCopy];
@@ -299,10 +330,10 @@ static NSDictionary *DyyinFansClub(id raw) {
 
 // 1.1-60 熄灭粉丝团名字补全：熄灭时 card 常不返回 clubName，查到过就持久缓存，
 // 下次熄灭也显示「名字 · 已熄灭」；徽章 alternativeText（如「5200粉丝团等级16级勋章」）也能提取团名。
-static BOOL DyyinFansValidClubName(NSString *n){
+BOOL DyyinFansValidClubName(NSString *n){
     return n.length&&n.length<=64&&![@[@"粉丝",@"粉丝团",@"粉丝灯牌",@"灯牌",@"团",@"粉丝牌",@"fans",@"fan",@"club"] containsObject:n.lowercaseString];
 }
-static NSString *DyyinFansCachedClubName(NSString *anchor) {
+NSString *DyyinFansCachedClubName(NSString *anchor) {
     if (!anchor.length) return @"";
     @try {
         id cache=[DyyinPreferences() dictionaryForKey:@"dyyin.clubNameCache.v1"];
@@ -310,7 +341,7 @@ static NSString *DyyinFansCachedClubName(NSString *anchor) {
         return [name isKindOfClass:NSString.class]&&DyyinFansValidClubName(name) ? name : @"";
     } @catch (__unused NSException *e) { return @""; }
 }
-static void DyyinFansCacheClubName(NSString *anchor, NSString *name) {
+void DyyinFansCacheClubName(NSString *anchor, NSString *name) {
     if (!anchor.length || !DyyinFansValidClubName(name)) return;
     @try {
         id saved=[DyyinPreferences() dictionaryForKey:@"dyyin.clubNameCache.v1"];
@@ -324,20 +355,26 @@ static void DyyinFansCacheClubName(NSString *anchor, NSString *name) {
 static NSString *DyyinFansClubNameFromAltText(NSString *alt) {
     if (!alt.length) return @"";
     NSRange r=[alt rangeOfString:@"粉丝团"];
+    if (r.location==NSNotFound) r=[alt rangeOfString:@"粉丝灯牌"];
     if (r.location==NSNotFound || r.location==0 || r.location>32) return @"";
     NSString *name=[[alt substringToIndex:r.location] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     return DyyinFansValidClubName(name) && name.length<=32 ? name : @"";
 }
 static void DyyinFansFillClubName(NSMutableDictionary *row, NSString *anchor) {
+    // 来源标记供复制诊断：行内已有（card/名单响应）不覆盖来源；条目/缓存补入标 cache；都没有标无。
     NSString *name=[row[@"clubName"] isKindOfClass:NSString.class] ? row[@"clubName"] : @"";
     if (!DyyinFansValidClubName(name)) name=@"";
-    if (!name.length) {
-        NSDictionary *entry=[row[@"entry"] isKindOfClass:NSDictionary.class] ? row[@"entry"] : @{};
-        name=[entry[@"clubName"] isKindOfClass:NSString.class] ? entry[@"clubName"] : @"";
-        if (!DyyinFansValidClubName(name)) name=@"";
+    if (name.length) {
+        if (![row[@"clubNameSource"] isKindOfClass:NSString.class] || ![row[@"clubNameSource"] length] || [row[@"clubNameSource"] isEqual:@"无"]) row[@"clubNameSource"]=@"card";
+        DyyinFansCacheClubName(anchor,name);
+        return;
     }
+    NSDictionary *entry=[row[@"entry"] isKindOfClass:NSDictionary.class] ? row[@"entry"] : @{};
+    name=[entry[@"clubName"] isKindOfClass:NSString.class] ? entry[@"clubName"] : @"";
+    if (!DyyinFansValidClubName(name)) name=@"";
     if (!name.length) name=DyyinFansCachedClubName(anchor);
-    if (name.length) { row[@"clubName"]=name; DyyinFansCacheClubName(anchor,name); }
+    if (name.length) { row[@"clubName"]=name; row[@"clubNameSource"]=@"cache"; DyyinFansCacheClubName(anchor,name); }
+    else row[@"clubNameSource"]=@"无";
 }
 NSDictionary *DyyinFansLibraryRow(NSDictionary *entry, NSString *state, NSString *reason) {
     NSMutableDictionary *row=[@{@"entry":entry ?: @{},@"id":DyyinFansString(entry[@"id"]),@"state":state ?: @"unknown",@"clubState":@"unknown",@"light":@"unknown",@"memberState":@"unknown",@"guardianState":@"unknown",@"reason":reason ?: @"",@"source":@""} mutableCopy];
@@ -732,12 +769,12 @@ NSDictionary *DyyinFansRelationRow(id response, NSDictionary *target, NSDictiona
             BOOL replace = ![row[@"clubState"] isEqual:@"joined"] || level.integerValue > [row[@"clubLevel"] integerValue];
             if (replace) {
                 row[@"clubState"] = @"joined"; if (level.integerValue > 0) row[@"clubLevel"] = level;
-                NSString *candidateName = DyyinFansString(DyyinFansFirst(badge,@[@"club_name",@"clubName"]));
-                if (candidateName.length) row[@"clubName"] = candidateName;
+                NSString *candidateName = DyyinFansClubNameFromInfo(badge);
+                if (candidateName.length) { row[@"clubName"] = candidateName; row[@"clubNameSource"] = @"card"; }
                 chosenStatus = status;
             } else {
-                NSString *candidateName = DyyinFansString(DyyinFansFirst(badge,@[@"club_name",@"clubName"]));
-                if (candidateName.length && ![row[@"clubName"] length]) row[@"clubName"] = candidateName;
+                NSString *candidateName = DyyinFansClubNameFromInfo(badge);
+                if (candidateName.length && !DyyinFansValidClubName(row[@"clubName"])) { row[@"clubName"] = candidateName; row[@"clubNameSource"] = @"card"; }
                 if (status && chosenStatus && ![status isEqual:chosenStatus]) chosenStatus=nil;
             }
         } else if (status && status.integerValue == 0 && level && level.integerValue == 0 && authenticated) sawNegative=YES;
@@ -964,10 +1001,9 @@ NSDictionary *DyyinFansOfficialListRow(NSDictionary *item, NSDictionary *parsed,
     if ([parsed[@"level"] isKindOfClass:NSNumber.class] && [parsed[@"level"] integerValue] > 0) row[@"clubLevel"] = parsed[@"level"];
     NSString *lamp = DyyinFansString(parsed[@"lamp_status"]);
     row[@"light"] = [lamp isEqual:@"1"] ? @"lit" : [lamp isEqual:@"2"] ? @"unlit" : @"unknown";
-    for (NSString *key in @[@"club_name",@"clubName",@"fansclub_name",@"fans_club_name",@"medal_name",@"badge_name",@"name"]) {
-        NSString *name = DyyinFansString(club[key]);
-        if (name.length && name.length <= 64) { row[@"clubName"] = name; break; }
-    }
+    NSString *officialClubName = DyyinFansClubNameFromInfo(club);
+    if (!officialClubName.length) officialClubName = DyyinFansClubNameFromInfo(item[@"club_info"] ?: item[@"clubInfo"]);
+    if (officialClubName.length) { row[@"clubName"] = officialClubName; row[@"clubNameSource"] = @"card"; }
     // 会员/守护字段在名单项的关系部分里找，anchor_info 是主播本人资料，排除以免张冠李戴。
     NSMutableDictionary *relation = [item mutableCopy];
     [relation removeObjectForKey:@"anchor_info"]; [relation removeObjectForKey:@"anchorInfo"];

@@ -20,6 +20,14 @@ void DyyinStartFansLibraryWarmup(void);
 - (void)queryLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries completion:(void (^)(DyyinFansResult *, NSError *))completion;
 - (void)resumeLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries result:(DyyinFansResult *)previous completion:(void (^)(DyyinFansResult *, NSError *))completion;
 - (void)cancel;
+// 团名补查：已加入粉丝团但团名为空的行入队与主查询并行补查（并发 3、启动错峰 0.25 秒、
+// homepage→club_user_list→web 回退），可多次调用追加新行（同主播去重）；查到逐行 update
+// 回调刷新并写团名缓存+主播库条目。diagnostic 为累计补查明细。主查询 cancel 不停补查，
+// 切号/关功能/进后台须显式 cancelClubNameBackfill。
+- (void)backfillClubNamesForRows:(NSArray<NSDictionary *> *)rows account:(NSString *)account
+                          update:(void (^)(NSArray<NSDictionary *> *rows, NSString *diagnostic))update
+                      completion:(void (^)(NSArray<NSDictionary *> *rows, NSString *diagnostic))completion;
+- (void)cancelClubNameBackfill;
 // 星守护探针（1.1-20）：只探1位主播，刷新profile+房间card/homepage变体/me变体/ranklist，
 // progress 报 x/N，completion 给探针诊断文本与应用正证据后的行（无正证据行不变）。
 - (void)probeRelationForResult:(DyyinFansResult *)result progress:(void (^)(NSString *text))progress

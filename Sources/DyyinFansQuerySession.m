@@ -28,6 +28,10 @@ static NSArray *DyyinFansResultKeys(void) {
 @property(nonatomic,strong) DyyinFansService *service;
 @property(nonatomic) NSUInteger generation,accountGeneration;
 @property(nonatomic) BOOL resumeWhenActive;
+@property(nonatomic) BOOL clubBackfillRunning;
+@property(nonatomic,strong) NSMutableSet<NSString *> *clubBackfillAttempted;
+// 已补到的团名（entry.id → 行）：主查询新快照合并时回填，避免团名闪烁消失。
+@property(nonatomic,strong) NSMutableDictionary<NSString *,NSDictionary *> *clubBackfillFilled;
 @end
 @implementation DyyinFansQuerySession
 + (void)initialize {
@@ -120,19 +124,103 @@ static NSArray *DyyinFansResultKeys(void) {
     [NSNotificationCenter.defaultCenter postNotificationName:DyyinFansQuerySessionChanged object:self];
 }
 - (void)saveResult { [self publish:YES]; }
-- (void)pause {
-    if (!self.busy) return;
+// 把已补到的团名合并进任意结果快照（按 entry.id），返回是否改动。
+- (BOOL)mergeBackfilledClubNamesIntoResult:(DyyinFansResult *)result {
+    if (!result.libraryRows.count || !self.clubBackfillFilled.count) return NO;
+    BOOL changed = NO;
+    NSMutableArray *merged = [NSMutableArray arrayWithCapacity:result.libraryRows.count];
+    for (NSDictionary *row in result.libraryRows) {
+        NSDictionary *filled = self.clubBackfillFilled[DyyinFansString(row[@"entry"][@"id"])];
+        if (filled && !DyyinFansValidClubName(row[@"clubName"])) {
+            NSMutableDictionary *copy = [row mutableCopy];
+            copy[@"clubName"] = filled[@"clubName"];
+            copy[@"clubNameSource"] = filled[@"clubNameSource"] ?: @"backfill";
+            NSMutableDictionary *entry = [([copy[@"entry"] isKindOfClass:NSDictionary.class] ? copy[@"entry"] : @{}) mutableCopy];
+            entry[@"clubName"] = filled[@"clubName"]; copy[@"entry"] = [entry copy];
+            [merged addObject:[copy copy]]; changed = YES;
+        } else [merged addObject:row];
+    }
+    if (changed) result.libraryRows = [merged copy];
+    return changed;
+}
+// 显式停补查（切号/关功能/进后台）：未补到的主播解除「已尝试」，回来可重试；已补到的保留。
+- (void)stopClubBackfill {
+    [self.service cancelClubNameBackfill];
+    self.clubBackfillRunning = NO;
+    if (self.clubBackfillAttempted.count) {
+        NSMutableSet *keep = [NSMutableSet set];
+        for (NSDictionary *filled in self.clubBackfillFilled.allValues) {
+            NSString *uid = DyyinFansString(filled[@"entry"][@"uid"]);
+            if (uid.length) [keep addObject:uid];
+        }
+        [self.clubBackfillAttempted intersectSet:keep];
+    }
+}
+// 与主查询同时补查：查询中每来一批新结果就把缺团名行入队（引擎并发 3、去重），
+// 查到即刷新该行；打开已保存结果/暂停后调用同样入队。暂停不丢已入队任务。
+- (void)backfillClubNamesIfNeeded {
+    if (!self.result.libraryRows.count) return;
+    if (!DyyinBool(@"fans.enabled") || ![self.account isEqual:DyyinAccountScopeCurrentID()] ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
+    if (!self.clubBackfillAttempted) self.clubBackfillAttempted = [NSMutableSet set];
+    if (!self.clubBackfillFilled) self.clubBackfillFilled = [NSMutableDictionary dictionary];
+    NSMutableArray *rows = [NSMutableArray new];
+    for (NSDictionary *row in self.result.libraryRows) {
+        NSDictionary *entry = [row[@"entry"] isKindOfClass:NSDictionary.class] ? row[@"entry"] : @{};
+        NSString *uid = DyyinFansString(entry[@"uid"]);
+        BOOL missing = [row[@"clubState"] isEqual:@"joined"] && [row[@"clubLevel"] integerValue] > 0 &&
+            !DyyinFansValidClubName(row[@"clubName"]) && DyyinFansUID(uid);
+        if (!missing || [self.clubBackfillAttempted containsObject:uid]) continue;
+        // 本会话只补查一次/主播：失败不反复发请求，新查询会话再重试。
+        [self.clubBackfillAttempted addObject:uid];
+        [rows addObject:row];
+    }
+    if (!rows.count) return;
+    self.clubBackfillRunning = YES;
+    __weak typeof(self) weakSelf = self;
+    void (^apply)(NSArray<NSDictionary *> *, NSString *, BOOL) = ^(NSArray<NSDictionary *> *updated, NSString *diagnostic, BOOL done) {
+        DyyinFansQuerySession *self = weakSelf;
+        if (!self) return;
+        if (done) self.clubBackfillRunning = NO;
+        if (!self.clubBackfillFilled) self.clubBackfillFilled = [NSMutableDictionary dictionary];
+        for (NSDictionary *row in updated)
+            if (DyyinFansValidClubName(row[@"clubName"]) && [row[@"entry"][@"id"] length] &&
+                ([row[@"clubNameSource"] isEqual:@"backfill"] || [row[@"clubNameSource"] isEqual:@"cache"]))
+                self.clubBackfillFilled[row[@"entry"][@"id"]] = row;
+        BOOL changed = [self mergeBackfilledClubNamesIntoResult:self.result];
+        if (diagnostic.length && self.result) {
+            // 诊断基底随主查询快照更新：剥掉旧补查段，拼上累计补查明细。
+            NSString *base = self.result.diagnostic ?: @"";
+            NSRange marker = [base rangeOfString:@"\n\n【团名补查】"];
+            if (marker.location != NSNotFound) base = [base substringToIndex:marker.location];
+            else if ([base hasPrefix:@"【团名补查】"]) base = @"";
+            NSString *mergedDiagnostic = base.length ? [NSString stringWithFormat:@"%@\n\n%@",base,diagnostic] : diagnostic;
+            if (![mergedDiagnostic isEqual:self.result.diagnostic]) { self.result.diagnostic = mergedDiagnostic; changed = YES; }
+        }
+        if (changed || done) [self publish:done];
+    };
+    [self.service backfillClubNamesForRows:rows account:self.account
+        update:^(NSArray<NSDictionary *> *updated, NSString *diagnostic) { apply(updated, diagnostic, NO); }
+        completion:^(NSArray<NSDictionary *> *updated, NSString *diagnostic) { apply(updated, diagnostic, YES); }];
+}
+- (void)pause { [self pauseWithBackfill:YES]; }
+- (void)pauseWithBackfill:(BOOL)backfill {
+    if (!self.busy) { if (!backfill) [self stopClubBackfill]; return; }
     self.resumeWhenActive=NO; self.generation++; [self.service cancel]; self.busy=NO;
     self.status=@"查询已暂停，点击继续从未完成的主播开始"; [self publish:YES];
+    // 暂停随主查询停新入队，但已入队的补查继续补完不丢结果；再扫一遍当前缺团名行入队。
+    if (backfill) [self backfillClubNamesIfNeeded]; else [self stopClubBackfill];
 }
 - (void)scopeChanged {
     if (self.busy && (!DyyinAccountScopeMatches(self.account,self.accountGeneration) || !DyyinBool(@"fans.enabled"))) {
-        [self pause]; self.status=@"账号或设置已变化，进度已保存"; [self publish:YES];
+        [self pauseWithBackfill:NO]; self.status=@"账号或设置已变化，进度已保存"; [self publish:YES];
+    } else if (!DyyinBool(@"fans.enabled") || ![self.account isEqual:DyyinAccountScopeCurrentID()]) {
+        [self stopClubBackfill];
     }
     if (!DyyinBool(@"fans.enabled") || ![self.account isEqual:DyyinAccountScopeCurrentID()]) self.resumeWhenActive=NO;
 }
 - (void)background {
-    BOOL resume=self.busy || self.resumeWhenActive; [self pause]; self.resumeWhenActive=resume;
+    BOOL resume=self.busy || self.resumeWhenActive; [self pauseWithBackfill:NO]; self.resumeWhenActive=resume;
 }
 - (void)active {
     if (!self.resumeWhenActive) return; self.resumeWhenActive=NO;
@@ -140,22 +228,30 @@ static NSArray *DyyinFansResultKeys(void) {
 }
 - (void)resume {
     if (self.busy || self.complete || !DyyinBool(@"fans.enabled") || ![self.account isEqual:DyyinAccountScopeCurrentID()] || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) return;
+    // 续查不取消补查队列：已入队的继续跑，新查到的缺团名行在 partialResult 里追加入队。
     self.accountGeneration=DyyinAccountScopeGeneration(); NSUInteger token=++self.generation;
     self.busy=YES; self.status=self.startedAt ? @"正在继续上次查询…" : @"正在查询主播库…";
     if (!self.startedAt) self.startedAt=NSDate.date;
     __weak typeof(self) weakSelf=self;
     BOOL (^valid)(void)=^BOOL { return weakSelf && weakSelf.busy && weakSelf.generation==token && DyyinAccountScopeMatches(weakSelf.account,weakSelf.accountGeneration); };
     self.service.progress=^(NSString *text) { if (!valid()) return; weakSelf.status=text; [weakSelf publish:NO]; };
-    self.service.partialResult=^(DyyinFansResult *result) { if (!valid()) return; weakSelf.result=result; [weakSelf publish:YES]; };
+    self.service.partialResult=^(DyyinFansResult *result) {
+        if (!valid()) return;
+        [weakSelf mergeBackfilledClubNamesIntoResult:result];
+        weakSelf.result=result; [weakSelf publish:YES];
+        [weakSelf backfillClubNamesIfNeeded]; // 与主查询同时：新行缺团名立即入队补查
+    };
     [self publish:YES];
     [self.service resumeLibraryForTarget:self.person entries:self.entries result:self.result completion:^(DyyinFansResult *result,NSError *error) {
         if (!valid()) return;
         DyyinFansQuerySession *self=weakSelf; self.busy=NO;
-        if (result) { self.result=result; self.person=result.person ?: self.person; }
+        if (result) { [self mergeBackfilledClubNamesIntoResult:result]; self.result=result; self.person=result.person ?: self.person; }
         self.complete=result.libraryComplete;
         self.status=error.localizedDescription ?: (self.complete ? @"查询完成" : @"查询已暂停，可继续");
         if (!self.complete && UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) self.resumeWhenActive=YES;
         [self publish:YES];
+        // 查询结束再扫一遍缺团名行入队（与查询中已入队的合并去重，不阻塞完成）。
+        if (result) [self backfillClubNamesIfNeeded];
     }];
 }
 @end

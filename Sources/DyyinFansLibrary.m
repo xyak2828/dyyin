@@ -49,7 +49,9 @@ NSArray<NSDictionary *> *DyyinFansLibraryNormalize(NSArray<NSDictionary *> *entr
         for (NSString *key in identityKeys) if ([keys containsObject:key]) { if (error) *error = DyyinFansError(409,@"主播库中有重复主播，请删除重复条目后保存。"); return nil; }
         [keys addObjectsFromArray:identityKeys];
         NSString *name = DyyinFansLibraryText(entry[@"name"],128), *room = DyyinFansLibraryText(entry[@"roomID"],80);
-        [normalized addObject:@{@"id":identifier,@"name":name.length ? name : handle.length ? handle : uid.length ? uid : @"主播",@"handle":handle,@"uid":uid,@"secUID":sec,@"avatarURL":DyyinFansImageURL(entry[@"avatarURL"]),@"roomID":DyyinFansUID(room) ? room : @"0",@"enabled":@(!entry[@"enabled"] || [entry[@"enabled"] boolValue])}];
+        NSString *clubName = DyyinFansLibraryText(entry[@"clubName"],64);
+        if (!DyyinFansValidClubName(clubName)) clubName = @"";
+        [normalized addObject:@{@"id":identifier,@"name":name.length ? name : handle.length ? handle : uid.length ? uid : @"主播",@"handle":handle,@"uid":uid,@"secUID":sec,@"avatarURL":DyyinFansImageURL(entry[@"avatarURL"]),@"roomID":DyyinFansUID(room) ? room : @"0",@"clubName":clubName,@"enabled":@(!entry[@"enabled"] || [entry[@"enabled"] boolValue])}];
     }
     return DyyinFansLibrarySnapshot(normalized);
 }
@@ -164,6 +166,9 @@ NSDictionary *DyyinFansLibraryEnrichedEntry(NSDictionary *entry, NSString *accou
         if ([person[@"payDiamondMin"] isKindOfClass:NSNumber.class]) result[@"payDiamondMin"] = person[@"payDiamondMin"];
         if ([person[@"payDiamondMax"] isKindOfClass:NSNumber.class]) result[@"payDiamondMax"] = person[@"payDiamondMax"];
         if (!DyyinFansString(result[@"handle"]).length && DyyinFansString(person[@"handle"]).length) result[@"handle"] = person[@"handle"];
+        // DyyinFansPerson 会剥掉 clubName，直接读缓存记录里的原始值。
+        NSString *cachedClubName = [record[@"person"] isKindOfClass:NSDictionary.class] ? record[@"person"][@"clubName"] : nil;
+        if (!DyyinFansValidClubName(result[@"clubName"]) && DyyinFansValidClubName(cachedClubName)) result[@"clubName"] = cachedClubName;
         NSTimeInterval stored=DyyinFansLibraryTime(record[@"time"]), age=NSDate.date.timeIntervalSince1970-stored;
         result[@"profileState"] = @"resolved"; result[@"cachedAt"] = @(stored);
         if (age < 0 || age > 120) result[@"roomID"] = @"0";
@@ -179,6 +184,12 @@ NSArray<NSDictionary *> *DyyinFansLibraryEntries(NSString *account) {
         entries = [saved isKindOfClass:NSArray.class] ? DyyinFansLibraryNormalize(saved,nil) : nil;
     }
     if (!entries) entries = DyyinFansLibraryBuiltins();
+    NSMutableArray *result = [NSMutableArray arrayWithCapacity:entries.count];
+    for (NSDictionary *entry in entries) { NSDictionary *enriched = DyyinFansLibraryEnrichedEntry(entry,account); if (enriched) [result addObject:enriched]; }
+    return [result copy];
+}
+NSArray<NSDictionary *> *DyyinFansLibraryDefaultEntries(NSString *account) {
+    NSArray *entries = DyyinFansLibraryBuiltins();
     NSMutableArray *result = [NSMutableArray arrayWithCapacity:entries.count];
     for (NSDictionary *entry in entries) { NSDictionary *enriched = DyyinFansLibraryEnrichedEntry(entry,account); if (enriched) [result addObject:enriched]; }
     return [result copy];
@@ -205,6 +216,7 @@ NSDictionary *DyyinFansLibraryCachedProfile(NSDictionary *entry, NSString *accou
 }
 void DyyinFansLibraryCacheProfile(NSDictionary *entry, NSString *account, NSDictionary *person, NSError *error) {
     if (![entry isKindOfClass:NSDictionary.class] || (person && ![person isKindOfClass:NSDictionary.class])) return;
+    NSString *clubName = person && DyyinFansValidClubName(person[@"clubName"]) ? person[@"clubName"] : nil;
     if (person) { person=DyyinFansPerson(person); if (!person) return; }
     NSString *key = DyyinFansLibraryProfileKey(entry); if (!key.length || (error && error.code == -999)) return;
     if (person && !DyyinFansLibraryProfileMatches(entry,person)) return;
@@ -215,7 +227,13 @@ void DyyinFansLibraryCacheProfile(NSDictionary *entry, NSString *account, NSDict
         NSString *accountKey = DyyinFansLibraryAccount(account);
         id previous = accounts[accountKey]; NSMutableDictionary *records = [previous isKindOfClass:NSDictionary.class] ? [previous mutableCopy] : [NSMutableDictionary dictionary];
         NSMutableDictionary *record = [records[key] isKindOfClass:NSDictionary.class] ? [records[key] mutableCopy] : [NSMutableDictionary dictionary];
-        if (person) { record[@"person"] = DyyinFansLibrarySnapshot(person); record[@"time"] = @(NSDate.date.timeIntervalSince1970); [record removeObjectForKey:@"failure"]; [record removeObjectForKey:@"failureTime"]; }
+        if (person) {
+            NSMutableDictionary *stored = [person mutableCopy];
+            // 资料刷新不冲掉已补查到的团名：新资料没带就沿用旧记录的。
+            NSString *kept = clubName ?: ([record[@"person"] isKindOfClass:NSDictionary.class] && DyyinFansValidClubName(record[@"person"][@"clubName"]) ? record[@"person"][@"clubName"] : nil);
+            if (kept) stored[@"clubName"] = kept;
+            record[@"person"] = DyyinFansLibrarySnapshot(stored); record[@"time"] = @(NSDate.date.timeIntervalSince1970); [record removeObjectForKey:@"failure"]; [record removeObjectForKey:@"failureTime"];
+        }
         else { record[@"failure"] = error.localizedDescription ?: @"暂未取得主播资料，稍后再试。"; record[@"failureTime"] = @(NSDate.date.timeIntervalSince1970); }
         records[key] = record;
         if (records.count > 400) {
@@ -227,6 +245,56 @@ void DyyinFansLibraryCacheProfile(NSDictionary *entry, NSString *account, NSDict
         }
         accounts[accountKey] = records;
         if (accounts.count > 8) for (NSString *old in [accounts.allKeys copy]) if (![old isEqual:accountKey] && accounts.count > 8) [accounts removeObjectForKey:old];
+        [DyyinPreferences() setObject:accounts forKey:DyyinFansLibraryCacheKey];
+    }
+}
+
+void DyyinFansLibrarySetClubName(NSDictionary *entry, NSString *account, NSString *clubName) {
+    if (![entry isKindOfClass:NSDictionary.class] || !DyyinFansValidClubName(clubName)) return;
+    NSString *accountKey = DyyinFansLibraryAccount(account);
+    NSString *entryID = DyyinFansString(entry[@"id"]), *uid = DyyinFansString(entry[@"uid"]);
+    NSString *handle = [DyyinFansString(entry[@"handle"]) lowercaseString];
+    @synchronized (DyyinFansLibraryLock()) {
+        // 1) 已保存的主播库条目：按 id/uid/抖音号匹配写 clubName（Normalize 已保留该字段）。
+        id saved = [DyyinPreferences() dictionaryForKey:DyyinFansLibraryStoreKey];
+        id list = [saved isKindOfClass:NSDictionary.class] ? saved[accountKey] : nil;
+        if ([list isKindOfClass:NSArray.class]) {
+            NSMutableArray *updated = [NSMutableArray arrayWithCapacity:[list count]]; BOOL changed = NO;
+            for (id item in list) {
+                if (![item isKindOfClass:NSDictionary.class]) { [updated addObject:item]; continue; }
+                BOOL match = (entryID.length && [DyyinFansString(item[@"id"]) isEqual:entryID]) ||
+                    (DyyinFansUID(uid) && [DyyinFansString(item[@"uid"]) isEqual:uid]) ||
+                    (handle.length && [[DyyinFansString(item[@"handle"]) lowercaseString] isEqual:handle]);
+                if (match && ![DyyinFansString(item[@"clubName"]) isEqual:clubName]) {
+                    NSMutableDictionary *copy = [item mutableCopy]; copy[@"clubName"] = clubName;
+                    [updated addObject:copy]; changed = YES;
+                } else [updated addObject:item];
+            }
+            if (changed) {
+                NSArray *normalized = DyyinFansLibraryNormalize(updated, nil);
+                if (normalized) {
+                    NSMutableDictionary *accounts = [saved mutableCopy];
+                    accounts[accountKey] = normalized;
+                    [DyyinPreferences() setObject:accounts forKey:DyyinFansLibraryStoreKey];
+                }
+            }
+        }
+        // 2) 资料缓存 person.clubName：EnrichedEntry 会带回条目，内置库未保存时也靠它下次显示。
+        NSString *key = DyyinFansLibraryProfileKey(entry);
+        if (!key.length) return;
+        id savedCache = [DyyinPreferences() dictionaryForKey:DyyinFansLibraryCacheKey];
+        id records = [savedCache isKindOfClass:NSDictionary.class] ? savedCache[accountKey] : nil;
+        id record = [records isKindOfClass:NSDictionary.class] ? records[key] : nil;
+        if (![record isKindOfClass:NSDictionary.class] || ![record[@"person"] isKindOfClass:NSDictionary.class]) return;
+        if ([DyyinFansString(record[@"person"][@"clubName"]) isEqual:clubName]) return;
+        NSMutableDictionary *accounts = [savedCache mutableCopy];
+        NSMutableDictionary *mutableRecords = [records mutableCopy];
+        NSMutableDictionary *mutableRecord = [record mutableCopy];
+        NSMutableDictionary *person = [record[@"person"] mutableCopy];
+        person[@"clubName"] = clubName;
+        mutableRecord[@"person"] = DyyinFansLibrarySnapshot(person);
+        mutableRecords[key] = mutableRecord;
+        accounts[accountKey] = mutableRecords;
         [DyyinPreferences() setObject:accounts forKey:DyyinFansLibraryCacheKey];
     }
 }

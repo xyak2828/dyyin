@@ -5,7 +5,7 @@
 #import <CoreFoundation/CoreFoundation.h>
 
 NSString * const DyyinFansName = @"星牌查询";
-NSString * const DyyinFansVersion = @"1.1-7";
+NSString * const DyyinFansVersion = @"1.0";
 NSString * const DyyinFansPreferencesChanged = @"DyyinFans.PreferencesChanged";
 
 id DyyinFansRead(id object, NSString *key) {

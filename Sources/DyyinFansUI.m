@@ -94,6 +94,7 @@
     [super viewDidAppear:animated]; [self preferencesChanged]; [self render];
     if (!self.appeared) { self.appeared=YES; if (!self.session.startedAt) [self.session resume]; }
     [self sessionChanged:nil];
+    [self.session backfillClubNamesIfNeeded]; // 已保存结果缺团名时打开即补查
 }
 - (void)queueRender {
     if (self.renderPending) return; self.renderPending=YES;

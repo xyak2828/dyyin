@@ -229,6 +229,20 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
 @property(nonatomic, copy) NSString *diagList,*diagCard,*diagProfile,*diagCardContext;
 @property(nonatomic) NSUInteger probeGeneration;
 @property(nonatomic, strong) id probeTask;
+@property(nonatomic) NSUInteger clubBackfillGeneration;
+@property(nonatomic, strong) NSMutableSet *clubBackfillTasks;
+@property(nonatomic, strong) NSMutableSet<NSURLSessionDataTask *> *clubBackfillWebTasks;
+// 团名补查队列引擎：与主查询并行，主查询每查到缺团名行即入队；并发上限 3、启动错峰。
+@property(nonatomic, strong) NSMutableArray<NSDictionary *> *clubBackfillQueue;
+@property(nonatomic, strong) NSMutableSet<NSString *> *clubBackfillSeen;
+@property(nonatomic, strong) NSMutableArray<NSDictionary *> *clubBackfillRows;
+@property(nonatomic, strong) NSMutableArray<NSString *> *clubBackfillLines;
+@property(nonatomic, copy) NSString *clubBackfillAccount;
+@property(nonatomic, copy) void (^clubBackfillUpdate)(NSArray<NSDictionary *> *, NSString *);
+@property(nonatomic, copy) void (^clubBackfillCompletion)(NSArray<NSDictionary *> *, NSString *);
+@property(nonatomic) NSUInteger clubBackfillActive, clubBackfillCycleStarted;
+@property(nonatomic) NSTimeInterval clubBackfillNextStart;
+@property(nonatomic) BOOL clubBackfillCycleCooling;
 @property(nonatomic, copy) BOOL (^enabledCheck)(void);
 @end
 
@@ -240,10 +254,12 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     }
     return self;
 }
-- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; [self.web cancel]; [self.deadline invalidate]; [self.redirector cancel]; DyyinFansCall(self.task, @"cancel", @[]); DyyinFansCancelNative(self.native); DyyinFansCall(DyyinFansRead(self.search,@"task"),@"cancel",@[]); }
+- (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; [self cancelClubNameBackfill]; [self.web cancel]; [self.deadline invalidate]; [self.redirector cancel]; DyyinFansCall(self.task, @"cancel", @[]); DyyinFansCancelNative(self.native); DyyinFansCall(DyyinFansRead(self.search,@"task"),@"cancel",@[]); }
 - (void)background { if (self.terminal) [self finish:nil error:DyyinFansError(-999, @"查询已暂停，返回后可重新查询。")]; }
 - (void)accountChanged { if (self.terminal && !DyyinAccountScopeMatches(self.account,self.accountGeneration)) [self finish:nil error:DyyinFansError(-999,@"账号已变化，请重新查询。")]; }
 - (void)cancel {
+    // 主查询取消/完成不连带停团名补查：补查与主查询并行，暂停时已入队继续补完不丢结果；
+    // 切号/关功能/进后台由会话显式 cancelClubNameBackfill。
     self.probeGeneration++; DyyinFansCall(self.probeTask, @"cancel", @[]); self.probeTask = nil;
     self.generation++; self.operation++; [self.web cancel]; self.web = nil;
     [self.deadline invalidate]; self.deadline = nil; [self.redirector cancel]; self.redirector = nil;
@@ -600,7 +616,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
             NSMutableDictionary *badge = [info mutableCopy]; NSString *owner = DyyinFansString(DyyinFansFirst(info,@[@"anchor_id",@"anchor_uid"]));
             if (DyyinFansUID(owner) && ![owner isEqual:anchor[@"uid"]]) continue;
             badge[@"anchor_id"] = anchor[@"uid"];
-            if (!DyyinFansString(badge[@"club_name"]).length) badge[@"club_name"] = DyyinFansString(DyyinFansFirst(DyyinFansRead(data,@"club_info"),@[@"name",@"club_name"]));
+            if (!DyyinFansClubNameFromInfo(badge).length) { NSString *cn = DyyinFansClubNameFromInfo(DyyinFansRead(data,@"club_info")); if (cn.length) badge[@"club_name"] = cn; }
             DyyinFansResult *match = [DyyinFansResult fromUser:@{@"uid":person[@"uid"],@"secUID":person[@"secUID"],@"fans_club":@{@"data":badge}} target:result.person anchor:anchor error:nil];
             [self merge:match into:result];
             if ([self hasBadge:result anchor:anchor]) { [self completeBadge:result anchor:anchor]; return; }
@@ -625,12 +641,21 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
             NSMutableDictionary *copy = [club mutableCopy]; copy[@"anchorName"] = DyyinFansPersonName(anchor); copy[@"avatarURL"] = anchor[@"avatarURL"] ?: @""; copy[@"profile"] = anchor; [clubs addObject:copy];
         }
         result.clubs = clubs; result.anchor = anchor;
-        if (clubs.count && ![clubs.firstObject[@"clubName"] length] && DyyinFansWebConnected()) {
-            [self web:@"members" params:@{@"anchor_id":anchor[@"uid"],@"sec_anchor_id":anchor[@"secUID"] ?: @"",@"source":@"1",@"type":@"1",@"offset":@0,@"count":@1} reply:^(id response,NSError *error) {
-                NSString *name = DyyinFansString(DyyinFansFirst(DyyinFansRead(DyyinFansRead(response,@"data"),@"club_info"),@[@"name",@"club_name"]));
-                if (!error && name.length) { NSMutableDictionary *updated = [result.clubs.firstObject mutableCopy]; updated[@"clubName"] = name; result.clubs = @[updated]; }
+        if (clubs.count && !DyyinFansClubNameFromInfo(clubs.firstObject).length) {
+            // card/关系响应通常不带真实团名：走查粉丝团同款链路补查
+            // （原生 homepage→club_user_list→web 回退），查到写团名缓存。
+            NSUInteger generation = self.generation;
+            [self fetchClubNameForAnchorUID:anchor[@"uid"] completion:^(NSString *name, NSString *detail) {
+                if (!self.terminal || self.generation != generation) return;
+                if (name.length) {
+                    NSMutableDictionary *updated = [result.clubs.firstObject mutableCopy];
+                    updated[@"clubName"] = name; updated[@"clubNameSource"] = @"backfill";
+                    result.clubs = @[updated];
+                    DyyinFansCacheClubName(anchor[@"uid"], name);
+                }
                 [self finishLiveResult:result anchor:anchor];
-            }]; return;
+            }];
+            return;
         }
     }
     [self finishLiveResult:result anchor:anchor];
@@ -790,6 +815,16 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
         [targetUID isEqual:accountUID] ? @"相等" : @"不相等",
         (unsigned long)targetUID.length,targetTail,(unsigned long)accountUID.length,accountTail,
         [DyyinFansString(source.person[@"handle"]) length] ? source.person[@"handle"] : @"暂未提供"]];
+    // 团名来源（查询时）：card=响应带团名 cache=条目/缓存补入 backfill=补查查到 无=待补查/未查到。
+    NSMutableArray *clubLines=[NSMutableArray new];
+    for (NSDictionary *row in snapshot.libraryRows) {
+        if (![row[@"clubState"] isEqual:@"joined"]) continue;
+        NSString *source=DyyinFansString(row[@"clubNameSource"]);
+        if (!source.length) source=DyyinFansValidClubName(row[@"clubName"]) ? @"card" : @"无";
+        [clubLines addObject:[NSString stringWithFormat:@"%@：来源 %@%@",DyyinFansPersonName(row[@"entry"]),source,
+            DyyinFansValidClubName(row[@"clubName"]) ? [NSString stringWithFormat:@"（%@）",row[@"clubName"]] : @""]];
+    }
+    if (clubLines.count) [diag addObject:[@"【团名来源·查询时】\n" stringByAppendingString:[clubLines componentsJoinedByString:@"\n"]]];
     if (self.diagCardContext.length) [diag addObject:self.diagCardContext];
     if (self.diagList.length) [diag addObject:self.diagList];
     if (self.diagCard.length) [diag addObject:self.diagCard];
@@ -1046,6 +1081,231 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     if (!self.terminal) return;
     if (remaining) [self queryLibraryIndex:0];
     else [self finish:[self librarySnapshot:YES] error:nil];
+}
+
+
+// ---- 团名补查 ----
+// card/官方名单响应通常不带真实团名（真机 6 行仅 1 行有），字段兜底不够，必须主动补查。
+// 链路复用查主播粉丝团已实测的通道：原生 homepage（club_info.fans_name/name）
+// → 原生 club_user_list（club_info + 成员行 club_name）→ live.douyin.com web homepage 回退。
+- (void)cancelClubNameBackfill {
+    self.clubBackfillGeneration++;
+    self.clubBackfillQueue = nil; self.clubBackfillSeen = nil;
+    self.clubBackfillRows = nil; self.clubBackfillLines = nil;
+    self.clubBackfillAccount = nil;
+    self.clubBackfillUpdate = nil; self.clubBackfillCompletion = nil;
+    self.clubBackfillActive = 0; self.clubBackfillCycleStarted = 0;
+    self.clubBackfillNextStart = 0; self.clubBackfillCycleCooling = NO;
+    for (id task in self.clubBackfillTasks) DyyinLANativeCancel(task);
+    [self.clubBackfillTasks removeAllObjects];
+    for (NSURLSessionDataTask *task in self.clubBackfillWebTasks) [task cancel];
+    [self.clubBackfillWebTasks removeAllObjects];
+}
+static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
+    if (error) return [NSString stringWithFormat:@"err%ld",(long)error.code];
+    NSNumber *status = DyyinFansInteger(DyyinFansFirst(body, @[@"status_code",@"statusCode",@"code"]));
+    return status ? status.stringValue : (body ? @"ok" : @"空");
+}
+// 单个主播团名补查链路：homepage→club_user_list→web。并发安全：任务登记进集合，
+// 取消时整组取消；completion 始终回调（调用方自行按 generation 判断是否采用）。
+- (void)fetchClubNameForAnchorUID:(NSString *)uid completion:(void (^)(NSString *name, NSString *detail))completion {
+    NSMutableArray *detail = [NSMutableArray new];
+    __weak typeof(self) weakSelf = self;
+    __block BOOL finished = NO;
+    void (^finish)(NSString *) = ^(NSString *name) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (finished) return; finished = YES;
+            if (completion) completion(name ?: @"", [detail componentsJoinedByString:@" "]);
+        });
+    };
+    void (^webFallback)(void) = ^{
+        // web 回退参数与查粉丝团一致（live.douyin.com）；原生登录态失败时才走这里。
+        NSDictionary *params = @{@"anchor_id":uid,@"aid":@"6383",@"app_name":@"douyin_web",
+            @"live_id":@"1",@"device_platform":@"web",@"language":@"zh",@"source":@"1"};
+        NSURLComponents *components = [NSURLComponents componentsWithString:@"https://live.douyin.com/webcast/fansclub/homepage/"];
+        NSMutableArray *items = [NSMutableArray new];
+        for (NSString *key in params) [items addObject:[NSURLQueryItem queryItemWithName:key value:DyyinFansString(params[key])]];
+        components.queryItems = items;
+        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:components.URL];
+        request.timeoutInterval = 10;
+        [request setValue:@"https://live.douyin.com/" forHTTPHeaderField:@"Referer"];
+        DyyinFansService *self = weakSelf;
+        if (!self) { finish(@""); return; }
+        __block NSURLSessionDataTask *webTask = nil;
+        webTask = [NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
+            id body = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [weakSelf.clubBackfillWebTasks removeObject:webTask];
+                [detail addObject:[NSString stringWithFormat:@"web:%@",DyyinFansClubFetchStatus(body,error)]];
+                finish(error ? @"" : DyyinFansClubNameFromClubResponse(body));
+            });
+        }];
+        if (!self.clubBackfillWebTasks) self.clubBackfillWebTasks = [NSMutableSet set];
+        [self.clubBackfillWebTasks addObject:webTask];
+        [webTask resume];
+    };
+    void (^memberList)(void) = ^{
+        DyyinFansService *self = weakSelf;
+        if (!self) { finish(@""); return; }
+        id task = nil;
+        BOOL sent = DyyinLANativeGet(@"/webcast/fansclub/club_user_list/",
+            @{@"anchor_id":uid,@"type":@"1",@"source":@"1",@"offset":@0,@"count":@1}, 8,
+            ^(id body, NSError *error) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    [detail addObject:[NSString stringWithFormat:@"club_user_list:%@",DyyinFansClubFetchStatus(body,error)]];
+                    NSString *name = error ? @"" : DyyinFansClubNameFromClubResponse(body);
+                    if (name.length) finish(name); else webFallback();
+                });
+            }, &task);
+        if (task) {
+            if (!self.clubBackfillTasks) self.clubBackfillTasks = [NSMutableSet set];
+            [self.clubBackfillTasks addObject:task];
+        }
+        if (!sent) { [detail addObject:@"club_user_list:未发出"]; webFallback(); }
+    };
+    id task = nil;
+    BOOL sent = DyyinLANativeGet(@"/webcast/fansclub/homepage/",
+        @{@"anchor_id":uid,@"source":@"1"}, 8,
+        ^(id body, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                [detail addObject:[NSString stringWithFormat:@"homepage:%@",DyyinFansClubFetchStatus(body,error)]];
+                NSString *name = error ? @"" : DyyinFansClubNameFromClubResponse(body);
+                if (name.length) finish(name); else memberList();
+            });
+        }, &task);
+    if (task) {
+        if (!self.clubBackfillTasks) self.clubBackfillTasks = [NSMutableSet set];
+        [self.clubBackfillTasks addObject:task];
+    }
+    if (!sent) { [detail addObject:@"homepage:未发出"]; memberList(); }
+}
+- (NSString *)clubBackfillDiagnostic {
+    return self.clubBackfillLines.count ?
+        [@"【团名补查】\n" stringByAppendingString:[self.clubBackfillLines componentsJoinedByString:@"\n"]] : @"";
+}
+- (void)clubBackfillEmit:(BOOL)done {
+    if (done) { if (self.clubBackfillCompletion) self.clubBackfillCompletion([self.clubBackfillRows copy] ?: @[], [self clubBackfillDiagnostic]); }
+    else if (self.clubBackfillUpdate) self.clubBackfillUpdate([self.clubBackfillRows copy] ?: @[], [self clubBackfillDiagnostic]);
+}
+// 队列泵：并发上限 3，任务启动错峰 0.25 秒；每轮启动满 50 位后冷却 2 秒再继续下一轮
+// （超出不丢弃、自动排队下轮，与主查询同时进行不阻塞主流程）。
+- (void)clubBackfillPump {
+    NSUInteger generation = self.clubBackfillGeneration;
+    if (!self.clubBackfillQueue.count) {
+        if (!self.clubBackfillActive && !self.clubBackfillCycleCooling) [self clubBackfillEmit:YES];
+        return;
+    }
+    if (![self.clubBackfillAccount isEqual:DyyinFansAccount()] || !DyyinBool(@"fans.enabled") ||
+        UIApplication.sharedApplication.applicationState != UIApplicationStateActive) {
+        [self.clubBackfillLines addObject:@"补查已停止（账号/设置/后台变化）"];
+        [self.clubBackfillQueue removeAllObjects];
+        if (!self.clubBackfillActive) [self clubBackfillEmit:YES];
+        return;
+    }
+    if (self.clubBackfillCycleStarted >= 50 && !self.clubBackfillCycleCooling) {
+        self.clubBackfillCycleCooling = YES;
+        [self.clubBackfillLines addObject:[NSString stringWithFormat:@"本轮补查已启动 50 位，剩余 %lu 位冷却后自动继续",(unsigned long)self.clubBackfillQueue.count]];
+        [self clubBackfillEmit:NO];
+        __weak typeof(self) weakSelf = self;
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(2.0*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            DyyinFansService *self = weakSelf;
+            if (!self || self.clubBackfillGeneration != generation) return;
+            self.clubBackfillCycleCooling = NO; self.clubBackfillCycleStarted = 0;
+            [self clubBackfillPump];
+        });
+        return;
+    }
+    if (self.clubBackfillCycleCooling) return;
+    __weak typeof(self) weakSelf = self;
+    while (self.clubBackfillActive < 3 && self.clubBackfillQueue.count && self.clubBackfillCycleStarted < 50) {
+        NSDictionary *job = self.clubBackfillQueue.firstObject;
+        [self.clubBackfillQueue removeObjectAtIndex:0];
+        self.clubBackfillActive++; self.clubBackfillCycleStarted++;
+        NSTimeInterval now = NSDate.date.timeIntervalSince1970;
+        NSTimeInterval startAt = MAX(now, self.clubBackfillNextStart);
+        self.clubBackfillNextStart = startAt + 0.25; // 启动错峰，防风控
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((startAt - now)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            DyyinFansService *self = weakSelf;
+            if (!self || self.clubBackfillGeneration != generation) return;
+            NSString *uid = job[@"uid"];
+            NSDictionary *entry = job[@"entry"];
+            NSString *anchorName = DyyinFansPersonName(entry);
+            [self fetchClubNameForAnchorUID:uid completion:^(NSString *name, NSString *detail) {
+                DyyinFansService *self = weakSelf;
+                if (!self || self.clubBackfillGeneration != generation) return;
+                self.clubBackfillActive = self.clubBackfillActive ? self.clubBackfillActive - 1 : 0;
+                if (name.length) {
+                    DyyinFansCacheClubName(uid, name);
+                    DyyinFansLibrarySetClubName(entry, self.clubBackfillAccount, name);
+                    for (NSUInteger i = 0; i < self.clubBackfillRows.count; i++) {
+                        NSDictionary *row = self.clubBackfillRows[i];
+                        if (![DyyinFansString(row[@"entry"][@"uid"]) isEqual:uid]) continue;
+                        if (DyyinFansValidClubName(row[@"clubName"])) continue;
+                        NSMutableDictionary *filled = [row mutableCopy];
+                        filled[@"clubName"] = name; filled[@"clubNameSource"] = @"backfill";
+                        NSMutableDictionary *rowEntry = [([filled[@"entry"] isKindOfClass:NSDictionary.class] ? filled[@"entry"] : @{}) mutableCopy];
+                        rowEntry[@"clubName"] = name; filled[@"entry"] = [rowEntry copy];
+                        self.clubBackfillRows[i] = [filled copy];
+                    }
+                    [self.clubBackfillLines addObject:[NSString stringWithFormat:@"%@：来源 backfill（%@）%@",anchorName,name,detail.length ? [@" " stringByAppendingString:detail] : @""]];
+                    [self clubBackfillEmit:NO];
+                } else {
+                    [self.clubBackfillLines addObject:[NSString stringWithFormat:@"%@：来源 无（补查未取到 %@）",anchorName,detail]];
+                }
+                [self clubBackfillPump];
+            }];
+        });
+    }
+}
+// 入队式补查：可与主查询同时多次调用，新查到的缺团名行追加进队列（同主播去重），
+// 不取消已在跑的任务；update/completion 以最新一次传入为准，诊断为累计明细。
+- (void)backfillClubNamesForRows:(NSArray<NSDictionary *> *)rows account:(NSString *)account
+                          update:(void (^)(NSArray<NSDictionary *> *, NSString *))update
+                      completion:(void (^)(NSArray<NSDictionary *> *, NSString *))completion {
+    if (!self.clubBackfillQueue) {
+        self.clubBackfillQueue = [NSMutableArray new];
+        self.clubBackfillSeen = [NSMutableSet set];
+        self.clubBackfillRows = [NSMutableArray new];
+        self.clubBackfillLines = [NSMutableArray new];
+    }
+    self.clubBackfillAccount = account;
+    if (update) self.clubBackfillUpdate = update;
+    if (completion) self.clubBackfillCompletion = completion;
+    BOOL cacheFilled = NO;
+    for (NSDictionary *rawRow in rows) {
+        NSDictionary *row = [rawRow isKindOfClass:NSDictionary.class] ? rawRow : @{};
+        // 累计行表按 entry.id 去重合并（新快照覆盖旧行，但保留已补到的团名）。
+        NSString *rowID = DyyinFansString(row[@"entry"][@"id"]);
+        NSUInteger existing = NSNotFound;
+        if (rowID.length) for (NSUInteger i = 0; i < self.clubBackfillRows.count; i++)
+            if ([DyyinFansString(self.clubBackfillRows[i][@"entry"][@"id"]) isEqual:rowID]) { existing = i; break; }
+        if (existing != NSNotFound) {
+            if (DyyinFansValidClubName(self.clubBackfillRows[existing][@"clubName"]) &&
+                !DyyinFansValidClubName(row[@"clubName"])) continue;
+            self.clubBackfillRows[existing] = row;
+        } else [self.clubBackfillRows addObject:row];
+        if (![row[@"clubState"] isEqual:@"joined"] || [row[@"clubLevel"] integerValue] <= 0) continue;
+        if (DyyinFansValidClubName(row[@"clubName"])) continue;
+        NSDictionary *entry = [row[@"entry"] isKindOfClass:NSDictionary.class] ? row[@"entry"] : @{};
+        NSString *uid = DyyinFansString(entry[@"uid"]);
+        if (!DyyinFansUID(uid) || [self.clubBackfillSeen containsObject:uid]) continue;
+        NSString *cached = DyyinFansValidClubName(entry[@"clubName"]) ? entry[@"clubName"] : DyyinFansCachedClubName(uid);
+        [self.clubBackfillSeen addObject:uid];
+        if (cached.length) {
+            for (NSUInteger i = 0; i < self.clubBackfillRows.count; i++) {
+                NSDictionary *candidate = self.clubBackfillRows[i];
+                if (![DyyinFansString(candidate[@"entry"][@"uid"]) isEqual:uid]) continue;
+                if (DyyinFansValidClubName(candidate[@"clubName"])) continue;
+                NSMutableDictionary *filled = [candidate mutableCopy];
+                filled[@"clubName"] = cached; filled[@"clubNameSource"] = @"cache";
+                self.clubBackfillRows[i] = [filled copy];
+            }
+            cacheFilled = YES; continue;
+        }
+        [self.clubBackfillQueue addObject:@{@"uid":uid,@"entry":entry}];
+    }
+    if (cacheFilled) [self clubBackfillEmit:NO];
+    [self clubBackfillPump];
 }
 
 // 星守护探针（1.1-20）：只探1位主播（优先开播），顺序=刷新profile拿当前room→带房间card→

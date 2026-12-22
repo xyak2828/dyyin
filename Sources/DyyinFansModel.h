@@ -8,6 +8,13 @@ NSString *DyyinFansImageURL(id object);
 NSDictionary *DyyinFansPerson(id object);
 BOOL DyyinFansSamePerson(NSDictionary *expected, NSDictionary *actual);
 NSString *DyyinFansPersonName(NSDictionary *person);
+// 团名多字段提取：fans_name/club_name 等逐个取第一个非通用名（熄灭时 club_name 常为「粉丝」或空，真实团名在 fans_name）。
+NSString *DyyinFansClubNameFromInfo(id info);
+// 粉丝团接口响应（homepage/club_user_list）团名提取：data.club_info 多字段 + 成员行 user_fansclub_info.club_name。
+NSString *DyyinFansClubNameFromClubResponse(id response);
+BOOL DyyinFansValidClubName(NSString *name);
+NSString *DyyinFansCachedClubName(NSString *anchorUID);
+void DyyinFansCacheClubName(NSString *anchorUID, NSString *name);
 NSString *DyyinFansDiamondRangeText(NSNumber *minimum, NSNumber *maximum);
 NSString *DyyinFansDiamondAmountText(NSNumber *exact, NSNumber *minimum, NSNumber *maximum);
 BOOL DyyinFansHandleMatches(id object, NSString *handle);
