@@ -1,6 +1,5 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinLevelBadgeIcon.h"
-#import "DyyinCore.h"
 #import "DyyinGradeBadgeData.h"
 #include <dlfcn.h>
 
@@ -53,15 +52,13 @@ UIImage *DyyinLevelBadgeImage(NSInteger level) {
     } @catch (__unused NSException *ignored) { return nil; }
 }
 
-static NSAttributedString *DyyinLevelBadgeAttributedTextInternal(NSString *text, NSInteger level, UIFont *font, UIColor *color, BOOL forceIcon) {
+static NSAttributedString *DyyinLevelBadgeAttributedTextInternal(NSString *text, NSInteger level, UIFont *font, UIColor *color) {
     @try {
     if (![text isKindOfClass:NSString.class]) text = @"";
     font = font ?: [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     NSMutableDictionary *attributes = [@{NSFontAttributeName: font} mutableCopy];
     if (color) attributes[NSForegroundColorAttributeName] = color;
     NSMutableAttributedString *result = [[NSMutableAttributedString alloc] initWithString:text attributes:attributes];
-    // 只显示文字开关：开且未开只显示图标时不显示消费等级徽章图标；启用开关只管功能。
-    if (!forceIcon && DyyinBool(@"fans.textOnly") && !DyyinBool(@"fans.iconOnly")) return result;
     UIImage *image = DyyinLevelBadgeImage(level);
     if (!image) return result;
     // 徽章原图 96x48（2:1），按文字行高缩放，基线与 capHeight 对齐，不撑破行高。
@@ -88,8 +85,8 @@ static NSAttributedString *DyyinLevelBadgeAttributedTextInternal(NSString *text,
     }
 }
 NSAttributedString *DyyinLevelBadgeAttributedText(NSString *text, NSInteger level, UIFont *font, UIColor *color) {
-    return DyyinLevelBadgeAttributedTextInternal(text, level, font, color, NO);
+    return DyyinLevelBadgeAttributedTextInternal(text, level, font, color);
 }
 NSAttributedString *DyyinLevelBadgePreviewAttributedText(NSString *text, NSInteger level, UIFont *font, UIColor *color) {
-    return DyyinLevelBadgeAttributedTextInternal(text, level, font, color, YES);
+    return DyyinLevelBadgeAttributedTextInternal(text, level, font, color);
 }
