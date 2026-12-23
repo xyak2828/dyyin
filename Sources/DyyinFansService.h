@@ -20,6 +20,9 @@ void DyyinStartFansLibraryWarmup(void);
 - (void)queryLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries completion:(void (^)(DyyinFansResult *, NSError *))completion;
 - (void)resumeLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries result:(DyyinFansResult *)previous completion:(void (^)(DyyinFansResult *, NSError *))completion;
 - (void)cancel;
+// native 用户搜索一页（AWESearchUserManager，count=30）：web 风控停机时搜索回填走此路，
+// 返回原始响应由调用方按头像键匹配；无此服务/失败走 error，不回退 web。
+- (void)searchUsersNativeKeyword:(NSString *)keyword completion:(DyyinFansReply)completion;
 // 团名补查：已加入粉丝团但团名为空的行入队与主查询并行补查（并发 3、启动错峰 0.25 秒、
 // homepage→club_user_list→web 回退），可多次调用追加新行（同主播去重）；查到逐行 update
 // 回调刷新并写团名缓存+主播库条目。diagnostic 为累计补查明细。主查询 cancel 不停补查，

@@ -48,6 +48,7 @@ static NSInteger DyyinFansSearchStatus(id raw) {
 }
 static NSError *DyyinFansSearchFailure(id response, NSError *error) {
     BOOL limited = NO;
+    NSInteger limitedCode = 0;
     NSInteger blocking = 0;
     NSError *failure = error;
 
@@ -57,7 +58,7 @@ static NSError *DyyinFansSearchFailure(id response, NSError *error) {
         NSInteger status = DyyinFansSearchStatus(DyyinFansFirst(envelope,@[@"status_code",@"statusCode",@"httpStatus"]));
         if (!status) continue;
         if (!failure) failure = DyyinFansError(status,@"搜索暂未完成，请稍后重试。");
-        if (status == 429) limited = YES;
+        if (status == 429 || status == 10001 || status == 10011) { limited = YES; limitedCode = status; }
         if (status == 401 || status == 403 || status == 20003 || status == -999) blocking = status;
         for (NSString *key in @[@"status_msg",@"statusMsg",@"message",@"error_msg",@"description"])
             if (DyyinFansSearchRiskMessage(envelope[key])) limited = YES;
@@ -66,7 +67,7 @@ static NSError *DyyinFansSearchFailure(id response, NSError *error) {
     for (NSUInteger depth = 0; nested && depth < 4; depth++) {
         for (id raw in @[@(nested.code), nested.userInfo[@"status_code"] ?: @0, nested.userInfo[@"statusCode"] ?: @0, nested.userInfo[@"httpStatus"] ?: @0]) {
             NSInteger code = DyyinFansSearchStatus(raw);
-            if (code == 429) limited = YES;
+            if (code == 429 || code == 10001 || code == 10011) { limited = YES; limitedCode = code; }
             if (code == 401 || code == 403 || code == 20003 || code == -999) blocking = code;
         }
         for (NSString *key in @[NSLocalizedDescriptionKey,NSLocalizedFailureReasonErrorKey,@"status_msg",@"statusMsg",@"message",@"error_msg"])
@@ -75,9 +76,9 @@ static NSError *DyyinFansSearchFailure(id response, NSError *error) {
         nested = [underlying isKindOfClass:NSError.class] ? underlying : nil;
     }
     if (limited || blocking) {
-        NSInteger code = limited ? 429 : blocking;
-        NSMutableDictionary *info = [@{NSLocalizedDescriptionKey:limited ? @"搜索频率受限，请等待 30 秒后重试，或使用 UID / 主页链接。" : @"搜索未获通过，请确认登录状态后重试。"} mutableCopy];
-        if (limited) info[@"DyyinFansSearchBackoff"] = @YES;
+        NSInteger code = limited ? (limitedCode ?: 429) : blocking;
+        NSMutableDictionary *info = [@{NSLocalizedDescriptionKey:limited ? @"接口限流，正在降速重试…" : @"搜索未获通过，请确认登录状态后重试。"} mutableCopy];
+        if (limited && code == 429) info[@"DyyinFansSearchBackoff"] = @YES;
         if (error) info[NSUnderlyingErrorKey] = error;
         return [NSError errorWithDomain:@"DyyinFans" code:code userInfo:info];
     }
@@ -231,7 +232,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
 @property(nonatomic, strong) id probeTask;
 @property(nonatomic) NSUInteger clubBackfillGeneration;
 @property(nonatomic, strong) NSMutableSet *clubBackfillTasks;
-@property(nonatomic, strong) NSMutableSet<NSURLSessionDataTask *> *clubBackfillWebTasks;
+@property(nonatomic, strong) NSMutableSet<DyyinFansWebClient *> *clubBackfillWebClients;
 // 团名补查队列引擎：与主查询并行，主查询每查到缺团名行即入队；并发上限 3、启动错峰。
 @property(nonatomic, strong) NSMutableArray<NSDictionary *> *clubBackfillQueue;
 @property(nonatomic, strong) NSMutableSet<NSString *> *clubBackfillSeen;
@@ -244,6 +245,18 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
 @property(nonatomic) NSTimeInterval clubBackfillNextStart;
 @property(nonatomic) BOOL clubBackfillCycleCooling;
 @property(nonatomic, copy) BOOL (^enabledCheck)(void);
+@property(nonatomic, strong) NSMutableArray<NSString *> *resolveLog;
+@property(nonatomic, copy) NSString *resolveRoute;
+@property(nonatomic, copy) NSString *searchKind; // handle/nickname/numeric：决定搜索精确匹配口径
+@property(nonatomic, strong) NSError *resolveFailure; // 各解析路最有代表性的失败（限流>登录态>超时>其他），全失败才报
+@property(nonatomic) BOOL roomFallbackTried; // 抖音号进房兜底只跑一次，防与搜索互相递归
+@property(nonatomic) BOOL resolveActive; // 解析阶段：单路≤8秒、总≤30秒，状态行报当前路
+@property(nonatomic) NSTimeInterval resolveStartedAt;
+@property(nonatomic, strong) NSTimer *resolveTimer;
+@property(nonatomic) NSUInteger resolveToken;
+@property(nonatomic, strong) NSMutableSet *resolveRaceTasks;
+@property(nonatomic, strong) NSMutableSet<DyyinFansWebClient *> *resolveRaceClients;
+@property(nonatomic) BOOL resolveNativeTried;
 @end
 
 @implementation DyyinFansService
@@ -262,6 +275,11 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     // 切号/关功能/进后台由会话显式 cancelClubNameBackfill。
     self.probeGeneration++; DyyinFansCall(self.probeTask, @"cancel", @[]); self.probeTask = nil;
     self.generation++; self.operation++; [self.web cancel]; self.web = nil;
+    self.resolveToken++; self.resolveActive = NO; [self.resolveTimer invalidate]; self.resolveTimer = nil;
+    for (id t in [self.resolveRaceTasks copy]) DyyinFansCall(t, @"cancel", @[]);
+    [self.resolveRaceTasks removeAllObjects];
+    for (DyyinFansWebClient *c in [self.resolveRaceClients copy]) [c cancel];
+    [self.resolveRaceClients removeAllObjects];
     [self.deadline invalidate]; self.deadline = nil; [self.redirector cancel]; self.redirector = nil;
     DyyinFansCall(self.task, @"cancel", @[]); self.task = nil;
     DyyinFansCall(DyyinFansRead(self.search, @"task"), @"cancel", @[]); self.search = nil; self.searchCandidates = nil;
@@ -281,6 +299,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
 - (BOOL)prepare:(DyyinFansReply)completion enabled:(BOOL (^)(void))enabled {
     if (!self.backgroundWork) [NSNotificationCenter.defaultCenter postNotificationName:@"DyyinFansInteractiveWork" object:self];
     [self cancel]; self.terminal = completion; self.account = DyyinFansAccount(); self.enabledCheck = enabled;
+    self.resolveLog = [NSMutableArray new]; self.resolveRoute = @""; self.searchKind = @""; self.resolveFailure = nil; self.roomFallbackTried = NO; self.resolveNativeTried = NO;
     self.accountGeneration = DyyinAccountScopeGeneration();
     if (!enabled || !enabled()) { [self finish:nil error:DyyinFansError(403, @"请先在 抖音功能优化 设置中开启星牌查询。")]; return NO; }
     if (!DyyinFansUID(self.account)) { [self finish:nil error:DyyinFansError(401, @"请先登录抖音，再进行查询。")]; return NO; }
@@ -288,13 +307,111 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { [self background]; return NO; }
     return YES;
 }
+- (void)logResolve:(NSString *)line {
+    if (!self.resolveLog) self.resolveLog = [NSMutableArray new];
+    if (line.length && self.resolveLog.count < 40) [self.resolveLog addObject:line];
+}
+- (void)resolveProgress:(NSString *)route {
+    if (!self.resolveActive) return;
+    NSTimeInterval left = MAX(0, 30.0 - (NSDate.date.timeIntervalSince1970 - self.resolveStartedAt));
+    if (self.progress) self.progress([NSString stringWithFormat:@"正在解析主播 · %@（剩约%ld秒）", route, (long)ceil(left)]);
+}
+- (BOOL)resolveShouldRetry {
+    // 解析阶段不串行叠加3秒重试：剩余预算不足12秒直接换路/报失败，总时长封顶30秒。
+    return !self.resolveActive || (NSDate.date.timeIntervalSince1970 - self.resolveStartedAt) < 18.0;
+}
+- (void)beginResolveDeadline {
+    self.resolveActive = YES; self.resolveStartedAt = NSDate.date.timeIntervalSince1970;
+    NSUInteger token = ++self.resolveToken;
+    __weak typeof(self) weakSelf = self;
+    [self.resolveTimer invalidate];
+    self.resolveTimer = [NSTimer timerWithTimeInterval:30.0 repeats:NO block:^(NSTimer *timer) {
+        DyyinFansService *self = weakSelf;
+        if (!self || !self.resolveActive || self.resolveToken != token || !self.terminal) return;
+        [self logResolve:@"主播解析: 总时长30秒超时，停止解析并恢复可重试"];
+        [self finish:nil error:[self enrichError:DyyinFansError(408, @"主播解析超时（30秒），请点查询重试，或换主页链接。")]];
+    }];
+    [[NSRunLoop mainRunLoop] addTimer:self.resolveTimer forMode:NSRunLoopCommonModes];
+    [self resolveProgress:@"开始"];
+}
+- (void)endResolveDeadline {
+    self.resolveToken++; self.resolveActive = NO;
+    [self.resolveTimer invalidate]; self.resolveTimer = nil;
+}
+- (NSString *)riskWaitText {
+    NSTimeInterval until = DyyinFansWebRiskUntil();
+    if (until <= 0) return nil;
+    NSInteger mins = MAX((NSInteger)ceil((until - NSDate.date.timeIntervalSince1970) / 60.0), 1);
+    return [NSString stringWithFormat:@"web风控冷却中（约%ld分钟后恢复），已改走native路；连续查询会延长封控，请等恢复再查", (long)mins];
+}
+- (NSString *)resolveCategory:(NSError *)error {
+    NSString *risk = [self riskWaitText];
+    if (risk) return risk;
+    NSInteger code = error.code;
+    if (code == 429 || code == 10001 || code == 10011) return @"接口限流，稍后重试";
+    if (code == 404) return @"账号不存在或未匹配到该主播";
+    if (code == 401 || code == 403 || code == 20003) return @"登录状态未通过，请确认登录后重试";
+    if (code == 408) return @"请求超时，稍后重试";
+    if (code == 300) return @"有多个同名/相似账号，请选择主播";
+    return @"解析失败，换抖音号/主页链接试试";
+}
+- (BOOL)resolveLimited:(NSError *)error {
+    return error.code == 429 || error.code == 10001 || error.code == 10011;
+}
+- (BOOL)resolveAuthBlocked:(NSError *)error {
+    return error.code == 401 || error.code == 403 || error.code == 20003 || error.code == 8 || error.code == 1001;
+}
+- (NSInteger)resolveFailureRank:(NSError *)error {
+    if (!error) return 0;
+    if ([self resolveLimited:error]) return 4;
+    if ([self resolveAuthBlocked:error]) return 3;
+    if (error.code == 408) return 2;
+    if (error.code == 404) return 0;
+    return 1;
+}
+- (void)noteResolveFailure:(NSError *)error {
+    if (error && [self resolveFailureRank:error] > [self resolveFailureRank:self.resolveFailure])
+        self.resolveFailure = error;
+}
+// 已查主播抖音号缓存（进程内）：解析成功落一份，重复查同一主播不依赖搜索登录态。
+static NSMutableDictionary *DyyinFansHandleCache(void) {
+    static NSMutableDictionary *cache = nil;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ cache = [NSMutableDictionary dictionary]; });
+    return cache;
+}
+- (void)cacheResolvedHandle:(NSDictionary *)person {
+    NSString *handle = DyyinFansString(person[@"handle"]);
+    if (!handle.length || !DyyinFansUID(person[@"uid"])) return;
+    @synchronized (DyyinFansService.class) {
+        NSMutableDictionary *cache = DyyinFansHandleCache();
+        if (cache.count >= 80) [cache removeAllObjects];
+        cache[handle.lowercaseString] = person;
+    }
+}
+- (NSDictionary *)enrichPerson:(NSDictionary *)person route:(NSString *)route {
+    if (![person isKindOfClass:NSDictionary.class]) return person;
+    if (route.length) self.resolveRoute = route;
+    NSMutableDictionary *out = [person mutableCopy];
+    out[@"resolveRoute"] = self.resolveRoute ?: @"";
+    out[@"resolveDiag"] = [self.resolveLog copy] ?: @[];
+    return out;
+}
+- (NSError *)enrichError:(NSError *)error {
+    if (!error) return error;
+    NSMutableDictionary *info = [error.userInfo mutableCopy] ?: [NSMutableDictionary new];
+    info[@"DyyinFansResolveDiag"] = [self.resolveLog copy] ?: @[];
+    info[@"DyyinFansResolveCategory"] = [self resolveCategory:error];
+    info[@"DyyinFansResolveRoute"] = self.resolveRoute ?: @"";
+    return [NSError errorWithDomain:error.domain code:error.code userInfo:info];
+}
 - (void)stage:(NSString *)name start:(void (^)(DyyinFansReply))start reply:(DyyinFansReply)reply {
     if (!self.terminal) return;
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { [self background]; return; }
     if (!DyyinAccountScopeMatches(self.account,self.accountGeneration) || !self.enabledCheck || !self.enabledCheck()) { [self finish:nil error:DyyinFansError(-999,@"账号或设置已变化，请重新查询。")]; return; }
     NSUInteger generation = self.generation, operation = ++self.operation;
     [self.deadline invalidate]; self.deadline = nil;
-    if (self.progress) self.progress(name);
+    if (self.resolveActive) [self resolveProgress:name]; else if (self.progress) self.progress(name);
     if (!DyyinFansCallbackCurrent(generation,self.generation,operation,self.operation,self.terminal != nil)) return;
     __weak typeof(self) weakSelf = self;
     DyyinFansReply receive = ^(id value, NSError *error) {
@@ -306,7 +423,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
             reply(value, error);
         });
     };
-    self.deadline = [NSTimer timerWithTimeInterval:self.libraryResult ? 8 : 18 repeats:NO block:^(NSTimer *timer) {
+    self.deadline = [NSTimer timerWithTimeInterval:(self.resolveActive || self.libraryResult) ? 8 : 18 repeats:NO block:^(NSTimer *timer) {
         DyyinFansService *self = weakSelf;
         if (!self || !DyyinFansCallbackCurrent(generation,self.generation,operation,self.operation,self.terminal!=nil)) return;
         DyyinFansCall(self.task, @"cancel", @[]); [self.redirector cancel]; [self.web cancel];
@@ -332,42 +449,354 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
             }
             receive(value, error);
         };
-        self.task = DyyinFansCall(network, @"getWithURLString:params:timeout:completion:", @[url, params, @14.0, callback]);
+        self.task = DyyinFansCall(network, @"getWithURLString:params:timeout:completion:", @[url, params, self.resolveActive ? @8.0 : @14.0, callback]);
     } reply:reply];
+}
+- (void)startUserSearch:(NSString *)value completion:(DyyinFansReply)completion {
+    [self resolveProgress:@"原生用户搜索"];
+    self.search = [NSClassFromString(@"AWESearchUserManager") new];
+    if (!DyyinFansHas(self.search, @"fetchUsersWithKeyword:cursor:isPullToRefresh:completion:", "v", "@@B@")) {
+        if (DyyinFansWebRiskReason()) {
+            [self logResolve:[NSString stringWithFormat:@"原生用户搜索无此服务且%@，不走web搜索", [self riskWaitText]]];
+            [self finishSearch:completion error:DyyinFansError(401, [self riskWaitText]) keyword:value]; return;
+        }
+        [self logResolve:@"原生用户搜索: 当前版本无此服务，换网页搜索"];
+        [self searchWeb:value route:0 cursor:@0 page:0 retry:0 completion:completion]; return;
+    }
+    DyyinFansSet(self.search,@"count",@30); DyyinFansSet(self.search,@"cursor",@0); DyyinFansSet(self.search,@"searchSource",@"normal_search"); DyyinFansSet(self.search,@"initialSearchSource",@"normal_search");
+    [self searchHandle:value cursor:@0 page:0 retry:0 completion:completion];
+}
+// native 用户搜索一页：web 风控停机时搜索回填走此路（不经 web 通道、不触发 web 风控）。
+// 只跑一页 count=30，原始响应交调用方按头像键匹配；超时/无服务走 error，绝不回退 web。
+- (void)searchUsersNativeKeyword:(NSString *)keyword completion:(DyyinFansReply)completion {
+    if (!completion) return;
+    if (!keyword.length) { completion(nil, DyyinFansError(400, @"搜索关键词为空。")); return; }
+    self.search = [NSClassFromString(@"AWESearchUserManager") new];
+    if (!DyyinFansHas(self.search, @"fetchUsersWithKeyword:cursor:isPullToRefresh:completion:", "v", "@@B@")) {
+        completion(nil, DyyinFansError(503, @"当前版本无 native 用户搜索服务。")); return;
+    }
+    DyyinFansSet(self.search,@"count",@30); DyyinFansSet(self.search,@"cursor",@0);
+    DyyinFansSet(self.search,@"searchSource",@"normal_search"); DyyinFansSet(self.search,@"initialSearchSource",@"normal_search");
+    __block BOOL done = NO;
+    void (^finish)(id,NSError *) = ^(id value, NSError *error) {
+        if (done) return; done = YES;
+        completion(value, DyyinFansSearchFailure(value, error));
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(12.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        finish(nil, DyyinFansError(408, @"native 用户搜索超时。"));
+    });
+    @try {
+        DyyinFansCall(self.search,@"fetchUsersWithKeyword:cursor:isPullToRefresh:completion:",
+            @[keyword,@0,@YES,^(id users, NSError *error){ finish(users,error); }]);
+    } @catch (__unused NSException *e) {
+        finish(nil, DyyinFansError(503, @"native 用户搜索不可用。"));
+    }
+}
+// 抖音号直查兜底链（不依赖用户搜索）：签名lookup -> native资料(unique_id) -> web资料(unique_id)。
+// 每路精确校验抖音号才接受；限流/登录态被拒等待3秒重试1次再换路，不重试风暴。
+- (void)directProfileHandle:(NSString *)value kind:(NSString *)kind step:(NSUInteger)step retry:(NSUInteger)retry completion:(DyyinFansReply)completion {
+    BOOL risk = DyyinFansWebRiskReason() != nil;
+    if (risk && step == 0) [self logResolve:[NSString stringWithFormat:@"%@，直查跳过web lookup/web资料，只走native资料+原生搜索", [self riskWaitText]]];
+    NSArray *steps = risk ? @[
+        @{@"label":@"native资料直查(unique_id)",@"route":@"nativeProfile"},
+    ] : (self.resolveNativeTried ? @[
+        @{@"label":@"抖音号直查(签名lookup)",@"route":@"lookupSigned"},
+        @{@"label":@"web资料直查(unique_id)",@"route":@"webProfile"},
+    ] : @[
+        @{@"label":@"抖音号直查(签名lookup)",@"route":@"lookupSigned"},
+        @{@"label":@"native资料直查(unique_id)",@"route":@"nativeProfile"},
+        @{@"label":@"web资料直查(unique_id)",@"route":@"webProfile"},
+    ]);
+    if (step >= steps.count) {
+        [self logResolve:@"抖音号直查链: 全部未命中，换用户搜索"];
+        [self startUserSearch:value completion:completion]; return;
+    }
+    NSDictionary *variant = steps[step];
+    [self resolveProgress:variant[@"label"]];
+    (void)kind;
+    DyyinFansReply reply = ^(id response,NSError *error) {
+        error = DyyinFansSearchFailure(response,error);
+        if (!error && [self acceptSearch:response handle:value completion:completion]) {
+            self.resolveRoute = variant[@"label"];
+            [self logResolve:[NSString stringWithFormat:@"%@: 精确命中",variant[@"label"]]]; return;
+        }
+        // 资料接口返回单个 user：抖音号精确一致才接受，防查错人。
+        id rawUser = DyyinFansRead(response,@"user") ?: DyyinFansRead(DyyinFansRead(response,@"data"),@"user");
+        NSDictionary *person = DyyinFansPerson(rawUser ?: response);
+        if (!error && person && DyyinFansHandleMatches(rawUser ?: response,value)) {
+            [self logResolve:[NSString stringWithFormat:@"%@: 精确命中",variant[@"label"]]];
+            [self loadAnchor:person completion:completion]; return;
+        }
+        [self noteResolveFailure:error];
+        [self logResolve:[NSString stringWithFormat:@"%@: %@，换下一路",variant[@"label"],
+            error ? [NSString stringWithFormat:@"失败 err%ld",(long)error.code] : @"无精确命中"]];
+        if (([self resolveLimited:error] || [self resolveAuthBlocked:error]) && retry < 1 && [self resolveShouldRetry]) {
+            NSUInteger generation = self.generation;
+            [self logResolve:[NSString stringWithFormat:@"%@: %@，3秒后重试1次",variant[@"label"],
+                [self resolveLimited:error] ? @"限流" : @"登录态被拒"]];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?1.0:3.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+                if (self.terminal && self.generation == generation)
+                    [self directProfileHandle:value kind:kind step:step retry:retry+1 completion:completion];
+            });
+            return;
+        }
+        [self directProfileHandle:value kind:kind step:step+1 retry:0 completion:completion];
+    };
+    if ([variant[@"route"] isEqual:@"nativeProfile"])
+        [self get:DyyinFansPrivate(DyyinFansNativeProfilePath) params:@{@"unique_id":value} reply:reply];
+    else if ([variant[@"route"] isEqual:@"webProfile"])
+        [self web:@"profile" params:@{@"unique_id":value,@"publish_video_strategy_type":@"2"} reply:reply];
+    else
+        [self web:@"lookupSigned" params:@{@"unique_id":value} reply:reply];
+}
+
+// 抖音号解析竞速：native资料与web lookup并行（不经stage串行叠加），先精确命中者胜，
+// 其余取消；每路8秒超时。风控时不走此路（native优先串行，见resolveSearchKeyword）。
+- (NSDictionary *)exactPersonFromResponse:(id)response handle:(NSString *)handle {
+    for (NSDictionary *entry in DyyinFansSearchPeople(response)) {
+        NSDictionary *person = entry[@"person"];
+        BOOL exact = DyyinFansHandleMatches(entry[@"raw"],handle)
+            || ([self.searchKind isEqual:@"numeric"] && [DyyinFansString(person[@"uid"]) isEqual:handle]);
+        if (exact && DyyinFansUID(person[@"uid"])) return person;
+    }
+    id rawUser = DyyinFansRead(response,@"user") ?: DyyinFansRead(DyyinFansRead(response,@"data"),@"user");
+    NSDictionary *person = DyyinFansPerson(rawUser ?: response);
+    if (person && DyyinFansUID(person[@"uid"]) && DyyinFansHandleMatches(rawUser ?: response,handle)) return person;
+    return nil;
+}
+- (void)raceResolveHandle:(NSString *)value kind:(NSString *)kind completion:(DyyinFansReply)completion {
+    [self resolveProgress:@"抖音号直查竞速（native资料 / web lookup）"];
+    [self logResolve:@"抖音号解析竞速: native资料与web lookup并行，先精确命中者胜，每路8秒超时"];
+    self.resolveNativeTried = YES;
+    if (!self.resolveRaceTasks) self.resolveRaceTasks = [NSMutableSet new];
+    if (!self.resolveRaceClients) self.resolveRaceClients = [NSMutableSet new];
+    NSUInteger generation = self.generation;
+    __block BOOL done = NO;
+    __block NSUInteger remaining = 2;
+    __weak typeof(self) weakSelf = self;
+    void (^raceWin)(NSDictionary *, NSString *) = ^(NSDictionary *person, NSString *label) {
+        DyyinFansService *self = weakSelf;
+        if (!self || done || self.generation != generation || !self.terminal) return;
+        done = YES;
+        for (id t in [self.resolveRaceTasks copy]) DyyinFansCall(t, @"cancel", @[]);
+        [self.resolveRaceTasks removeAllObjects];
+        for (DyyinFansWebClient *c in [self.resolveRaceClients copy]) [c cancel];
+        [self.resolveRaceClients removeAllObjects];
+        self.resolveRoute = label;
+        [self logResolve:[NSString stringWithFormat:@"%@: 竞速精确命中",label]];
+        [self loadAnchor:person completion:completion];
+    };
+    void (^raceFail)(NSError *, NSString *) = ^(NSError *error, NSString *label) {
+        DyyinFansService *self = weakSelf;
+        if (!self || done || self.generation != generation || !self.terminal) return;
+        [self noteResolveFailure:error];
+        [self logResolve:[NSString stringWithFormat:@"%@: %@，等竞速另一路",label,
+            error ? [NSString stringWithFormat:@"失败 err%ld",(long)error.code] : @"无精确命中"]];
+        if (--remaining > 0) return;
+        done = YES;
+        [self logResolve:@"抖音号解析竞速: 两路未命中，换签名lookup/web资料/搜索"];
+        [self directProfileHandle:value kind:kind step:0 retry:0 completion:completion];
+    };
+    // 路1 native资料（独立任务，不占stage）
+    __block BOOL nativeRouteDone = NO;
+    Class network = NSClassFromString(@"AWENetworkService");
+    if (!DyyinFansHas(network, @"getWithURLString:params:timeout:completion:", "@", "@@d@")) {
+        raceFail(DyyinFansError(503, @"当前抖音版本不支持资料查询。"), @"native资料直查(unique_id)");
+    } else {
+        NSString *url = [DyyinFansAPIOrigin() stringByAppendingString:DyyinFansPrivate(DyyinFansNativeProfilePath)];
+        void (^nativeCallback)(id, NSError *) = ^(id response, NSError *error) {
+            dispatch_async(dispatch_get_main_queue(), ^void(void) {
+                if (nativeRouteDone) return;
+                nativeRouteDone = YES;
+                NSError *failure = DyyinFansSearchFailure(response, error);
+                NSDictionary *person = failure ? nil : [weakSelf exactPersonFromResponse:response handle:value];
+                if (person) raceWin(person, @"native资料直查(unique_id)");
+                else raceFail(failure, @"native资料直查(unique_id)");
+            });
+        };
+        NSArray *nativeArgs = @[url, @{@"unique_id": value}, @8.0, nativeCallback];
+        id nativeTask = DyyinFansCall(network, @"getWithURLString:params:timeout:completion:", nativeArgs);
+        if (nativeTask) [self.resolveRaceTasks addObject:nativeTask];
+        dispatch_block_t nativeTimeout = ^void(void) {
+            if (nativeRouteDone) return;
+            nativeRouteDone = YES;
+            if (nativeTask) {
+                DyyinFansCall(nativeTask, @"cancel", @[]);
+                [weakSelf.resolveRaceTasks removeObject:nativeTask];
+            }
+            raceFail(DyyinFansError(408, @"native资料直查超时。"), @"native资料直查(unique_id)");
+        };
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), nativeTimeout);
+    }
+    // 路2 web lookup（独立client，Critical优先级跳过名册/扩容排队）
+    __block BOOL webRouteDone = NO;
+    DyyinFansWebClient *webClient = [DyyinFansWebClient new];
+    webClient.priority = DyyinFansWebPriorityCritical;
+    webClient.queueLabel = @"主播解析lookup";
+    [self.resolveRaceClients addObject:webClient];
+    [webClient get:@"lookup" params:@{@"unique_id": value} completion:^(id response, NSError *error) {
+        dispatch_async(dispatch_get_main_queue(), ^void(void) {
+            if (webRouteDone) return;
+            webRouteDone = YES;
+            [weakSelf.resolveRaceClients removeObject:webClient];
+            NSError *failure = DyyinFansSearchFailure(response, error);
+            NSDictionary *person = failure ? nil : [weakSelf exactPersonFromResponse:response handle:value];
+            if (person) raceWin(person, @"抖音号直查(lookup)");
+            else raceFail(failure, @"抖音号直查(lookup)");
+        });
+    }];
+    dispatch_block_t webTimeout = ^void(void) {
+        if (webRouteDone) return;
+        webRouteDone = YES;
+        [webClient cancel];
+        [weakSelf.resolveRaceClients removeObject:webClient];
+        raceFail(DyyinFansError(408, @"web lookup超时。"), @"抖音号直查(lookup)");
+    };
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(8.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), webTimeout);
+}
+- (void)resolveSearchKeyword:(NSString *)value kind:(NSString *)kind retry:(NSUInteger)retry completion:(DyyinFansReply)completion {
+    self.searchKind = kind;
+    if ([kind isEqual:@"nickname"]) {
+        // 昵称直接走用户搜索（lookup 只认抖音号），精确同名在 acceptSearch 判定。
+        [self logResolve:@"昵称搜索: 跳过抖音号直查，走原生/网页用户搜索"];
+        self.searchCandidates = [NSMutableDictionary dictionary];
+        [self startUserSearch:value completion:completion];
+        return;
+    }
+    self.searchCandidates = [NSMutableDictionary dictionary];
+    NSDictionary *cachedPerson = nil;
+    @synchronized (DyyinFansService.class) { cachedPerson = DyyinFansHandleCache()[value.lowercaseString]; }
+    if (cachedPerson && DyyinFansUID(cachedPerson[@"uid"])) {
+        [self logResolve:@"抖音号缓存: 已查主播命中缓存解析，不走搜索"];
+        [self loadAnchor:cachedPerson completion:completion]; return;
+    }
+    if (DyyinFansWebRiskReason()) {
+        [self logResolve:[NSString stringWithFormat:@"%@，解析跳过web lookup，走native直查链", [self riskWaitText]]];
+        [self directProfileHandle:value kind:kind step:0 retry:0 completion:completion];
+        return;
+    }
+    [self raceResolveHandle:value kind:kind completion:completion];
+}
+- (void)resolveRoom:(NSString *)value kind:(NSString *)kind retry:(NSUInteger)retry completion:(DyyinFansReply)completion {
+    if (DyyinFansWebRiskReason() && [kind isEqual:@"webRID"] && value.length && !self.roomFallbackTried) {
+        [self logResolve:[NSString stringWithFormat:@"%@，直播间解析跳过web进房，web_rid走native搜索/资料", [self riskWaitText]]];
+        [self resolveSearchKeyword:value kind:DyyinFansUID(value) ? @"numeric" : @"handle" retry:0 completion:completion];
+        return;
+    }
+    // 直播间链接：进房探针换主播 uid（owner_user_id_str），未开播也尽量拿 owner；失败再把 web_rid 当抖音号搜。
+    NSDictionary *params = [kind isEqual:@"roomID"]
+        ? @{@"room_id":value,@"enter_from":@"web_live",@"cookie_enabled":@"true",@"browser_language":@"zh-CN",@"browser_platform":@"Win32",@"browser_name":@"Chrome",@"browser_version":@"135.0.0.0",@"language":@"zh-CN"}
+        : @{@"web_rid":value,@"enter_from":@"web_live",@"cookie_enabled":@"true",@"browser_language":@"zh-CN",@"browser_platform":@"Win32",@"browser_name":@"Chrome",@"browser_version":@"135.0.0.0",@"language":@"zh-CN"};
+    [self stage:@"正在解析直播间…" start:^(DyyinFansReply receive) {
+        self.web = [DyyinFansWebClient new];
+        [self.web getLivePath:@"/webcast/room/web/enter/" params:params completion:receive];
+    } reply:^(id response,NSError *error) {
+        NSInteger status = DyyinFansSearchStatus(DyyinFansFirst(response,@[@"status_code",@"statusCode"]));
+        if (!error && status && status != 0) error = DyyinFansError(status,@"直播间解析暂未完成。");
+        NSString *ownerUID = @"", *ownerSec = @"", *roomID = @"";
+        id data = DyyinFansRead(response,@"data");
+        NSMutableArray *rooms = [NSMutableArray new];
+        if ([DyyinFansRead(data,@"data") isKindOfClass:NSArray.class] && [DyyinFansRead(data,@"data") count]) [rooms addObject:DyyinFansRead(data,@"data")[0]];
+        if ([DyyinFansRead(data,@"room") isKindOfClass:NSDictionary.class]) [rooms addObject:DyyinFansRead(data,@"room")];
+        if ([data isKindOfClass:NSDictionary.class]) [rooms addObject:data];
+        for (id room in rooms) {
+            if (!ownerUID.length) ownerUID = DyyinFansString(DyyinFansFirst(room,@[@"owner_user_id_str",@"owner_id_str",@"anchor_id_str",@"owner_user_id",@"anchor_id"]));
+            if (!roomID.length) roomID = DyyinFansString(DyyinFansFirst(room,@[@"id_str",@"room_id",@"id"]));
+            id owner = DyyinFansFirst(room,@[@"owner",@"anchor",@"host",@"owner_user",@"anchor_user"]);
+            NSDictionary *person = DyyinFansPerson(owner);
+            if (person) {
+                if (!ownerUID.length) ownerUID = person[@"uid"];
+                if (!ownerSec.length) ownerSec = person[@"secUID"];
+                if (DyyinFansUID(ownerUID)) {
+                    NSMutableDictionary *out = [person mutableCopy];
+                    if (DyyinFansUID(roomID)) out[@"roomID"] = roomID;
+                    if ([kind isEqual:@"webRID"]) out[@"webRID"] = value;
+                    [self logResolve:@"直播间进房探针: 命中主播资料"];
+                    [self loadAnchor:out completion:completion]; return;
+                }
+            }
+        }
+        if (DyyinFansUID(ownerUID)) {
+            NSMutableDictionary *expected = [@{@"uid":ownerUID} mutableCopy];
+            if (DyyinFansSecUID(ownerSec)) expected[@"secUID"] = ownerSec;
+            if (DyyinFansUID(roomID)) expected[@"roomID"] = roomID;
+            if ([kind isEqual:@"webRID"]) expected[@"webRID"] = value;
+            [self logResolve:@"直播间进房探针: 拿到主播 uid，走资料补全"];
+            [self loadAnchor:expected completion:completion]; return;
+        }
+        [self logResolve:[NSString stringWithFormat:@"直播间进房探针: %@，换抖音号搜索兜底",
+            error ? [NSString stringWithFormat:@"失败 err%ld",(long)error.code] : @"未拿到主播 uid（可能未开播）"]];
+        [self noteResolveFailure:error];
+        if (([self resolveLimited:error] || [self resolveAuthBlocked:error]) && retry < 1 && [self resolveShouldRetry]) {
+            NSUInteger generation = self.generation;
+            [self logResolve:[NSString stringWithFormat:@"直播间进房探针: %@，3秒后重试1次",
+                [self resolveLimited:error] ? @"限流" : @"登录态被拒"]];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?1.0:3.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+                if (self.terminal && self.generation == generation)
+                    [self resolveRoom:value kind:kind retry:retry+1 completion:completion];
+            });
+            return;
+        }
+        if (self.roomFallbackTried) {
+            // 抖音号进房兜底失败：不再回头搜索（防递归），按各路最有代表性的失败分类报错。
+            [self finishSearch:completion error:self.resolveFailure ?: error keyword:value];
+            return;
+        }
+        if ([kind isEqual:@"webRID"] && value.length) {
+            // web_rid 常与抖音号相同；纯数字时走 numeric（先抖音号后 uid），否则按抖音号搜。
+            [self resolveSearchKeyword:value kind:DyyinFansUID(value) ? @"numeric" : @"handle" retry:0 completion:completion];
+            return;
+        }
+        completion(nil, error ?: DyyinFansError(404,@"直播间未返回主播资料（可能未开播），换主页链接试试。"));
+    }];
 }
 - (void)resolveParsed:(NSDictionary *)parsed completion:(DyyinFansReply)completion {
     NSString *kind = parsed[@"kind"], *value = parsed[@"value"];
+    [self logResolve:[NSString stringWithFormat:@"输入解析: 类型=%@",kind ?: @"未知"]];
     if ([kind isEqual:@"url"]) {
         [self stage:@"正在展开分享链接…" start:^(DyyinFansReply receive) {
             self.redirector = [DyyinFansRedirector new]; [self.redirector open:[NSURL URLWithString:value] completion:receive];
         } reply:^(NSURL *url, NSError *error) {
             self.redirector = nil;
             NSDictionary *next = url ? DyyinFansParseInput(url.absoluteString, DyyinFansInputAutomatic, nil) : nil;
-            if (error || !next || [next[@"kind"] isEqual:@"url"]) { completion(nil, error ?: DyyinFansError(404, @"链接中没有可识别的作者或作品，请重新复制分享链接。")); return; }
+            if (error || !next || [next[@"kind"] isEqual:@"url"]) {
+                [self logResolve:[NSString stringWithFormat:@"分享链接展开: %@",
+                    error ? [NSString stringWithFormat:@"失败 err%ld",(long)error.code] : @"展开后仍无作者标识"]];
+                completion(nil, error ?: DyyinFansError(404, @"链接中没有可识别的作者或作品，请重新复制分享链接。")); return;
+            }
+            [self logResolve:[NSString stringWithFormat:@"分享链接展开: 成功，类型=%@",next[@"kind"]]];
             [self resolveParsed:next completion:completion];
         }]; return;
     }
-    if ([kind isEqual:@"handle"]) {
-        if ([self stopSearchForError:nil completion:completion]) return;
-        self.searchCandidates = [NSMutableDictionary dictionary];
-        [self web:@"lookup" params:@{@"unique_id":value} reply:^(id response,NSError *error) {
-            error = DyyinFansSearchFailure(response,error);
-            if ([self stopSearchForError:error completion:completion]) return;
-            if (!error && [self acceptSearch:response handle:value completion:completion]) return;
-            self.search = [NSClassFromString(@"AWESearchUserManager") new];
-            if (!DyyinFansHas(self.search, @"fetchUsersWithKeyword:cursor:isPullToRefresh:completion:", "v", "@@B@")) { [self searchWeb:value route:0 cursor:@0 page:0 completion:completion]; return; }
-            DyyinFansSet(self.search,@"count",@30); DyyinFansSet(self.search,@"cursor",@0); DyyinFansSet(self.search,@"searchSource",@"normal_search"); DyyinFansSet(self.search,@"initialSearchSource",@"normal_search");
-            [self searchHandle:value cursor:@0 page:0 completion:completion];
-        }]; return;
+    if ([kind isEqual:@"handle"] || [kind isEqual:@"nickname"] || [kind isEqual:@"numeric"]) {
+        if (self.backgroundWork) {
+            completion(nil,DyyinFansError(409,@"自动任务不会搜索抖音号，请在星牌查询中手动确认账号。")); return;
+        }
+        [self resolveSearchKeyword:value kind:kind retry:0 completion:completion];
+        return;
+    }
+    if ([kind isEqual:@"webRID"] || [kind isEqual:@"roomID"]) {
+        [self resolveRoom:value kind:kind retry:0 completion:completion];
+        return;
     }
     if ([kind isEqual:@"video"]) {
         [self get:DyyinFansPrivate(DyyinFansVideoPath) params:@{@"aweme_id": value} reply:^(id response, NSError *error) {
             id video = DyyinFansFirst(response, @[@"aweme_detail", @"awemeDetail"]);
             NSDictionary *person = DyyinFansPerson(DyyinFansRead(video, @"author"));
-            completion(person, error ?: (person ? nil : DyyinFansError(404, @"作品不可用或未返回作者信息。")));
+            [self logResolve:person ? @"作品链接: 拿到作者资料" :
+                [NSString stringWithFormat:@"作品链接: %@，换 sec_uid/uid 兜底",
+                    error ? [NSString stringWithFormat:@"失败 err%ld",(long)error.code] : @"未返回作者"]];
+            if (person) { completion(person, nil); return; }
+            // 作品接口没给 author 时，深挖响应里的 sec_uid/uid 再走资料补全。
+            NSString *sec = DyyinFansString(DyyinFansFirst(response,@[@"sec_uid",@"sec_user_id"]));
+            NSString *uid = DyyinFansString(DyyinFansFirst(DyyinFansRead(response,@"data"),@[@"author_user_id",@"owner_id",@"anchor_id"]));
+            if (DyyinFansSecUID(sec)) { [self loadAnchor:@{@"secUID":sec} completion:completion]; return; }
+            if (DyyinFansUID(uid)) { [self loadAnchor:@{@"uid":uid} completion:completion]; return; }
+            completion(nil, error ?: DyyinFansError(404, @"作品不可用或未返回作者信息。"));
         }]; return;
     }
     NSDictionary *expected = @{[kind isEqual:@"uid"] ? @"uid" : @"secUID":value};
+    [self logResolve:[kind isEqual:@"uid"] ? @"数字 uid: 直接走资料补全" : @"sec_uid: 直接走资料补全"];
     [self loadAnchor:expected completion:completion];
 }
 - (BOOL)stopSearchForError:(NSError *)error completion:(DyyinFansReply)completion {
@@ -377,7 +806,8 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     }
     NSError *blocked = DyyinFansSearchBackoff(self.account,self.accountGeneration,error);
     if (!blocked) return NO;
-
+    // 搜索退避不直接判死：纯数字输入还能走 uid 资料路（finishSearch 兜底），其余明确报限流分类。
+    [self logResolve:[NSString stringWithFormat:@"用户搜索: 退避中 err%ld",(long)blocked.code]];
     completion(nil,blocked);
     return YES;
 }
@@ -387,70 +817,156 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
         NSDictionary *person = entry[@"person"]; NSString *key = [person[@"uid"] length] ? person[@"uid"] : person[@"secUID"];
         if (!key.length) continue;
         if (self.searchCandidates.count < 60 || self.searchCandidates[key]) self.searchCandidates[key] = person;
-        if (DyyinFansHandleMatches(entry[@"raw"],handle)) matches[key] = person;
+        BOOL exact = DyyinFansHandleMatches(entry[@"raw"],handle)
+            || ([self.searchKind isEqual:@"nickname"] && [DyyinFansString(person[@"name"]) caseInsensitiveCompare:handle] == NSOrderedSame)
+            || ([self.searchKind isEqual:@"numeric"] && [DyyinFansString(person[@"uid"]) isEqual:handle]);
+        if (exact) matches[key] = person;
     }
-    if (matches.count == 1) { [self loadAnchor:matches.allValues.firstObject completion:completion]; return YES; }
-    if (matches.count > 1) { completion(nil,[NSError errorWithDomain:@"DyyinFans" code:300 userInfo:@{NSLocalizedDescriptionKey:@"请选择要查询的账号。",@"DyyinFansCandidates":matches.allValues}]); return YES; }
+    if (matches.count == 1) {
+        [self logResolve:[NSString stringWithFormat:@"用户搜索: 精确命中（%@）",self.searchKind ?: @"handle"]];
+        [self loadAnchor:matches.allValues.firstObject completion:completion]; return YES;
+    }
+    if (matches.count > 1) {
+        [self logResolve:[NSString stringWithFormat:@"用户搜索: 精确命中 %lu 个，请用户选择",(unsigned long)matches.count]];
+        completion(nil,[NSError errorWithDomain:@"DyyinFans" code:300 userInfo:@{NSLocalizedDescriptionKey:@"请选择要查询的账号。",@"DyyinFansCandidates":matches.allValues}]); return YES;
+    }
     return NO;
 }
-- (void)finishSearch:(DyyinFansReply)completion error:(NSError *)error {
+- (void)finishSearch:(DyyinFansReply)completion error:(NSError *)error keyword:(NSString *)keyword {
+    // 纯数字搜不到精确抖音号时，按 uid 再走资料补全（数字 uid 输入的正路）。
+    if ([self.searchKind isEqual:@"numeric"] && DyyinFansUID(keyword)) {
+        [self logResolve:@"用户搜索: 无精确抖音号，换数字 uid 资料补全"];
+        [self loadAnchor:@{@"uid":keyword} completion:^(id person,NSError *failure) {
+            if (person) { completion(person,nil); return; }
+            [self logResolve:[NSString stringWithFormat:@"数字 uid 资料补全: 失败 err%ld",(long)failure.code]];
+            if (self.searchCandidates.count) {
+                NSArray *people = [self.searchCandidates.allValues sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b) { return [DyyinFansPersonName(a) compare:DyyinFansPersonName(b)]; }];
+                completion(nil,[NSError errorWithDomain:@"DyyinFans" code:300 userInfo:@{NSLocalizedDescriptionKey:@"请选择对应账号，确认头像与抖音号后继续。",@"DyyinFansCandidates":people}]);
+            } else {
+                [self noteResolveFailure:error]; [self noteResolveFailure:failure];
+                completion(nil,self.resolveFailure
+                    ?: DyyinFansError(404,@"账号不存在：该数字既不是已匹配的抖音号，也查不到对应 uid。"));
+            }
+        }];
+        return;
+    }
+    [self noteResolveFailure:error];
+    if (!self.searchCandidates.count && !self.roomFallbackTried && keyword.length
+        && ([self.searchKind isEqual:@"handle"] || [self.searchKind isEqual:@"numeric"])) {
+        // 搜索一路登录失败不整体判死：抖音号常与 web_rid 相同，进房探针换主播 uid 再兜底。
+        self.roomFallbackTried = YES;
+        [self logResolve:@"用户搜索: 未获通过/无候选，换进房探针(web_rid=抖音号)兜底"];
+        [self resolveRoom:keyword kind:@"webRID" retry:0 completion:completion];
+        return;
+    }
     if (self.searchCandidates.count) {
         NSArray *people = [self.searchCandidates.allValues sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b) { return [DyyinFansPersonName(a) compare:DyyinFansPersonName(b)]; }];
+        [self logResolve:[NSString stringWithFormat:@"用户搜索: 无精确命中，给出 %lu 个候选请用户选择",(unsigned long)people.count]];
         completion(nil,[NSError errorWithDomain:@"DyyinFans" code:300 userInfo:@{NSLocalizedDescriptionKey:@"请选择对应账号，确认头像与抖音号后继续。",@"DyyinFansCandidates":people}]);
-    } else completion(nil,error ?: DyyinFansError(404,@"未匹配到该抖音号，请核对后重试；数字 UID 请使用 UID 模式。"));
+    } else {
+        [self logResolve:[NSString stringWithFormat:@"用户搜索: 无候选%@",error ? [NSString stringWithFormat:@" err%ld",(long)error.code] : @""]];
+        NSString *risk = [self riskWaitText];
+        completion(nil,risk ? DyyinFansError(401,risk) : (self.resolveFailure ?: error ?: DyyinFansError(404,[self.searchKind isEqual:@"nickname"]
+            ? @"账号不存在：没搜到这个昵称，核对昵称或换抖音号/主页链接。"
+            : @"账号不存在：未匹配到该抖音号，请核对后重试。")));
+    }
 }
-- (void)searchHandle:(NSString *)handle cursor:(id)cursor page:(NSUInteger)page completion:(DyyinFansReply)completion {
-    if ([self stopSearchForError:nil completion:completion]) return;
-    [self stage:@"正在匹配抖音号…" start:^(DyyinFansReply receive) {
+- (void)searchHandle:(NSString *)handle cursor:(id)cursor page:(NSUInteger)page retry:(NSUInteger)retry completion:(DyyinFansReply)completion {
+    [self stage:@"正在匹配账号…" start:^(DyyinFansReply receive) {
         void (^callback)(id,NSError *) = ^(id users,NSError *error) { receive(users,error); };
         DyyinFansCall(self.search,@"fetchUsersWithKeyword:cursor:isPullToRefresh:completion:",@[handle,cursor,@(page == 0),callback]);
     } reply:^(id value,NSError *error) {
         error = DyyinFansSearchFailure(value,error);
-        if ([self stopSearchForError:error completion:completion]) return;
         if (!error && [self acceptSearch:value handle:handle completion:completion]) return;
+        [self noteResolveFailure:error];
+        if (([self resolveLimited:error] || [self resolveAuthBlocked:error]) && retry < 1 && [self resolveShouldRetry]) {
+            NSUInteger generation = self.generation;
+            [self logResolve:[NSString stringWithFormat:@"原生用户搜索: %@，3秒后重试1次",
+                [self resolveLimited:error] ? @"限流" : @"登录态被拒"]];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?1.0:3.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+                if (self.terminal && self.generation == generation)
+                    [self searchHandle:handle cursor:cursor page:page retry:retry+1 completion:completion];
+            });
+            return;
+        }
+        if (error) [self logResolve:[NSString stringWithFormat:@"原生用户搜索: 失败 err%ld，换网页搜索",(long)error.code]];
         id data = DyyinFansRead(value,@"data");
         id next = DyyinFansRead(value,@"cursor") ?: DyyinFansRead(data,@"cursor") ?: DyyinFansRead(self.search,@"cursor");
         id more = DyyinFansRead(value,@"has_more") ?: DyyinFansRead(data,@"has_more") ?: DyyinFansRead(self.search,@"hasMore");
         if (!error && page < 2 && [more boolValue] && [DyyinFansInteger(next) longLongValue] > [DyyinFansInteger(cursor) longLongValue]) {
             NSUInteger generation = self.generation;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(2.0*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-                if (self.terminal && self.generation == generation) [self searchHandle:handle cursor:next page:page+1 completion:completion];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?0.5:2.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+                if (self.terminal && self.generation == generation) [self searchHandle:handle cursor:next page:page+1 retry:0 completion:completion];
             }); return;
         }
-        [self searchWeb:handle route:0 cursor:@0 page:0 completion:completion];
+        if (DyyinFansWebRiskReason()) {
+            [self logResolve:[NSString stringWithFormat:@"%@，原生搜索后不换web搜索", [self riskWaitText]]];
+            [self finishSearch:completion error:error keyword:handle]; return;
+        }
+        [self searchWeb:handle route:0 cursor:@0 page:0 retry:0 completion:completion];
     }];
 }
-- (void)searchWeb:(NSString *)handle route:(NSUInteger)route cursor:(NSNumber *)cursor page:(NSUInteger)page completion:(DyyinFansReply)completion {
-    if ([self stopSearchForError:nil completion:completion]) return;
-    if (route >= 2) { [self finishSearch:completion error:nil]; return; }
+- (void)searchWeb:(NSString *)handle route:(NSUInteger)route cursor:(NSNumber *)cursor page:(NSUInteger)page retry:(NSUInteger)retry completion:(DyyinFansReply)completion {
+    if (DyyinFansWebRiskReason()) { [self finishSearch:completion error:DyyinFansError(401, [self riskWaitText]) keyword:handle]; return; }
+    if (route >= 2) { [self finishSearch:completion error:nil keyword:handle]; return; }
+    [self resolveProgress:route == 0 ? @"网页用户搜索" : @"网页用户搜索(备路)"];
     NSDictionary *params = @{@"keyword":handle,@"search_id":[NSUUID.UUID.UUIDString stringByReplacingOccurrencesOfString:@"-" withString:@""],@"search_channel":route == 0 ? @"aweme_user" : @"aweme_user_web",@"search_type":@"1",@"offset":cursor.stringValue,@"count":@"20",@"sort_type":@"0",@"publish_time":@"0",@"search_source":@"normal_search",@"query_correct_type":@"1",@"is_filter_search":@"0",@"pc_search_type":@"1",@"from_group_id":@"",@"need_filter_settings":@"1",@"list_type":@"single"};
     [self web:route == 0 ? @"search" : @"discover" params:params reply:^(id value,NSError *error) {
         error = DyyinFansSearchFailure(value,error);
-        if ([self stopSearchForError:error completion:completion]) return;
         if (!error && [self acceptSearch:value handle:handle completion:completion]) return;
+        [self noteResolveFailure:error];
+        if (([self resolveLimited:error] || [self resolveAuthBlocked:error]) && retry < 1 && [self resolveShouldRetry]) {
+            NSUInteger generation = self.generation;
+            [self logResolve:[NSString stringWithFormat:@"网页用户搜索 route%lu: %@，3秒后重试1次",(unsigned long)route,
+                [self resolveLimited:error] ? @"限流" : @"登录态被拒"]];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?1.0:3.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+                if (self.terminal && self.generation == generation)
+                    [self searchWeb:handle route:route cursor:cursor page:page retry:retry+1 completion:completion];
+            });
+            return;
+        }
+        if (error) [self logResolve:[NSString stringWithFormat:@"网页用户搜索 route%lu: 失败 err%ld",(unsigned long)route,(long)error.code]];
         id data = DyyinFansRead(value,@"data"); NSNumber *next = DyyinFansInteger(DyyinFansRead(value,@"cursor") ?: DyyinFansRead(data,@"cursor"));
         BOOL more = [(DyyinFansRead(value,@"has_more") ?: DyyinFansRead(data,@"has_more")) boolValue];
         if (!error && page < 2 && more && next.longLongValue > cursor.longLongValue) {
             NSUInteger generation = self.generation;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(2.0*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-                if (self.terminal && self.generation == generation) [self searchWeb:handle route:route cursor:next page:page+1 completion:completion];
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?0.5:2.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+                if (self.terminal && self.generation == generation) [self searchWeb:handle route:route cursor:next page:page+1 retry:0 completion:completion];
             }); return;
         }
-        if (route == 1) { [self finishSearch:completion error:error]; return; }
-        [self searchWeb:handle route:route+1 cursor:@0 page:0 completion:completion];
+        if (route == 1) { [self finishSearch:completion error:error keyword:handle]; return; }
+        [self searchWeb:handle route:route+1 cursor:@0 page:0 retry:0 completion:completion];
     }];
 }
 - (void)resolveInput:(NSString *)input mode:(DyyinFansInputMode)mode completion:(DyyinFansReply)completion {
     if (![self prepare:completion]) return;
+    [self beginResolveDeadline];
     NSError *error; NSDictionary *parsed = DyyinFansParseInput(input, mode, &error);
-    if (!parsed) { [self finish:nil error:error]; return; }
-    [self resolveParsed:parsed completion:^(id person,NSError *failure) { if (failure) [self finish:nil error:failure]; else [self loadAnchor:person completion:^(id complete,NSError *error) { [self finish:complete error:error]; }]; }];
+    if (!parsed) { [self logResolve:@"输入解析: 无法识别"]; [self finish:nil error:[self enrichError:error]]; return; }
+    [self resolveParsed:parsed completion:^(id person,NSError *failure) {
+        if (!self.terminal) return; // 总超时已结束并恢复可重试，迟到回调丢弃
+        if (failure) { [self finish:nil error:[self enrichError:failure]]; return; }
+        [self loadAnchor:person completion:^(id complete,NSError *error) {
+            if (!self.terminal) return;
+            if (complete) [self finish:[self enrichPerson:complete route:self.resolveRoute.length ? self.resolveRoute : parsed[@"kind"]] error:nil];
+            else [self finish:nil error:[self enrichError:error]];
+        }];
+    }];
 }
 - (void)resolveProfileInput:(NSString *)input enabled:(BOOL (^)(void))enabled completion:(DyyinFansReply)completion {
     if (![self prepare:completion enabled:enabled]) return;
+    [self beginResolveDeadline];
     NSError *error = nil; NSDictionary *parsed = DyyinFansParseInput(input,DyyinFansInputAutomatic,&error);
-    if (!parsed) { [self finish:nil error:error]; return; }
-    [self resolveParsed:parsed completion:^(id person,NSError *failure) { if (failure) [self finish:nil error:failure]; else [self loadAnchor:person completion:^(id complete,NSError *error) { [self finish:complete error:error]; }]; }];
+    if (!parsed) { [self logResolve:@"输入解析: 无法识别"]; [self finish:nil error:[self enrichError:error]]; return; }
+    [self resolveParsed:parsed completion:^(id person,NSError *failure) {
+        if (!self.terminal) return; // 总超时已结束并恢复可重试，迟到回调丢弃
+        if (failure) { [self finish:nil error:[self enrichError:failure]]; return; }
+        [self loadAnchor:person completion:^(id complete,NSError *error) {
+            if (!self.terminal) return;
+            if (complete) [self finish:[self enrichPerson:complete route:self.resolveRoute.length ? self.resolveRoute : parsed[@"kind"]] error:nil];
+            else [self finish:nil error:[self enrichError:error]];
+        }];
+    }];
 }
 - (void)queryInput:(NSString *)input mode:(DyyinFansInputMode)mode target:(NSDictionary *)target anchor:(NSDictionary *)anchor completion:(void (^)(DyyinFansResult *, NSError *))completion {
     if (![self prepare:^(id value, NSError *error) { completion(value, error); }]) return;
@@ -467,7 +983,12 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     else {
         NSError *error; NSDictionary *parsed = target && DyyinFansSecUID(target[@"secUID"]) ? @{@"kind": @"secUID", @"value": target[@"secUID"]} : DyyinFansParseInput(input, mode, &error);
         if (!parsed) { [self finish:nil error:error]; return; }
-        [self resolveParsed:parsed completion:^(NSDictionary *person,NSError *failure) { if (failure) resolved(nil,failure); else [self loadAnchor:person completion:resolved]; }];
+        [self beginResolveDeadline];
+        [self resolveParsed:parsed completion:^(NSDictionary *person,NSError *failure) {
+            if (!self.terminal) return;
+            [self endResolveDeadline];
+            if (failure) resolved(nil,failure); else [self loadAnchor:person completion:resolved];
+        }];
     }
 }
 - (void)refreshPerson:(NSDictionary *)person completion:(DyyinFansReply)completion {
@@ -476,24 +997,84 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
 }
 - (void)loadAnchor:(NSDictionary *)anchor completion:(DyyinFansReply)completion { [self loadAnchor:anchor force:NO completion:completion]; }
 - (void)loadAnchor:(NSDictionary *)anchor force:(BOOL)force completion:(DyyinFansReply)completion {
-    NSDictionary *cached = force ? nil : DyyinFansCachedProfile(anchor); if (cached) { completion(cached,nil); return; }
+    NSDictionary *cached = force ? nil : DyyinFansCachedProfile(anchor);
+    if (cached) {
+        NSMutableDictionary *out = [cached mutableCopy];
+        for (NSString *key in @[@"roomID",@"webRID"]) if ([anchor[key] length] && ![out[key] length]) out[key] = anchor[key];
+        [self logResolve:@"资料补全: 命中缓存"];
+        completion(out,nil); return;
+    }
     NSMutableDictionary *params = [NSMutableDictionary dictionary];
     if (DyyinFansUID(anchor[@"uid"])) params[@"user_id"] = anchor[@"uid"];
     if (DyyinFansSecUID(anchor[@"secUID"])) params[@"sec_user_id"] = anchor[@"secUID"];
     if (!params.count) { completion(nil,DyyinFansError(400,@"账号标识无效，请重新复制主页链接。")); return; }
-    DyyinFansReply accept = ^(id response,NSError *error) {
-        NSDictionary *profile = DyyinFansPerson(DyyinFansRead(response,@"user") ?: DyyinFansRead(DyyinFansRead(response,@"data"),@"user") ?: response);
-        if (error || !DyyinFansSamePerson(anchor,profile)) { completion(nil,error ?: DyyinFansError(409,@"返回资料与账号不一致，请重新选择。")); return; }
+    __block BOOL finished = NO;
+    void (^succeed)(NSDictionary *) = ^(NSDictionary *profile) {
+        if (finished) return; finished = YES;
         NSMutableDictionary *complete = [anchor mutableCopy];
         for (NSString *key in profile) if ((![key isEqual:@"uid"] && ![key isEqual:@"secUID"]) || [profile[key] length]) complete[key] = profile[key];
-        DyyinFansCacheProfile(complete); completion(complete,nil);
+        for (NSString *key in @[@"roomID",@"webRID"]) if ([anchor[key] length] && ![complete[key] length]) complete[key] = anchor[key];
+        DyyinFansCacheProfile(complete); [self cacheResolvedHandle:complete]; completion(complete,nil);
     };
-    [self get:DyyinFansPrivate(DyyinFansNativeProfilePath) params:params reply:^(id response,NSError *error) {
-        NSDictionary *profile = DyyinFansPerson(DyyinFansRead(response,@"user") ?: response);
-        if (!error && DyyinFansSamePerson(anchor,profile)) { accept(response,nil); return; }
-        NSMutableDictionary *webParams = [params mutableCopy]; webParams[@"publish_video_strategy_type"] = @"2";
-        [self web:@"profile" params:webParams reply:accept];
-    }];
+    void (^fail)(NSError *) = ^(NSError *error) {
+        if (finished) return; finished = YES;
+        // 已有数字 uid 时资料补全失败不判死：粉丝团名册只需要 uid，先查团再说。
+        if (DyyinFansUID(anchor[@"uid"])) {
+            [self logResolve:[NSString stringWithFormat:@"资料补全: 失败 err%ld，已有 uid 直接查粉丝团",(long)error.code]];
+            completion(anchor,nil); return;
+        }
+        completion(nil,error ?: DyyinFansError(409,@"返回资料与账号不一致，请重新选择。"));
+    };
+    // 变体链：native(双标识) -> web(双标识) -> web(仅uid) -> web(仅sec)，限流降速重试一次。
+    NSMutableArray *variants = [NSMutableArray new];
+    [variants addObject:@{@"label":@"native资料",@"channel":@"native",@"params":params}];
+    NSMutableDictionary *webParams = [params mutableCopy]; webParams[@"publish_video_strategy_type"] = @"2";
+    [variants addObject:@{@"label":@"web资料(profile/other)",@"channel":@"web",@"params":webParams}];
+    if (params[@"user_id"] && params[@"sec_user_id"]) {
+        [variants addObject:@{@"label":@"web资料(仅uid)",@"channel":@"web",
+            @"params":@{@"user_id":params[@"user_id"],@"publish_video_strategy_type":@"2"}}];
+        [variants addObject:@{@"label":@"web资料(仅sec_uid)",@"channel":@"web",
+            @"params":@{@"sec_user_id":params[@"sec_user_id"],@"publish_video_strategy_type":@"2"}}];
+    }
+    __block NSUInteger idx = 0;
+    NSMutableArray *holder = [NSMutableArray new];
+    void (^step)(void) = ^{
+        if (finished) { [holder removeAllObjects]; return; }
+        if (idx >= variants.count) { [holder removeAllObjects]; fail(nil); return; }
+        NSDictionary *variant = variants[idx++];
+        [self resolveProgress:[NSString stringWithFormat:@"资料补全(%@)",variant[@"label"]]];
+        DyyinFansReply reply = ^(id response,NSError *error) {
+            NSDictionary *profile = DyyinFansPerson(DyyinFansRead(response,@"user") ?: DyyinFansRead(DyyinFansRead(response,@"data"),@"user") ?: response);
+            if (!error && DyyinFansSamePerson(anchor,profile)) {
+                [self logResolve:[NSString stringWithFormat:@"%@: 成功",variant[@"label"]]];
+                [holder removeAllObjects]; succeed(profile); return;
+            }
+            NSInteger status = DyyinFansSearchStatus(DyyinFansFirst(response,@[@"status_code",@"statusCode"]));
+            if (!error && status && status != 0) error = DyyinFansError(status,@"资料接口暂未返回可用资料。");
+            [self logResolve:[NSString stringWithFormat:@"%@: %@，换下一路",variant[@"label"],
+                error ? [NSString stringWithFormat:@"失败 err%ld",(long)error.code] : @"返回资料不一致"]];
+            if (self.resolveActive && DyyinFansUID(anchor[@"uid"])) {
+                // 已有uid查团足够：解析阶段资料补全一路失败不再串行试web变体叠加超时。
+                [self logResolve:@"资料补全: 解析阶段已有 uid，直接查粉丝团"];
+                [holder removeAllObjects]; succeed(anchor); return;
+            }
+            if ([self resolveLimited:error] && idx < variants.count) {
+                NSUInteger generation = self.generation;
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?1.0:3.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
+                    if (self.terminal && self.generation == generation) ((void (^)(void))holder.firstObject)();
+                });
+                return;
+            }
+            if (idx >= variants.count) { [holder removeAllObjects]; fail(error); return; }
+            ((void (^)(void))holder.firstObject)();
+        };
+        if ([variant[@"channel"] isEqual:@"native"])
+            [self get:DyyinFansPrivate(DyyinFansNativeProfilePath) params:variant[@"params"] reply:reply];
+        else
+            [self web:@"profile" params:variant[@"params"] reply:reply];
+    };
+    [holder addObject:[step copy]];
+    step();
 }
 - (DyyinFansResult *)emptyResult:(NSDictionary *)person anchor:(NSDictionary *)anchor {
     DyyinFansResult *result = [DyyinFansResult new]; result.person = person; result.anchor = anchor; result.clubs = @[]; result.date = NSDate.date; return result;
@@ -523,9 +1104,11 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     result.clubs = clubs.allValues;
 }
 - (void)web:(NSString *)route params:(NSDictionary *)params reply:(DyyinFansReply)reply {
-    BOOL profile = [@[@"lookup",@"profile",@"search",@"discover"] containsObject:route];
+    BOOL profile = [@[@"lookup",@"lookupSigned",@"profile",@"search",@"discover"] containsObject:route];
     [self stage:profile ? @"正在查找账号资料…" : @"正在查询灯牌资料…" start:^(DyyinFansReply receive) {
-        self.web = [DyyinFansWebClient new]; [self.web get:route params:params completion:receive];
+        self.web = [DyyinFansWebClient new];
+        if (self.resolveActive && profile) { self.web.priority = DyyinFansWebPriorityCritical; self.web.queueLabel = @"主播解析"; }
+        [self.web get:route params:params completion:receive];
     } reply:reply];
 }
 - (NSDictionary *)cardParams:(NSDictionary *)person anchor:(NSDictionary *)anchor {
@@ -626,7 +1209,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
         NSUInteger next = cursor ? cursor.unsignedIntegerValue : offset + [rows count];
         if (!readable || ![rows count] || [fingerprint isEqual:previous] || (more && ![more boolValue]) || next <= offset || page >= 2) { [self completeBadge:result anchor:anchor]; return; }
         NSUInteger generation = self.generation;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.65*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.65*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
             if (self.terminal && self.generation == generation) [self members:result anchor:anchor offset:next page:page+1 previous:fingerprint];
         });
     };
@@ -704,7 +1287,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
         NSDictionary *pagination = DyyinRadarLookupPagination(response); NSNumber *next = pagination[@"cursor"];
         if (page < 2 && [pagination[@"more"] boolValue] && next.longLongValue > cursor.longLongValue) {
             NSUInteger generation=self.generation;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(2.0*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?0.5:2.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
                 if (self.terminal && self.generation==generation) [self searchLibraryRaw:handle cursor:next searchID:pagination[@"searchID"] page:page+1 completion:completion];
             }); return;
         }
@@ -736,7 +1319,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
         id more=DyyinFansRead(response,@"has_more") ?: DyyinFansRead(data,@"has_more") ?: DyyinFansRead(self.search,@"hasMore");
         if (page < 2 && [more boolValue] && next.longLongValue > cursor.longLongValue) {
             NSUInteger generation=self.generation;
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(2.0*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?0.5:2.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
                 if (self.terminal && self.generation==generation) [self searchLibraryHandle:handle cursor:next page:page+1 completion:completion];
             }); return;
         }
@@ -855,7 +1438,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     BOOL pending = NO;
     for (NSDictionary *candidate in self.libraryRows) if ([candidate[@"state"] isEqual:@"pending"]) { pending = YES; break; }
     if (!pending) { [self finish:[self librarySnapshot:YES] error:nil]; return; }
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
         if (self.terminal && self.generation==generation) [self queryLibraryIndex:0];
     });
 }
@@ -1023,7 +1606,7 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
             if ([state[@"pages"] unsignedIntegerValue] >= 20) {
                 [self fallbackOfficialList:@"官方粉丝团名单超过 1000 条读取上限，已回退逐个查询主播关系。"]; return;
             }
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
                 if (self.terminal && self.generation == generation) [self fetchOfficialList:state offset:offset + 50];
             });
             return;
@@ -1098,8 +1681,8 @@ static void DyyinFansCacheGrade(DyyinFansResult *result) { DyyinFansStoreGrade(r
     self.clubBackfillNextStart = 0; self.clubBackfillCycleCooling = NO;
     for (id task in self.clubBackfillTasks) DyyinLANativeCancel(task);
     [self.clubBackfillTasks removeAllObjects];
-    for (NSURLSessionDataTask *task in self.clubBackfillWebTasks) [task cancel];
-    [self.clubBackfillWebTasks removeAllObjects];
+    for (DyyinFansWebClient *client in self.clubBackfillWebClients) [client cancel];
+    [self.clubBackfillWebClients removeAllObjects];
 }
 static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
     if (error) return [NSString stringWithFormat:@"err%ld",(long)error.code];
@@ -1119,30 +1702,19 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
         });
     };
     void (^webFallback)(void) = ^{
-        // web 回退参数与查粉丝团一致（live.douyin.com）；原生登录态失败时才走这里。
-        NSDictionary *params = @{@"anchor_id":uid,@"aid":@"6383",@"app_name":@"douyin_web",
-            @"live_id":@"1",@"device_platform":@"web",@"language":@"zh",@"source":@"1"};
-        NSURLComponents *components = [NSURLComponents componentsWithString:@"https://live.douyin.com/webcast/fansclub/homepage/"];
-        NSMutableArray *items = [NSMutableArray new];
-        for (NSString *key in params) [items addObject:[NSURLQueryItem queryItemWithName:key value:DyyinFansString(params[key])]];
-        components.queryItems = items;
-        NSMutableURLRequest *request = [NSMutableURLRequest requestWithURL:components.URL];
-        request.timeoutInterval = 10;
-        [request setValue:@"https://live.douyin.com/" forHTTPHeaderField:@"Referer"];
+        // web 回退统一走签名通道 + 全局串行限速闸门，不再裸请求并行打 live.douyin.com 触发异地登录风控。
         DyyinFansService *self = weakSelf;
         if (!self) { finish(@""); return; }
-        __block NSURLSessionDataTask *webTask = nil;
-        webTask = [NSURLSession.sharedSession dataTaskWithRequest:request completionHandler:^(NSData *data, NSURLResponse *response, NSError *error) {
-            id body = data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:nil] : nil;
+        if (!self.clubBackfillWebClients) self.clubBackfillWebClients = [NSMutableSet set];
+        DyyinFansWebClient *client = [DyyinFansWebClient new];
+        [self.clubBackfillWebClients addObject:client];
+        [client getLivePath:@"/webcast/fansclub/homepage/" params:@{@"anchor_id":uid,@"source":@"1"} completion:^(id body, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                [weakSelf.clubBackfillWebTasks removeObject:webTask];
+                [weakSelf.clubBackfillWebClients removeObject:client];
                 [detail addObject:[NSString stringWithFormat:@"web:%@",DyyinFansClubFetchStatus(body,error)]];
                 finish(error ? @"" : DyyinFansClubNameFromClubResponse(body));
             });
         }];
-        if (!self.clubBackfillWebTasks) self.clubBackfillWebTasks = [NSMutableSet set];
-        [self.clubBackfillWebTasks addObject:webTask];
-        [webTask resume];
     };
     void (^memberList)(void) = ^{
         DyyinFansService *self = weakSelf;
@@ -1207,7 +1779,7 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
         [self.clubBackfillLines addObject:[NSString stringWithFormat:@"本轮补查已启动 50 位，剩余 %lu 位冷却后自动继续",(unsigned long)self.clubBackfillQueue.count]];
         [self clubBackfillEmit:NO];
         __weak typeof(self) weakSelf = self;
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(2.0*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((self.resolveActive?0.5:2.0)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
             DyyinFansService *self = weakSelf;
             if (!self || self.clubBackfillGeneration != generation) return;
             self.clubBackfillCycleCooling = NO; self.clubBackfillCycleStarted = 0;
@@ -1224,7 +1796,7 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
         NSTimeInterval now = NSDate.date.timeIntervalSince1970;
         NSTimeInterval startAt = MAX(now, self.clubBackfillNextStart);
         self.clubBackfillNextStart = startAt + 0.25; // 启动错峰，防风控
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((startAt - now)*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)((startAt - now)*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
             DyyinFansService *self = weakSelf;
             if (!self || self.clubBackfillGeneration != generation) return;
             NSString *uid = job[@"uid"];
@@ -1317,8 +1889,8 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
     // 1.1-39 探针全链路主线程：progress/completion 统一切主线程，文本过滤非字符串。
     void (^rawProgress)(NSString *) = progress;
     void (^rawCompletion)(NSString *, NSArray<NSDictionary *> *) = completion;
-    progress = ^(NSString *text){ if (!rawProgress) return; NSString *safe=[text isKindOfClass:NSString.class]?text:@""; if (NSThread.isMainThread) { @try{rawProgress(safe);} @catch(__unused NSException *e){} } else dispatch_async(dispatch_get_main_queue(),^{ @try{rawProgress(safe);} @catch(__unused NSException *e){} }); };
-    completion = ^(NSString *text, NSArray<NSDictionary *> *rows){ if (!rawCompletion) return; NSString *safe=[text isKindOfClass:NSString.class]?text:@""; NSArray *safeRows=[rows isKindOfClass:NSArray.class]?rows:@[]; if (NSThread.isMainThread) { @try{rawCompletion(safe,safeRows);} @catch(__unused NSException *e){} } else dispatch_async(dispatch_get_main_queue(),^{ @try{rawCompletion(safe,safeRows);} @catch(__unused NSException *e){} }); };
+    progress = ^(NSString *text){ if (!rawProgress) return; NSString *safe=[text isKindOfClass:NSString.class]?text:@""; if (NSThread.isMainThread) { @try{rawProgress(safe);} @catch(__unused NSException *e){} } else dispatch_async(dispatch_get_main_queue(), ^{ @try{rawProgress(safe);} @catch(__unused NSException *e){} }); };
+    completion = ^(NSString *text, NSArray<NSDictionary *> *rows){ if (!rawCompletion) return; NSString *safe=[text isKindOfClass:NSString.class]?text:@""; NSArray *safeRows=[rows isKindOfClass:NSArray.class]?rows:@[]; if (NSThread.isMainThread) { @try{rawCompletion(safe,safeRows);} @catch(__unused NSException *e){} } else dispatch_async(dispatch_get_main_queue(), ^{ @try{rawCompletion(safe,safeRows);} @catch(__unused NSException *e){} }); };
     NSDictionary *target = [result.person isKindOfClass:NSDictionary.class] ? result.person : @{};
     NSString *targetUID = DyyinFansString(target[@"uid"]);
     DyyinLANativeCaptureSetTargetUID(targetUID); // 1.1-26 后续原生捕获标注目标uid是否出现
@@ -1436,12 +2008,12 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
         } @catch (__unused NSException *exception) {
             @try { if (completion) completion(@"探针诊断生成异常，以上为已完成部分", [rows copy]); } @catch (__unused NSException *ignored) {}
         }
-        dispatch_async(dispatch_get_main_queue(),^{ step = nil; }); // 延后断开自持有环，避免释放正在执行的block
+        dispatch_async(dispatch_get_main_queue(), ^{ step = nil; }); // 延后断开自持有环，避免释放正在执行的block
     };
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-retain-cycles" // step 自持有防释放，finish 置 nil 断开
     step = ^(NSUInteger index) {
-        if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ if (step) step(index); }); return; }
+        if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ if (step) step(index); }); return; }
         DyyinFansService *self = weakSelf;
         if (finished) return;
         if (!self || self.probeGeneration != generation) { finish(@"探针已取消（页面关闭或账号变化），以上为已完成部分"); return; }
@@ -1464,7 +2036,7 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
         [lines addObject:[NSString stringWithFormat:@"%@ · %@ 开始",anchorName,group[@"label"]]];
         __block BOOL settled = NO;
         __block void (^settle)(id, NSError *) = ^(id response, NSError *error) {
-            if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ settle(response,error); }); return; }
+            if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ settle(response,error); }); return; }
             if (settled || finished) return; settled = YES;
             @try {
             DyyinFansService *inner = weakSelf;
@@ -1649,11 +2221,11 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
                 [lines addObject:[NSString stringWithFormat:@"%@ · %@ 异常已拦截：%@（继续下一组）",
                     anchorName, group[@"label"], exception.name ?: @"unknown"]];
             }
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(0.35*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
                 if (step) step(index + 1);
             });
         };
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(3*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(3*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
             if (settled || finished) return;
             DyyinFansService *inner = weakSelf;
             if (inner && inner.probeGeneration == generation) { DyyinFansCall(inner.probeTask, @"cancel", @[]); inner.probeTask = nil; }
@@ -1710,7 +2282,7 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
             settle(value, error);
         }];
     };
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(45*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(45*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
         finish(@"探针总时长超45秒，以上为已完成部分");
     });
 #pragma clang diagnostic pop
@@ -1723,7 +2295,7 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-retain-cycles" // pick 自持有，选定后置 nil 断开
     pick = ^(NSUInteger ci) {
-        if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ if (pick) pick(ci); }); return; }
+        if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ if (pick) pick(ci); }); return; }
         DyyinFansService *self = pickWeakSelf;
         if (!self || self.probeGeneration != pickGeneration) {
             [lines addObject:@"探针已取消（页面关闭或账号变化）"];
@@ -1746,7 +2318,7 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
         Class network = NSClassFromString(@"AWENetworkService");
         __block BOOL settled = NO;
         __block void (^settle)(id, NSError *) = ^(id response, NSError *error) {
-            if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ settle(response,error); }); return; }
+            if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ settle(response,error); }); return; }
             if (settled) return; settled = YES;
             @try {
             DyyinFansService *inner = pickWeakSelf;
@@ -1773,7 +2345,7 @@ static NSString *DyyinFansClubFetchStatus(id body, NSError *error) {
                 if (pick) pick(ci + 1);
             }
         };
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(3*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(3*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
             if (settled) return;
             DyyinFansService *inner = pickWeakSelf;
             if (inner && inner.probeGeneration == pickGeneration) { DyyinFansCall(inner.probeTask, @"cancel", @[]); inner.probeTask = nil; }

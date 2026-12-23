@@ -11,6 +11,40 @@ static NSInteger FLevel(id value) {
     double number=[value doubleValue];
     return isfinite(number) && number>=0 && number<=10000 && trunc(number)==number ? (NSInteger)number : -1;
 }
+BOOL DyyinFansClubRedEvidenceText(NSString *text, NSString **basis) {
+    if (![text isKindOfClass:NSString.class] || !text.length) return NO;
+    NSString *lower = text.lowercaseString;
+    if ([lower containsString:@"gray"]) return NO; // 灰图不参与红色判断
+    if ([text containsString:@"人气榜"] || [text containsString:@"红色粉丝团"] || [text containsString:@"红色灯牌"]) {
+        if (basis) *basis = @"字段文案含人气榜/红色";
+        return YES;
+    }
+    // 复合词段先行（uri 里下划线连写）
+    for (NSString *mark in @[@"popularity_rank", @"popularityrank", @"red_badge", @"red_fansclub",
+                             @"fansclub_red", @"fans_club_red", @"rank_badge", @"popularity_badge"]) {
+        if ([lower containsString:mark]) {
+            if (basis) *basis = [NSString stringWithFormat:@"徽章uri含词段%@", mark];
+            return YES;
+        }
+    }
+    // 单词段：按非字母数字切分后整词匹配，避免随机哈希串里含 red 子串误判
+    NSCharacterSet *sep = [NSCharacterSet alphanumericCharacterSet].invertedSet;
+    for (NSString *token in [lower componentsSeparatedByCharactersInSet:sep]) {
+        if ([@[@"red", @"popularity", @"popular"] containsObject:token]) {
+            if (basis) *basis = [NSString stringWithFormat:@"徽章uri含词段%@", token];
+            return YES;
+        }
+    }
+    return NO;
+}
+BOOL DyyinFansClubOrdinaryBadgeText(NSString *text) {
+    if (![text isKindOfClass:NSString.class] || !text.length) return NO;
+    NSString *lower = text.lowercaseString;
+    if ([lower containsString:@"gray"]) return NO; // 灰图看不出原色
+    for (NSString *mark in @[@"fansclub_new_advanced_badge", @"fansclub_level_v6"])
+        if ([lower containsString:mark]) return YES;
+    return NO;
+}
 NSString *DyyinFansRelationIdentity(NSDictionary *row) {
     NSString *identity=FText(row[@"id"]); if (identity.length) return identity;
     NSDictionary *entry=[row[@"entry"] isKindOfClass:NSDictionary.class] ? row[@"entry"] : @{};
@@ -92,6 +126,38 @@ NSString *DyyinFansRelationGuardianText(NSDictionary *row) {
     if (expire > 1e9) [parts addObject:[NSString stringWithFormat:@"到期 %@", [format stringFromDate:[NSDate dateWithTimeIntervalSince1970:expire]]]];
     else if (totalDays <= 0 && start <= 1e9 && days > 0) [parts addObject:[NSString stringWithFormat:@"守护%ld天", (long)days]];
     return [parts componentsJoinedByString:@" · "];
+}
+NSString *DyyinFansRelationAdminText(NSDictionary *row) {
+    if ([row[@"roomAdmin"] boolValue]) return @"直播间房管";
+    if (![row[@"admin"] boolValue]) return @""; // 接口没给管理证据就不显示，不编造
+    NSString *label=[FText(row[@"adminText"]) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if ([label containsString:@"房管"]) return @"直播间房管";
+    if (!label.length || label.length>16) label=@"管理";
+    return [NSString stringWithFormat:@"管理身份 · %@",label];
+}
+// 亲密度简写：万以下正常显示，万用「117.2万」，亿以上用亿；保留一位小数去掉尾零。
+static NSString *DyyinFansCompactNumber(long long v) {
+    if (v < 10000) return [NSString stringWithFormat:@"%lld",v];
+    double scaled = v >= 100000000 ? v / 100000000.0 : v / 10000.0;
+    NSString *unit = v >= 100000000 ? @"亿" : @"万";
+    NSString *num = [NSString stringWithFormat:@"%.1f",scaled];
+    if ([num hasSuffix:@".0"]) num = [num substringToIndex:num.length - 2];
+    return [num stringByAppendingString:unit];
+}
+NSString *DyyinFansRelationIntimacyText(NSDictionary *row) {
+    // 亲密度：接口没给就不显示、不编造；有今日增加才带括号（同样简写）。
+    if (![row[@"intimacyKnown"] boolValue]) return @"";
+    id value=row[@"intimacy"];
+    if (![value isKindOfClass:NSNumber.class]) {
+        id onlyToday=row[@"intimacyToday"];
+        return [onlyToday isKindOfClass:NSNumber.class] && [onlyToday longLongValue] > 0
+            ? [NSString stringWithFormat:@"亲密度 · 今日+%@",DyyinFansCompactNumber([onlyToday longLongValue])] : @"";
+    }
+    NSString *text=[NSString stringWithFormat:@"亲密度 · %@",DyyinFansCompactNumber([value longLongValue])];
+    id today=row[@"intimacyToday"];
+    if ([today isKindOfClass:NSNumber.class] && [today longLongValue] > 0)
+        text=[text stringByAppendingFormat:@"（今日+%@）",DyyinFansCompactNumber([today longLongValue])];
+    return text;
 }
 static NSString *DyyinFansRelationMemberTextInternal(NSDictionary *row, BOOL includeAnnual) {
     if ([row[@"memberState"] isEqual:@"not_member"]) return @"未加入专属会员";
