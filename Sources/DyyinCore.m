@@ -101,7 +101,7 @@ NSDictionary *DyyinDefaultValues(void) {
         @"liveTools.cardIdentity.backgroundOpacity": @.92, @"liveTools.cardIdentity.quickHide": @YES,
         @"liveTools.identityButton": @YES, @"liveTools.ttwid": @"", @"liveTools.stealth": @NO, @"liveTools.scheduler": @NO, @"liveTools.sendMode": @0, @"liveTools.text": @"", @"liveTools.interval": @10, @"liveTools.presets": @[], @"liveTools.presetsMigrated": @NO, @"liveTools.selectedText": @"",
         @"fans.enabled": @NO, @"fans.profileLevel": @NO, @"fans.levelAppearance": @{}, @"fans.levelFillEnabled": @NO,
-        @"fans.levelTextEnabled": @NO, @"fans.iconOnly": @NO, @"fans.textOnly": @NO,
+        @"fans.levelTextEnabled": @NO,
         @"liveAnalysis.appearance": @{},
         @"livePoints.timing": @"immediate", @"livePoints.remainingSeconds": @30, @"livePoints.entrySeconds": @10,
         @"livePoints.enabled": @NO,
@@ -146,6 +146,9 @@ void DyyinRegisterDefaults(void) {
     [DyyinPreferences() removeObjectForKey:@"redEnvelope.prompt"];
     NSUserDefaults *prefs=DyyinPreferences();
     [prefs removeObjectForKey:@"lamp.autoLight"];
+    // 图标/文字开关已取消，恒旧格式文字+图标每行；清理旧键。
+    for (NSString *key in @[@"fans.iconOnly", @"fans.textOnly", @"fans.showIcon", @"fans.showText"])
+        [prefs removeObjectForKey:key];
     [prefs registerDefaults:DyyinDefaultValues()];
 
     if ([prefs boolForKey:@"autoPlay.enabled"] && [prefs boolForKey:@"playback.stopAtEnd"])

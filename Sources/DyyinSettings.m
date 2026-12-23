@@ -897,9 +897,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
                 DyyinRow(@"显示消费等级", @"随星牌查询启用", @"switch", @"fans.profileLevel", @"diamond"),
                 DyyinRow(@"胶囊彩色底", @"开：等级胶囊显示自定义配色底；关：透明底只显示图标/文字", @"switch", @"fans.levelFillEnabled", @"capsule.fill"),
                 DyyinRow(@"等级胶囊样式", @"全屏预览 · 自定义胶囊大小、字号与配色", @"action", @"fans.levelStyle", @"paintpalette")]),
-            DyyinSection(@"主播行显示", @"灯牌、会员、星守护的图标与文字显示方式；两个开关都关或都开时图标+文字一起显示。无图标的状态（如未加入/未开通）保留文字。", @[
-                DyyinRow(@"只显示图标", @"开：灯牌/会员/星守护只显图标不显文字", @"switch", @"fans.iconOnly", @"photo"),
-                DyyinRow(@"只显示文字", @"开：灯牌/会员/星守护只显文字不显图标", @"switch", @"fans.textOnly", @"textformat"),
+            DyyinSection(@"主播行显示", @"文字+图标每行显示。", @[
                 DyyinRow(@"等级文字", @"开：文字带 Lv.等级；关：不带（等级在图标上）", @"switch", @"fans.levelTextEnabled", @"textformat.123"),
 ])
         ];

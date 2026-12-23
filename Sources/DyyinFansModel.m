@@ -1,6 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinFansModel.h"
 #import "DyyinFansPolicy.h"
+#import "DyyinFansPresentationModel.h"
 #import "DyyinCore.h"
 #import <objc/runtime.h>
 #include <string.h>
@@ -127,17 +128,46 @@ static NSDictionary *DyyinFansURLTarget(NSURL *url) {
     NSMutableDictionary *query = [NSMutableDictionary dictionary];
     for (NSURLQueryItem *item in parts.queryItems) if (item.value.length) query[item.name] = item.value;
     NSArray *path = [parts.path componentsSeparatedByString:@"/"];
+    NSString *host = parts.host.lowercaseString ?: @"";
+    // 查询参数里的明确标识优先：sec_uid > 抖音号 > uid > web_rid/room_id。
+    for (NSString *key in @[@"sec_uid", @"sec_user_id", @"sec_anchor_id"]) if (DyyinFansSecUID(query[key])) return @{@"kind": @"secUID", @"value": query[key]};
+    for (NSString *key in @[@"unique_id", @"display_id", @"short_id"]) {
+        NSString *value = DyyinFansTrim(query[key] ?: @"");
+        if ([value hasPrefix:@"@"]) value = [value substringFromIndex:1];
+        if (DyyinFansASCIIHandle(value.UTF8String, [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding])) return @{@"kind": @"handle", @"value": value};
+    }
     for (NSUInteger i = 0; i + 1 < path.count; i++) {
-        NSString *kind = path[i], *value = path[i + 1];
+        NSString *kind = [path[i] stringByRemovingPercentEncoding] ?: path[i];
+        NSString *value = [path[i + 1] stringByRemovingPercentEncoding] ?: path[i + 1];
         if (([kind isEqual:@"video"] || [kind isEqual:@"note"] || [kind isEqual:@"slides"]) && DyyinFansUID(value)) return @{@"kind": @"video", @"value": value};
         if ([kind isEqual:@"user"]) {
             if (DyyinFansSecUID(value)) return @{@"kind": @"secUID", @"value": value};
+            if ([value hasPrefix:@"@"]) value = [value substringFromIndex:1];
+            if (DyyinFansASCIIHandle(value.UTF8String, [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding]) && !DyyinFansUID(value)) return @{@"kind": @"handle", @"value": value};
             if (DyyinFansUID(value)) return @{@"kind": @"uid", @"value": value};
+        }
+        if (([kind isEqual:@"live"] || [kind isEqual:@"room"] || [kind isEqual:@"webcast"]) && value.length && value.length <= 64)
+            return @{@"kind": @"webRID", @"value": value};
+    }
+    // 主页链接 douyin.com/@抖音号（及 /@抖音号/... 子路径）。
+    for (NSString *segment in path) {
+        NSString *value = [segment stringByRemovingPercentEncoding] ?: segment;
+        if ([value hasPrefix:@"@"] && value.length > 1) {
+            value = [value substringFromIndex:1];
+            if (DyyinFansASCIIHandle(value.UTF8String, [value lengthOfBytesUsingEncoding:NSUTF8StringEncoding])) return @{@"kind": @"handle", @"value": value};
         }
     }
     for (NSString *key in @[@"modal_id", @"aweme_id", @"item_id"]) if (DyyinFansUID(query[key])) return @{@"kind": @"video", @"value": query[key]};
-    for (NSString *key in @[@"sec_uid", @"sec_user_id"]) if (DyyinFansSecUID(query[key])) return @{@"kind": @"secUID", @"value": query[key]};
-    if (DyyinFansUID(query[@"user_id"])) return @{@"kind": @"uid", @"value": query[@"user_id"]};
+    for (NSString *key in @[@"user_id", @"anchor_id", @"owner_id", @"host_id"]) if (DyyinFansUID(query[key])) return @{@"kind": @"uid", @"value": query[key]};
+    for (NSString *key in @[@"web_rid", @"webRid", @"live_rid"]) if ([query[key] length] && [query[key] length] <= 64) return @{@"kind": @"webRID", @"value": query[key]};
+    if (DyyinFansUID(query[@"room_id"])) return @{@"kind": @"roomID", @"value": query[@"room_id"]};
+    // 直播间链接 live.douyin.com/<web_rid>：首段即房间号（常与抖音号相同或纯数字）。
+    if ([host isEqual:@"live.douyin.com"] || [host hasPrefix:@"live."]) {
+        for (NSString *segment in path) {
+            NSString *value = [segment stringByRemovingPercentEncoding] ?: segment;
+            if (value.length && value.length <= 64 && ![value isEqual:@"live"]) return @{@"kind": @"webRID", @"value": value};
+        }
+    }
     return @{@"kind": @"url", @"value": url.absoluteString};
 }
 NSDictionary *DyyinFansParseInput(NSString *input, DyyinFansInputMode mode, NSError **error) {
@@ -160,10 +190,28 @@ NSDictionary *DyyinFansParseInput(NSString *input, DyyinFansInputMode mode, NSEr
             if (DyyinFansShareURL(parts.URL)) return DyyinFansURLTarget(parts.URL);
             if (error) *error = DyyinFansError(400, @"请使用抖音作品或用户主页的分享链接。"); return nil;
         }
+        // 分享文案里嵌的 sec_uid / 抖音号：xxx / @抖音号，提取出来走精确解析。
+        NSRegularExpression *secRegex = [NSRegularExpression regularExpressionWithPattern:@"MS4wLjAB[A-Za-z0-9_\\-=]{12,}" options:0 error:nil];
+        NSTextCheckingResult *secMatch = [secRegex firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+        if (secMatch) {
+            NSString *sec = [text substringWithRange:secMatch.range];
+            if (DyyinFansSecUID(sec)) return @{@"kind": @"secUID", @"value": sec};
+        }
+        NSRegularExpression *handleRegex = [NSRegularExpression regularExpressionWithPattern:@"(?:抖音号|unique_id|display_id)\\s*[:：]\\s*@?([A-Za-z0-9_.\\-]{2,64})" options:NSRegularExpressionCaseInsensitive error:nil];
+        NSTextCheckingResult *handleMatch = [handleRegex firstMatchInString:text options:0 range:NSMakeRange(0, text.length)];
+        if (handleMatch && handleMatch.numberOfRanges > 1) {
+            NSString *handle = [text substringWithRange:[handleMatch rangeAtIndex:1]];
+            if (DyyinFansASCIIHandle(handle.UTF8String, [handle lengthOfBytesUsingEncoding:NSUTF8StringEncoding]))
+                return @{@"kind": DyyinFansUID(handle) ? @"numeric" : @"handle", @"value": handle};
+        }
     }
     if ([text hasPrefix:@"抖音号："] || [text hasPrefix:@"抖音号:"]) text = DyyinFansTrim([text substringFromIndex:4]);
     if ([text hasPrefix:@"@"]) text = [text substringFromIndex:1];
+    // 纯数字既可能是抖音号也可能是 uid：交解析链先精确抖音号、再 uid 兜底。
+    if (mode == DyyinFansInputAutomatic && DyyinFansUID(text)) return @{@"kind": @"numeric", @"value": text};
     if (DyyinFansASCIIHandle(text.UTF8String, [text lengthOfBytesUsingEncoding:NSUTF8StringEncoding])) return @{@"kind": @"handle", @"value": text};
+    // 昵称（含中文/空格/符号）走用户搜索，精确同名直接用、同名多个让用户选。
+    if (mode == DyyinFansInputAutomatic && text.length <= 64) return @{@"kind": @"nickname", @"value": text};
     if (error) *error = DyyinFansError(400, @"无法识别输入，请粘贴完整分享内容，或输入准确的抖音号。");
     return nil;
 }
@@ -655,8 +703,12 @@ static NSDictionary *DyyinFansBadgeURLs(id user) {
     if (!user || user==NSNull.null) return out;
     @try {
     // 1.1-48 图标原色：V2 列表优先（新版徽章原色），高级/年会变体优先于普通变体。
+    // 人气榜红色粉丝团：粉丝团徽章认 fansclub/fans_club 全形态（红色爱心徽章 uri 未必含
+    // fansclub_level/fansclub_new），接口图只作红色判断证据/本地图不可用时兜底，行内本地橙胶囊优先；
+    // uri 含明确红色/人气榜词段判红，普通橙胶囊 uri 判普通，灰图不参与颜色判断。
     NSMutableDictionary *score=[NSMutableDictionary dictionary];
-    for (NSString *listKey in @[@"badgeImageListV2Array",@"badge_image_list_v2",@"badgeImageListArray",@"badge_image_list",@"mediaBadgeImageListArray"]) {
+    NSString *grayClubURL=nil, *grayClubURI=nil;
+    for (NSString *listKey in @[@"badgeImageListV2Array",@"badge_image_list_v2",@"badgeImageListArray",@"badge_image_list",@"mediaBadgeImageListArray",@"media_badge_image_list",@"new_real_time_icons",@"real_time_icons"]) {
         id list=DyyinFansRead(user,listKey);
         if (![list isKindOfClass:NSArray.class]) continue;
         for (id badge in list) {
@@ -664,24 +716,73 @@ static NSDictionary *DyyinFansBadgeURLs(id user) {
             NSString *url=nil;
             if ([urls isKindOfClass:NSArray.class]) for (id u in urls) { NSString *t=DyyinFansString(u); if ([t hasPrefix:@"http"]) { url=t; break; } }
             NSString *uri=DyyinFansString(DyyinFansRead(badge,@"uri"));
+            if (!uri.length || !url) { // 嵌套 image/icon 字典形态 {image:{uri,url_list},content:{...}}
+                for (NSString *nk in @[@"image",@"icon",@"badge_image",@"badgeImage"]) {
+                    id nested=DyyinFansRead(badge,nk);
+                    if (![nested isKindOfClass:NSDictionary.class]) continue;
+                    if (!uri.length) uri=DyyinFansString(DyyinFansRead(nested,@"uri"));
+                    if (!url) {
+                        id nurls=DyyinFansFirst(nested,@[@"URLListArray",@"url_list",@"urlListArray"]);
+                        if ([nurls isKindOfClass:NSArray.class]) for (id u in nurls) { NSString *t=DyyinFansString(u); if ([t hasPrefix:@"http"]) { url=t; break; } }
+                        if (!url) { NSString *nu=DyyinFansString(DyyinFansFirst(nested,@[@"url",@"image_url"])); if ([nu hasPrefix:@"http"]) url=nu; }
+                    }
+                    if (uri.length && url) break;
+                }
+            }
             id content=DyyinFansRead(badge,@"content");
             NSString *alt=DyyinFansString(DyyinFansFirst(content,@[@"alternativeText",@"alternative_text",@"name"]));
             NSString *probe=[NSString stringWithFormat:@"%@ %@ %@",uri,url?:@"",alt];
             NSString *lower=probe.lowercaseString;
-            if ([lower containsString:@"gray"]) {
-                if ([lower containsString:@"fansclub"]) {
+            BOOL isClubBadge=([lower containsString:@"fansclub"] || [lower containsString:@"fans_club"])
+                && ![lower containsString:@"star_guard"] && ![lower containsString:@"subscribe"]
+                && ![lower containsString:@"user_grade"];
+            // 淡色/熄灭变体（lightdown/gray/grey/dark/unlit）不是点亮彩色版：只进灰色兜底桶，
+            // 已点亮优先 advanced 彩色变体，避免灯牌变浅黄/淡色。
+            BOOL dimBadge=[lower containsString:@"lightdown"]||[lower containsString:@"light_down"]
+                ||[lower containsString:@"gray"]||[lower containsString:@"grey"]
+                ||[lower containsString:@"dark"]||[lower containsString:@"unlit"];
+            if (dimBadge) {
+                if (isClubBadge) {
                     NSString *cn=DyyinFansClubNameFromAltText(alt);
                     if (cn.length && !out[@"clubName"]) out[@"clubName"]=cn;
+                    if (url && !grayClubURL) { grayClubURL=url; grayClubURI=uri.length?uri:url; }
+                    if (url && !out[@"clubBadgeVariant"]) out[@"clubBadgeVariant"]=@"淡色/熄灭变体";
                 }
                 continue;
             }
             NSInteger variant=([lower containsString:@"advanced"]?2:0)+(([lower containsString:@"year"]||[lower containsString:@"annual"]||[probe containsString:@"年"])?2:0);
+            if (!url && uri.length && [uri containsString:@"/"] && ([uri hasSuffix:@".png"] || [uri containsString:@".png~"]))
+                url=[NSString stringWithFormat:@"https://p3-webcast.douyinpic.com/img/%@~tplv-obj.image",[uri hasPrefix:@"/"]?[uri substringFromIndex:1]:uri];
             void (^pick)(NSString *)=^(NSString *key){
                 if (url && variant>=[score[key] integerValue]) { out[key]=url; score[key]=@(variant+1); }
             };
-            if ([lower containsString:@"star_guard"]) pick(@"guardianBadgeURL");
-            else if ([lower containsString:@"fansclub_level"] || [lower containsString:@"fansclub_new"]) {
-                pick(@"clubBadgeURL");
+            BOOL guardBadge=[lower containsString:@"star_guard"]||[lower containsString:@"starguard"]
+                ||[lower containsString:@"guard_badge"]||[lower containsString:@"guardian_badge"]
+                ||[lower containsString:@"fans_guard"]||[lower containsString:@"guard_advanced"]
+                ||[probe containsString:@"星守护"];
+            if (guardBadge) { pick(@"guardianBadgeURL"); if (out[@"guardianBadgeURL"]) out[@"guardianBadgeSource"]=@"接口图"; }
+            else if (isClubBadge) {
+                NSString *basis=nil;
+                BOOL red=DyyinFansClubRedEvidenceText(probe,&basis);
+                NSInteger clubVariant=variant+(red?10:0);
+                if (url && clubVariant>=[score[@"clubBadgeURL"] integerValue]) {
+                    out[@"clubBadgeURL"]=url;
+                    out[@"clubBadgeURI"]=uri.length?uri:url;
+                    out[@"clubBadgeSource"]=@"接口图";
+                    out[@"clubBadgeVariant"]=[lower containsString:@"advanced"]?@"advanced彩色变体":@"彩色变体";
+                    score[@"clubBadgeURL"]=@(clubVariant+1);
+                    if (red) {
+                        out[@"clubRed"]=@YES; out[@"clubColorState"]=@"red";
+                        out[@"clubRedBasis"]=basis?:@"徽章uri红色词段";
+                    } else if (DyyinFansClubOrdinaryBadgeText(probe)) {
+                        [out removeObjectForKey:@"clubRed"];
+                        out[@"clubColorState"]=@"normal";
+                        out[@"clubRedBasis"]=@"徽章uri为普通橙胶囊";
+                    } else if (![out[@"clubColorState"] isEqual:@"red"]) {
+                        out[@"clubColorState"]=@"unknown";
+                        out[@"clubRedBasis"]=@"徽章uri无颜色词段，待主色分析";
+                    }
+                }
                 NSString *clubName=DyyinFansClubNameFromAltText(alt);
                 if (clubName.length && !out[@"clubName"]) out[@"clubName"]=clubName;
             }
@@ -697,13 +798,26 @@ static NSDictionary *DyyinFansBadgeURLs(id user) {
             }
         }
     }
+    // 只有灰色徽章图时用接口灰图（未点亮真实形态），颜色未确认不判红/普通
+    if (!out[@"clubBadgeURL"] && grayClubURL) {
+        out[@"clubBadgeURL"]=grayClubURL;
+        out[@"clubBadgeURI"]=grayClubURI?:grayClubURL;
+        out[@"clubBadgeSource"]=@"接口图（灰）";
+        if (!out[@"clubColorState"]) { out[@"clubColorState"]=@"unknown"; out[@"clubRedBasis"]=@"只有灰色徽章图，不参与颜色判断"; }
+    }
     } @catch (__unused NSException *ignored) {}
     return out;
 }
 // 1.1-33 未点亮行补粉丝团图标：card 不给徽章时按已知 CDN 规律拼图（灰色版优先，彩色兜底）。
 // 仅粉丝团等级已知时拼；会员/星守护未确认不拼，避免误导。URL 长度与实测徽章地址一致。
 static void DyyinFansFillClubBadgeURL(NSMutableDictionary *row) {
-    if (row[@"clubBadgeURL"]) return;
+    // 已点亮却只有淡色/熄灭变体接口图：不用它（会变浅黄），走下方 advanced 彩色拼图/本地橙胶囊
+    NSString *existURI=[NSString stringWithFormat:@"%@ %@",row[@"clubBadgeURI"]?:@"",row[@"clubBadgeURL"]?:@""].lowercaseString;
+    BOOL existDim=[existURI containsString:@"lightdown"]||[existURI containsString:@"light_down"]
+        ||[existURI containsString:@"gray"]||[existURI containsString:@"grey"]
+        ||[existURI containsString:@"dark"]||[existURI containsString:@"unlit"];
+    if (row[@"clubBadgeURL"] && !([row[@"light"] isEqual:@"lit"] && existDim)) return; // 接口彩色徽章图优先
+    if (existDim) { [row removeObjectForKey:@"clubBadgeURL"]; row[@"clubBadgeSource"]=@"只有淡色变体，改用彩色拼图/本地橙胶囊"; }
     NSInteger level=[row[@"clubLevel"] integerValue];
     if (![row[@"clubState"] isEqual:@"joined"] || level<1 || level>20) return;
     NSString *base=@"https://p3-webcast.douyinpic.com/img/webcast/";
@@ -719,6 +833,7 @@ static void DyyinFansFillClubBadgeURL(NSMutableDictionary *row) {
             row[@"clubBadgeURL"]=[NSString stringWithFormat:@"%@fansclub_level_v6_%ld.png~tplv-obj.image",base,(long)level];
         }
     }
+    if (row[@"clubBadgeURL"] && !row[@"clubBadgeSource"]) row[@"clubBadgeSource"]=@"拼图兜底";
 }
 NSDictionary *DyyinFansRelationRow(id response, NSDictionary *target, NSDictionary *entry, BOOL authenticated) {
     NSMutableDictionary *row = [DyyinFansLibraryRow(entry,@"unknown",@"") mutableCopy];
@@ -1047,6 +1162,13 @@ NSDictionary *DyyinFansOfficialListRow(NSDictionary *item, NSDictionary *parsed,
         } else if (active && guardian[@"days"]) row[@"guardianDays"] = guardian[@"days"];
         if (active && [guardian[@"start"] doubleValue] > 1e9) row[@"guardianStart"] = guardian[@"start"];
         if (active && [guardian[@"totalDays"] integerValue] > 0) row[@"guardianTotalDays"] = guardian[@"totalDays"];
+    }
+    // 灯牌徽章证据提取（含人气榜红色徽章判定）；行内显示本地橙胶囊优先，拼图只作本地图不可用时兜底
+    for (id u in @[relation, DyyinFansFirst(relation,@[@"user_info",@"userInfo",@"user"]) ?: NSNull.null, club]) {
+        if (u==NSNull.null) continue;
+        NSDictionary *bu=DyyinFansBadgeURLs(u);
+        for (NSString *k in bu) if (!row[k] || ([row[k] isKindOfClass:NSString.class] && ![row[k] length])) row[k]=bu[k];
+        if (row[@"clubBadgeURL"]) break;
     }
     DyyinFansFillClubBadgeURL(row);
     DyyinFansFillClubName(row,DyyinFansString(enriched[@"uid"]));
