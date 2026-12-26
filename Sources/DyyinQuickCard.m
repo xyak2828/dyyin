@@ -8,9 +8,9 @@
 static char QuickCardKey;
 static NSMapTable *QuickCards;
 
-@interface DyyinQuickContentPan : UIPanGestureRecognizer
+@interface DyyinQuickContentPanV103 : UIPanGestureRecognizer
 @end
-@implementation DyyinQuickContentPan
+@implementation DyyinQuickContentPanV103
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other {
     UIView *ancestor=other.view;
     return ancestor && ancestor!=self.view && [self.view isDescendantOfView:ancestor] &&
@@ -22,7 +22,7 @@ static NSMapTable *QuickCards;
 - (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
 @end
 
-@interface DyyinQuickCard : UIViewController <UIPopoverPresentationControllerDelegate, UIGestureRecognizerDelegate>
+@interface DyyinQuickCardV103 : UIViewController <UIPopoverPresentationControllerDelegate, UIGestureRecognizerDelegate>
 @property(nonatomic,weak) UIWindow *host;
 @property(nonatomic,strong) UIView *card;
 @property(nonatomic,strong) UIControl *shade;
@@ -39,7 +39,7 @@ static NSMapTable *QuickCards;
 @end
 
 BOOL DyyinQuickCardIsOpen(UIWindow *host) {
-    DyyinQuickCard *card=[QuickCards objectForKey:(id)host.windowScene ?: UIApplication.sharedApplication];
+    DyyinQuickCardV103 *card=[QuickCards objectForKey:(id)host.windowScene ?: UIApplication.sharedApplication];
     if (card.mounted && card.viewIfLoaded.window!=card.host &&
         !card.presentedViewController && !card.content.presentedViewController &&
         !card.parentViewController.presentedViewController) {
@@ -50,15 +50,15 @@ BOOL DyyinQuickCardIsOpen(UIWindow *host) {
 }
 BOOL DyyinQuickOwnsController(UIViewController *controller) {
     for (NSUInteger i=0;controller && i<32;i++) {
-        if ([controller isKindOfClass:DyyinQuickCard.class]) return YES;
+        if ([controller isKindOfClass:DyyinQuickCardV103.class]) return YES;
         controller=controller.parentViewController ?: controller.presentingViewController;
     }
     return NO;
 }
 BOOL DyyinCloseQuickCard(UIViewController *controller) {
     for (;controller;controller=controller.parentViewController) {
-        if ([controller isKindOfClass:DyyinQuickCard.class]) {
-            [(DyyinQuickCard *)controller close];
+        if ([controller isKindOfClass:DyyinQuickCardV103.class]) {
+            [(DyyinQuickCardV103 *)controller close];
             return YES;
         }
     }
@@ -72,13 +72,13 @@ static CGRect DyyinQuickCardFrame(CGRect available, CGFloat width, CGFloat heigh
     return CGRectMake(available.origin.x+4+(maxWidth-w)*MIN(1,MAX(0,x)),
                       available.origin.y+4+(maxHeight-h)*MIN(1,MAX(0,y)),w,h);
 }
-@implementation DyyinQuickCard
+@implementation DyyinQuickCardV103
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.definesPresentationContext=YES;
     self.overrideUserInterfaceStyle=DyyinInterfaceStyle();
     self.view.backgroundColor=UIColor.clearColor;
-    DyyinQuickContentPan *pan=[[DyyinQuickContentPan alloc] initWithTarget:nil action:NULL];
+    DyyinQuickContentPanV103 *pan=[[DyyinQuickContentPanV103 alloc] initWithTarget:nil action:NULL];
     pan.delegate=self;
     pan.cancelsTouchesInView=NO;
     pan.delaysTouchesBegan=NO;
@@ -118,7 +118,7 @@ static CGRect DyyinQuickCardFrame(CGRect available, CGFloat width, CGFloat heigh
         [center addObserver:self selector:@selector(keyboardChanged:) name:name object:nil];
 }
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
-    return [gesture isKindOfClass:DyyinQuickContentPan.class] && [other.view isDescendantOfView:self.card];
+    return [gesture isKindOfClass:DyyinQuickContentPanV103.class] && [other.view isDescendantOfView:self.card];
 }
 - (void)hostHidden:(NSNotification *)note { [self close]; }
 - (void)keyboardChanged:(NSNotification *)note {
@@ -269,7 +269,7 @@ void DyyinOpenQuickCard(UIWindow *host,UIViewController *parent,UIView *menuAnch
     UIView *parentView=parent.viewIfLoaded;
     if (!host || parentView.window!=host || (menuAnchor && menuAnchor.window!=host) || DyyinQuickCardIsOpen(host)) return;
     DyyinInstallHomeRefreshGesture();
-    DyyinQuickCard *card=[DyyinQuickCard new];
+    DyyinQuickCardV103 *card=[DyyinQuickCardV103 new];
     card.host=host;
     if (!QuickCards) QuickCards=[NSMapTable weakToWeakObjectsMapTable];
     [QuickCards setObject:card forKey:(id)host.windowScene ?: UIApplication.sharedApplication];

@@ -15,16 +15,16 @@ static NSString *const LPOwner = @"dyyin.LivePoints";
 static NSString *const LPCompletedKey = @"livePoints.completedDay";
 static const NSUInteger LPMaxScopes = 128, LPMaxAttempts = 64;
 
-@interface DyyinLivePointsRecord : NSObject
+@interface DyyinLivePointsRecordV103 : NSObject
 @property(nonatomic,copy) NSString *failureReason;
 @property(nonatomic,strong) NSDate *failedAt;
 @property(nonatomic,strong) NSDate *retryAfter;
 @property(nonatomic) NSUInteger failures;
 @end
-@implementation DyyinLivePointsRecord
+@implementation DyyinLivePointsRecordV103
 @end
 
-@interface DyyinLivePointsRunner : NSObject
+@interface DyyinLivePointsRunnerV103 : NSObject
 @property(nonatomic,weak) UIViewController *host;
 @property(nonatomic,copy) NSString *room, *account, *day, *scope, *status, *ledgerDay;
 @property(nonatomic) NSUInteger epoch, requestID, accountGeneration;
@@ -39,15 +39,15 @@ static const NSUInteger LPMaxScopes = 128, LPMaxAttempts = 64;
 @property(nonatomic,copy) NSNumber *lastTotal;
 @property(nonatomic) BOOL awaitingClaim, unverifiedClaim;
 @property(nonatomic) long long gained;
-@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLivePointsRecord *> *records;
-@property(nonatomic,strong) DyyinLivePointsRecord *record;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLivePointsRecordV103 *> *records;
+@property(nonatomic,strong) DyyinLivePointsRecordV103 *record;
 @property(nonatomic,strong) NSTimer *timer;
 @property(nonatomic,strong) NSMutableSet<NSString *> *deferredBoxes;
 @property(nonatomic,copy) NSString *initializedScope;
 @property(nonatomic,copy) NSString *lastResult;
 @property(nonatomic,strong) NSDate *lastResultAt;
 @end
-static DyyinLivePointsRunner *LP;
+static DyyinLivePointsRunnerV103 *LP;
 
 static BOOL LPPanelCoversRoom(UIViewController *host) {
     if (!host || host != LP.host || host.isBeingDismissed || host.isMovingFromParentViewController) return NO;
@@ -65,7 +65,7 @@ void DyyinLivePointsRegisterPanel(UIViewController *source, UIViewController *pa
     if (!DyyinLiveToolsOwnerIsCurrent(LP.host,LP.room)) return;
     [LP.panels addObject:panel];
 }
-@implementation DyyinLivePointsRunner
+@implementation DyyinLivePointsRunnerV103
 - (void)setStatus:(NSString *)status {
     _status = [status copy];
     // 离开直播间后仍保留最后一次真实结果，设置页可据此判断是否已检查或领取。
@@ -99,7 +99,7 @@ void DyyinLivePointsRegisterPanel(UIViewController *source, UIViewController *pa
     [self.timer invalidate]; self.timer = nil; self.busy = NO;
     if ([self current]) [self finishBatch];
     self.gained = 0;
-    [DyyinRadarNetwork.shared cancelOwner:LPOwner];
+    [DyyinRadarNetworkV103.shared cancelOwner:LPOwner];
 }
 - (void)schedule:(NSTimeInterval)delay {
     [self.timer invalidate]; self.timer = nil;
@@ -161,7 +161,7 @@ void DyyinLivePointsRegisterPanel(UIViewController *source, UIViewController *pa
         [self notify];
     }
 }
-- (NSTimeInterval)remainingRetryForRecord:(DyyinLivePointsRecord *)record {
+- (NSTimeInterval)remainingRetryForRecord:(DyyinLivePointsRecordV103 *)record {
     if (!record.failedAt) return 0;
     NSTimeInterval elapsed = [NSDate.date timeIntervalSinceDate:record.failedAt];
     NSTimeInterval minimum = MAX(self.intervalMinutes * 60, [record.retryAfter timeIntervalSinceDate:record.failedAt]);
@@ -376,7 +376,7 @@ void DyyinLivePointsRegisterPanel(UIViewController *source, UIViewController *pa
         NSTimeInterval remaining = [self.requestDeadline timeIntervalSinceDate:NSDate.date];
         if (remaining > 0) { [self schedule:remaining]; return; }
         self.requestID++; self.busy = NO;
-        [DyyinRadarNetwork.shared cancelOwner:LPOwner];
+        [DyyinRadarNetworkV103.shared cancelOwner:LPOwner];
         if (self.awaitingClaim) {
             self.unverifiedClaim=YES;
             if (!self.deferredBoxes) self.deferredBoxes=[NSMutableSet new];
@@ -415,7 +415,7 @@ void DyyinLivePointsRegisterPanel(UIViewController *source, UIViewController *pa
         }
     }
     if (!self.record && self.records.count < LPMaxScopes) {
-        self.record = [DyyinLivePointsRecord new]; self.records[self.scope] = self.record;
+        self.record = [DyyinLivePointsRecordV103 new]; self.records[self.scope] = self.record;
     }
     if (!self.record) {
 
@@ -444,7 +444,7 @@ void DyyinLivePointsRegisterPanel(UIViewController *source, UIViewController *pa
 @end
 static void LPStart(void) {
     if (LP) return;
-    LP = [DyyinLivePointsRunner new]; LP.records = [NSMutableDictionary new];
+    LP = [DyyinLivePointsRunnerV103 new]; LP.records = [NSMutableDictionary new];
     [NSNotificationCenter.defaultCenter addObserver:LP selector:@selector(preferencesChanged) name:DyyinPreferencesChangedNotification object:nil];
     for (NSString *name in @[UIApplicationDidBecomeActiveNotification,UIApplicationSignificantTimeChangeNotification,DyyinAccountScopeChangedNotification])
         [NSNotificationCenter.defaultCenter addObserver:LP selector:@selector(refresh) name:name object:nil];

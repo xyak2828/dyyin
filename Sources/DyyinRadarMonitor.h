@@ -3,7 +3,7 @@
 NS_ASSUME_NONNULL_BEGIN
 extern NSNotificationName const DyyinRadarMonitorStatusChanged;
 extern NSNotificationName const DyyinRadarMonitorAlert;
-@interface DyyinRadarMonitor : NSObject
+@interface DyyinRadarMonitorV103 : NSObject
 + (instancetype)shared;
 @property(nonatomic, readonly) BOOL busy;
 @property(nonatomic, readonly, copy) NSString *status;

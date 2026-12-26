@@ -1,11 +1,11 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinRadarApi.h"
 #import "DyyinAccountScope.h"
-@protocol DyyinRadarHostListInitializer <NSObject>
+@protocol DyyinRadarHostListInitializerV103 <NSObject>
 - (instancetype)initWithUserID:(NSString *)uid;
 @end
 static id DyyinRadarLikesManager(NSString *uid) {
-    id<DyyinRadarHostListInitializer> allocated = [NSClassFromString(@"AWEUserLikesDataManager") alloc];
+    id<DyyinRadarHostListInitializerV103> allocated = [NSClassFromString(@"AWEUserLikesDataManager") alloc];
     if (!DyyinRadarHasMethod(allocated, @"initWithUserID:", "@", "@")) return nil;
     @try { return [allocated initWithUserID:uid]; } @catch (__unused NSException *exception) { return nil; }
 }
@@ -82,7 +82,7 @@ static NSDictionary *DyyinRadarContactPage(NSArray *contacts, NSString *account)
     return @{@"contacts": all, @"users": friends};
 }
 static void DyyinRadarLoadContacts(NSString *owner, DyyinRadarReply completion) {
-    [DyyinRadarNetwork.shared perform:@"AWEIMUserDBManager.localContactList" owner:owner start:^dispatch_block_t(DyyinRadarReply reply, DyyinRadarIsCurrent current) {
+    [DyyinRadarNetworkV103.shared perform:@"AWEIMUserDBManager.localContactList" owner:owner start:^dispatch_block_t(DyyinRadarReply reply, DyyinRadarIsCurrent current) {
         id database = DyyinRadarContactDatabase();
         if (!database) { reply(nil, DyyinRadarError(503, @"当前抖音版本的联系人服务不可用。")); return nil; }
         NSString *account = DyyinRadarCurrentAccount();
@@ -122,7 +122,7 @@ static void DyyinRadarLoadContacts(NSString *owner, DyyinRadarReply completion) 
     } completion:completion];
 }
 
-@interface DyyinRadarLinkResolver : NSObject <NSURLSessionDataDelegate>
+@interface DyyinRadarLinkResolverV103 : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic, copy) DyyinRadarReply completion;
 @property(nonatomic, copy) DyyinRadarIsCurrent current;
 @property(nonatomic, strong) NSURLSession *session;
@@ -131,7 +131,7 @@ static void DyyinRadarLoadContacts(NSString *owner, DyyinRadarReply completion) 
 - (void)open:(NSURL *)url current:(DyyinRadarIsCurrent)current completion:(DyyinRadarReply)completion;
 - (void)cancel;
 @end
-@implementation DyyinRadarLinkResolver
+@implementation DyyinRadarLinkResolverV103
 - (void)open:(NSURL *)url current:(DyyinRadarIsCurrent)current completion:(DyyinRadarReply)completion {
     self.completion = completion; self.current = current;
     if (!current() || !DyyinRadarLookupURLAllowed(url)) { [self finish:nil error:DyyinRadarError(-999, @"链接解析已暂停。")]; return; }
@@ -183,13 +183,13 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
     NSMutableDictionary *params = [@{@"source": @"other_profile"} mutableCopy];
     if (uid.length) params[@"user_id"] = uid;
     if (secUID.length) params[@"sec_user_id"] = secUID;
-    [DyyinRadarNetwork.shared get:DyyinRadarApiURL(@"/aweme/v1/user/profile/other/") parameters:params owner:owner completion:^(id value, NSError *error) {
+    [DyyinRadarNetworkV103.shared get:DyyinRadarApiURL(@"/aweme/v1/user/profile/other/") parameters:params owner:owner completion:^(id value, NSError *error) {
         NSDictionary *profile = error ? nil : DyyinRadarLookupVerify(value, target, handle, &error);
         completion(profile, error);
     }];
 }
 
-@interface DyyinRadarLookupRequest : NSObject
+@interface DyyinRadarLookupRequestV103 : NSObject
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic) NSUInteger accountGeneration;
 @property(nonatomic, copy) NSString *owner;
@@ -207,7 +207,7 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
 - (void)rawPage:(NSUInteger)page cursor:(NSNumber *)cursor;
 - (void)link:(NSURL *)url;
 @end
-@implementation DyyinRadarLookupRequest
+@implementation DyyinRadarLookupRequestV103
 - (BOOL)current {
     return !self.finished && UIApplication.sharedApplication.applicationState == UIApplicationStateActive && DyyinAccountScopeMatches(self.account, self.accountGeneration);
 }
@@ -232,8 +232,8 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
 }
 - (void)link:(NSURL *)url {
     if (![self current]) { [self finish:nil error:nil]; return; }
-    [DyyinRadarNetwork.shared perform:@"DyyinRadar.homepageRedirect" owner:self.owner start:^dispatch_block_t(DyyinRadarReply reply, DyyinRadarIsCurrent current) {
-        DyyinRadarLinkResolver *resolver = [DyyinRadarLinkResolver new];
+    [DyyinRadarNetworkV103.shared perform:@"DyyinRadar.homepageRedirect" owner:self.owner start:^dispatch_block_t(DyyinRadarReply reply, DyyinRadarIsCurrent current) {
+        DyyinRadarLinkResolverV103 *resolver = [DyyinRadarLinkResolverV103 new];
         [resolver open:url current:current completion:reply];
         return ^{ [resolver cancel]; };
     } completion:^(id target, NSError *error) {
@@ -246,7 +246,7 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
     id manager = self.manager; NSString *selector = @"fetchUsersWithKeyword:cursor:isPullToRefresh:completion:";
     if (!(DyyinRadarHasMethod(manager, selector, "v", "@@B@") || DyyinRadarHasMethod(manager, selector, "v", "@@c@"))) { [self rawPage:0 cursor:@0]; return; }
     NSNumber *cursor = DyyinRadarCount(DyyinRadarRead(manager, @"cursor")) ?: @0;
-    [DyyinRadarNetwork.shared perform:@"AWESearchUserManager.fetchUsersWithKeyword" owner:self.owner start:^dispatch_block_t(DyyinRadarReply reply, DyyinRadarIsCurrent current) {
+    [DyyinRadarNetworkV103.shared perform:@"AWESearchUserManager.fetchUsersWithKeyword" owner:self.owner start:^dispatch_block_t(DyyinRadarReply reply, DyyinRadarIsCurrent current) {
         if (!page) {
             DyyinRadarSet(manager, @"count", @20); DyyinRadarSet(manager, @"cursor", @0);
             DyyinRadarSet(manager, @"searchSource", @"normal_search"); DyyinRadarSet(manager, @"initialSearchSource", @"normal_search");
@@ -287,7 +287,7 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
     if (![self current]) { [self finish:nil error:nil]; return; }
     NSDictionary *params = DyyinRadarLookupCachalotParameters(self.handle, cursor, self.searchID);
     NSString *url = DyyinRadarApiURL(DyyinRadarLookupCachalotPath);
-    [DyyinRadarNetwork.shared get:url parameters:params owner:self.owner completion:^(id value, NSError *error) {
+    [DyyinRadarNetworkV103.shared get:url parameters:params owner:self.owner completion:^(id value, NSError *error) {
         if (error || ![self current]) { [self finish:nil error:error]; return; }
         NSDictionary *parsed = DyyinRadarLookupSearchPage(value, self.handle, &error);
         if (error) { [self finish:nil error:error]; return; }
@@ -301,7 +301,7 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
     }];
 }
 @end
-@implementation DyyinRadarApi
+@implementation DyyinRadarApiV103
 + (void)profile:(NSDictionary *)target owner:(NSString *)owner completion:(DyyinRadarReply)completion {
     DyyinRadarFetchProfile(target, nil, owner, completion);
 }
@@ -309,7 +309,7 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
     [self resolveInput:handle mode:DyyinRadarLookupHandle owner:owner completion:completion];
 }
 + (void)resolveInput:(NSString *)input mode:(DyyinRadarLookupMode)mode owner:(NSString *)owner completion:(DyyinRadarReply)completion {
-    DyyinRadarLookupRequest *request = [DyyinRadarLookupRequest new];
+    DyyinRadarLookupRequestV103 *request = [DyyinRadarLookupRequestV103 new];
     request.account = DyyinRadarCurrentAccount(); request.accountGeneration = DyyinAccountScopeGeneration();
     request.owner = owner; request.completion = completion;
     request.fastBatch = [owner hasPrefix:@"fans-library-batch"];
@@ -335,7 +335,7 @@ static void DyyinRadarFetchProfile(NSDictionary *target, NSString *handle, NSStr
     NSMutableDictionary *params = [native isKindOfClass:NSDictionary.class] ? [native mutableCopy] : [NSMutableDictionary dictionary];
     params[@"user_id"] = target[@"uid"]; params[@"count"] = @30; params[@"max_cursor"] = cursor; params[@"min_cursor"] = @0;
     if (DyyinRadarString(target[@"secUID"]).length) params[@"sec_user_id"] = target[@"secUID"];
-    [DyyinRadarNetwork.shared get:url parameters:params owner:owner completion:^(id value, NSError *error) {
+    [DyyinRadarNetworkV103.shared get:url parameters:params owner:owner completion:^(id value, NSError *error) {
         NSDictionary *payload = DyyinRadarPayload(value);
         id list = DyyinRadarFirst(payload, @[@"aweme_list", @"awemes"]);
         if (error || ![list isKindOfClass:NSArray.class]) { completion(nil, error ?: DyyinRadarError(502, @"喜欢列表暂不可读，保留上次记录。")); return; }

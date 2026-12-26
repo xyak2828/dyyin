@@ -65,9 +65,9 @@ static BOOL DyyinQuickVisible(UIView *view) {
     return YES;
 }
 
-@interface DyyinQuickThreeFingerTap : UITapGestureRecognizer
+@interface DyyinQuickThreeFingerTapV103 : UITapGestureRecognizer
 @end
-@implementation DyyinQuickThreeFingerTap
+@implementation DyyinQuickThreeFingerTapV103
 - (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
 @end
@@ -75,11 +75,11 @@ static UIWindow *DyyinQuickGestureWindow(UIGestureRecognizer *gesture) {
     UIView *view=gesture.view;
     return [view isKindOfClass:UIWindow.class] ? (UIWindow *)view : view.window;
 }
-@interface DyyinQuickGestureTarget : NSObject <UIGestureRecognizerDelegate>
+@interface DyyinQuickGestureTargetV103 : NSObject <UIGestureRecognizerDelegate>
 @property(nonatomic, weak) UIWindow *window;
 @property(nonatomic, weak) UIView *bar;
 @end
-@implementation DyyinQuickGestureTarget
+@implementation DyyinQuickGestureTargetV103
 - (void)tapped:(UITapGestureRecognizer *)gesture {
     if (gesture.state == UIGestureRecognizerStateRecognized && DyyinQuickEnabled(DyyinQuickSettingsThreeFingerKey) &&
         !UIAccessibilityIsVoiceOverRunning() && gesture.view == self.window && DyyinQuickWindowEligible(self.window))
@@ -120,7 +120,7 @@ void DyyinConfigureQuickSettingsTabBar(UIView *bar) {
             continue;
         }
         if (gesture) continue;
-        DyyinQuickGestureTarget *target = [DyyinQuickGestureTarget new]; target.bar = bar;
+        DyyinQuickGestureTargetV103 *target = [DyyinQuickGestureTargetV103 new]; target.bar = bar;
         gesture = [[UILongPressGestureRecognizer alloc] initWithTarget:target action:@selector(pressed:)];
         gesture.minimumPressDuration = .5; gesture.numberOfTouchesRequired = 1;
         gesture.cancelsTouchesInView = YES; gesture.delegate = target;
@@ -166,8 +166,8 @@ static void DyyinQuickConfigureWindow(UIWindow *window) {
     if (gesture) [gesture.view removeGestureRecognizer:gesture];
     objc_setAssociatedObject(window, &DyyinQuickTapKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(window, &DyyinQuickTapTargetKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    DyyinQuickGestureTarget *target = [DyyinQuickGestureTarget new]; target.window = window;
-    gesture = [[DyyinQuickThreeFingerTap alloc] initWithTarget:target action:@selector(tapped:)];
+    DyyinQuickGestureTargetV103 *target = [DyyinQuickGestureTargetV103 new]; target.window = window;
+    gesture = [[DyyinQuickThreeFingerTapV103 alloc] initWithTarget:target action:@selector(tapped:)];
     gesture.numberOfTouchesRequired = 3; gesture.numberOfTapsRequired = 2;
     gesture.cancelsTouchesInView = NO; gesture.delaysTouchesBegan = NO; gesture.delaysTouchesEnded = NO; gesture.delegate = target;
     objc_setAssociatedObject(window, &DyyinQuickTapKey, gesture, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

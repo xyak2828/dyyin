@@ -2,7 +2,7 @@
 #import "DyyinCore.h"
 #import "DyyinRadarUI.h"
 static NSDictionary *DyyinRadarRecordPerson(NSDictionary *record) {
-    return [DyyinRadarStore.shared target:record[@"person"][@"uid"]] ?: record[@"person"];
+    return [DyyinRadarStoreV103.shared target:record[@"person"][@"uid"]] ?: record[@"person"];
 }
 static NSString *DyyinRadarChangeText(NSArray *changes) {
     NSMutableArray *lines = [NSMutableArray array];
@@ -12,15 +12,15 @@ static NSString *DyyinRadarChangeText(NSArray *changes) {
     }
     return [lines componentsJoinedByString:@"\n"];
 }
-@interface DyyinRadarHistoryController () <UISearchResultsUpdating>
+@interface DyyinRadarHistoryControllerV103 () <UISearchResultsUpdating>
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, strong) UISegmentedControl *filter;
 @property(nonatomic, strong) UISearchController *search;
 @property(nonatomic, copy) NSArray<NSDictionary *> *items;
 @end
-@implementation DyyinRadarHistoryController
+@implementation DyyinRadarHistoryControllerV103
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title = @"动态档案"; self.account = DyyinRadarStore.shared.accountID;
+    [super viewDidLoad]; self.title = @"动态档案"; self.account = DyyinRadarStoreV103.shared.accountID;
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"清空" style:UIBarButtonItemStylePlain target:self action:@selector(clear)];
     self.filter = [[UISegmentedControl alloc] initWithItems:@[@"全部", @"喜欢作品", @"数值变化", @"简介变化"]]; self.filter.selectedSegmentIndex = 0;
     self.filter.selectedSegmentTintColor = DyyinRadarButtonColor();
@@ -39,7 +39,7 @@ static NSString *DyyinRadarChangeText(NSArray *changes) {
     if (!self.isViewLoaded) return;
     NSString *query = self.search.searchBar.text ?: @"";
     NSMutableArray *items = [NSMutableArray array];
-    if ([self.account isEqual:DyyinRadarStore.shared.accountID]) for (NSDictionary *record in DyyinRadarStore.shared.records) {
+    if ([self.account isEqual:DyyinRadarStoreV103.shared.accountID]) for (NSDictionary *record in DyyinRadarStoreV103.shared.records) {
         if (self.personID.length && ![record[@"person"][@"uid"] isEqual:self.personID]) continue;
         if (self.filter.selectedSegmentIndex == 1 && ![record[@"kind"] isEqual:@"like"]) continue;
         if (self.filter.selectedSegmentIndex == 2 && ![record[@"kind"] isEqual:@"counts"]) continue;
@@ -67,7 +67,7 @@ static NSString *DyyinRadarChangeText(NSArray *changes) {
 }
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
     [tableView deselectRowAtIndexPath:path animated:YES]; if (!self.items.count || ![self checkAccount:self.account]) return;
-    DyyinRadarRecordController *detail = [DyyinRadarRecordController new]; detail.record = self.items[(NSUInteger)path.row];
+    DyyinRadarRecordControllerV103 *detail = [DyyinRadarRecordControllerV103 new]; detail.record = self.items[(NSUInteger)path.row];
     [self.navigationController pushViewController:detail animated:YES];
 }
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)path {
@@ -75,23 +75,23 @@ static NSString *DyyinRadarChangeText(NSArray *changes) {
     NSString *recordID = self.items[(NSUInteger)path.row][@"id"];
     UIContextualAction *remove = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:@"删除" handler:^(UIContextualAction *action, UIView *view, void (^completion)(BOOL)) {
         if (![self checkAccount:self.account]) { completion(NO); return; }
-        [DyyinRadarStore.shared deleteRecord:recordID]; completion(YES);
+        [DyyinRadarStoreV103.shared deleteRecord:recordID]; completion(YES);
     }];
     remove.image = [UIImage systemImageNamed:@"trash"]; return [UISwipeActionsConfiguration configurationWithActions:@[remove]];
 }
 - (void)clear {
     if (![self checkAccount:self.account]) return;
-    DyyinRadarConfirm(self, @"清空全部动态档案？", @"当前账号的所有记录都会被删除，包括筛选结果之外的记录。监控基线保留。", @"全部清空", ^{ if ([self checkAccount:self.account]) [DyyinRadarStore.shared clearRecords]; });
+    DyyinRadarConfirm(self, @"清空全部动态档案？", @"当前账号的所有记录都会被删除，包括筛选结果之外的记录。监控基线保留。", @"全部清空", ^{ if ([self checkAccount:self.account]) [DyyinRadarStoreV103.shared clearRecords]; });
 }
 @end
 
-@interface DyyinRadarRecordController ()
+@interface DyyinRadarRecordControllerV103 ()
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) NSArray<NSDictionary *> *fields;
 @end
-@implementation DyyinRadarRecordController
+@implementation DyyinRadarRecordControllerV103
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.account = DyyinRadarStore.shared.accountID;
+    [super viewDidLoad]; self.account = DyyinRadarStoreV103.shared.accountID;
     BOOL signature = [self.record[@"kind"] isEqual:@"signature"];
     self.title = [self.record[@"kind"] isEqual:@"like"] ? @"作品详情" : signature ? @"简介变化详情" : @"变化详情";
     self.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"删除" style:UIBarButtonItemStylePlain target:self action:@selector(deleteRecord)];
@@ -110,7 +110,7 @@ static NSString *DyyinRadarChangeText(NSArray *changes) {
     } else [fields addObject:@{@"title": @"数值变化", @"value": DyyinRadarChangeText(self.record[@"changes"])}];
     self.fields = fields;
 }
-- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return self.account.length && [self.account isEqual:DyyinRadarStore.shared.accountID] ? 2 : 0; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return self.account.length && [self.account isEqual:DyyinRadarStoreV103.shared.accountID] ? 2 : 0; }
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return section == 0 ? self.fields.count : self.record[@"video"] ? 2 : 1; }
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
     if (section != 1) return @"点击任意字段复制其内容。";
@@ -145,7 +145,7 @@ static NSString *DyyinRadarChangeText(NSArray *changes) {
     if (![self checkAccount:self.account]) return;
     DyyinRadarConfirm(self, @"删除这条记录？", @"不会影响对此人的后续检测。", @"删除", ^{
         if (![self checkAccount:self.account]) return;
-        [DyyinRadarStore.shared deleteRecord:self.record[@"id"]]; [self.navigationController popViewControllerAnimated:YES];
+        [DyyinRadarStoreV103.shared deleteRecord:self.record[@"id"]]; [self.navigationController popViewControllerAnimated:YES];
     });
 }
 @end

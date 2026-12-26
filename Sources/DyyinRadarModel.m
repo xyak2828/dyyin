@@ -5,7 +5,7 @@
 #import <math.h>
 #import <stdlib.h>
 #import <string.h>
-NSString *const DyyinRadarVersion = @"1.0";
+NSString *const DyyinRadarVersionV103 = @"1.1.4";
 NSString *const DyyinRadarName = @"特别关注";
 NSNotificationName const DyyinRadarStoreChanged = @"DyyinRadar.StoreChanged";
 NSNotificationName const DyyinRadarThemeChanged = @"DyyinRadar.ThemeChanged";

@@ -32,10 +32,10 @@ static void DyyinMarkLiveComponent(id component) {
     objc_setAssociatedObject(component, &DyyinLuckyComponentAccountKey, DyyinCurrentAccountID() ?: @"", OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(component, &DyyinLuckyComponentMountKey, @(CACurrentMediaTime()), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
-@protocol DyyinLuckyTouchInitializing <NSObject>
+@protocol DyyinLuckyTouchInitializingV103 <NSObject>
 - (instancetype)initWithName:(NSString *)name targetTag:(long long)tag;
 @end
-@protocol DyyinLuckyContextInitializing <NSObject>
+@protocol DyyinLuckyContextInitializingV103 <NSObject>
 - (instancetype)initWithState:(long long)state enterSource:(long long)source type:(long long)type;
 @end
 static NSString *DyyinLiveString(id value) {
@@ -482,7 +482,7 @@ static BOOL DyyinLuckyLynxEnabled(id ui) {
     UIView *view = DyyinLiveObject(ui,@"view");
     return ![view isKindOfClass:UIControl.class] || [(UIControl *)view isEnabled];
 }
-@interface DyyinLuckyJoinTarget : NSObject
+@interface DyyinLuckyJoinTargetV103 : NSObject
 @property(nonatomic, strong) UIControl *control;
 @property(nonatomic, strong) id lynxUI;
 @property(nonatomic, strong) UIView *view;
@@ -492,7 +492,7 @@ static BOOL DyyinLuckyLynxEnabled(id ui) {
 @property(nonatomic,copy) NSString *step;
 @property(nonatomic) BOOL explicitFanButton;
 @end
-@implementation DyyinLuckyJoinTarget
+@implementation DyyinLuckyJoinTargetV103
 @end
 
 static NSString *DyyinLuckyAction(NSString *text, BOOL fan, BOOL follow) {
@@ -537,7 +537,7 @@ static BOOL DyyinLuckyFanCostLabel(NSString *text) {
     if ([text hasPrefix:@"发送评论："] || [text hasPrefix:@"评论口令："]) return NO;
     return [text rangeOfString:@"^(?:共|总)计?[0-9,]+钻石?$" options:NSRegularExpressionSearch].location==NSNotFound;
 }
-static NSArray<DyyinLuckyJoinTarget *> *DyyinLuckyNativeTargets(UIView *panel, BOOL *pageSubmitted, BOOL *paymentRequired, BOOL fan, BOOL follow, BOOL verifiedFanPrice, BOOL confirming) {
+static NSArray<DyyinLuckyJoinTargetV103 *> *DyyinLuckyNativeTargets(UIView *panel, BOOL *pageSubmitted, BOOL *paymentRequired, BOOL fan, BOOL follow, BOOL verifiedFanPrice, BOOL confirming) {
     __block UIView *title=nil,*message=nil,*cancel=nil;
     __block BOOL ambiguous=NO;
     NSString *(^dialogStep)(NSString *,UIView *)=^NSString *(NSString *text,UIView *view) {
@@ -569,7 +569,7 @@ static NSArray<DyyinLuckyJoinTarget *> *DyyinLuckyNativeTargets(UIView *panel, B
             UIControl *control = (UIControl *)ancestor; UIControlEvents events = control.allControlEvents;
             UIControlEvents action = events & UIControlEventTouchUpInside ? UIControlEventTouchUpInside : events & UIControlEventPrimaryActionTriggered ? UIControlEventPrimaryActionTriggered : 0;
             if (!action || [seen containsObject:control]) break;
-            [seen addObject:control]; DyyinLuckyJoinTarget *target = [DyyinLuckyJoinTarget new]; target.step=step; target.explicitFanButton=[text containsString:@"加入粉丝团"] || [text containsString:@"加入主播粉丝团"]; target.control = control;
+            [seen addObject:control]; DyyinLuckyJoinTargetV103 *target = [DyyinLuckyJoinTargetV103 new]; target.step=step; target.explicitFanButton=[text containsString:@"加入粉丝团"] || [text containsString:@"加入主播粉丝团"]; target.control = control;
             target.view = control; target.controlEvent = action; target.enabled = control.enabled && control.userInteractionEnabled;
             [targets addObject:target]; break;
         }
@@ -602,7 +602,7 @@ static NSArray<DyyinLuckyJoinTarget *> *DyyinLuckyNativeTargets(UIView *panel, B
                 NSString *event = DyyinLuckyLynxEvent(candidate); if (!event.length) continue;
                 UIView *view = DyyinLiveObject(candidate,@"view");
                 if (!DyyinLuckyVisibleInPanel(view,panel) || [seen containsObject:candidate]) break;
-                [seen addObject:candidate]; DyyinLuckyJoinTarget *target = [DyyinLuckyJoinTarget new]; target.step=step; target.explicitFanButton=[text containsString:@"加入粉丝团"] || [text containsString:@"加入主播粉丝团"];
+                [seen addObject:candidate]; DyyinLuckyJoinTargetV103 *target = [DyyinLuckyJoinTargetV103 new]; target.step=step; target.explicitFanButton=[text containsString:@"加入粉丝团"] || [text containsString:@"加入主播粉丝团"];
                 target.lynxUI = candidate; target.view = view; target.eventName = event; target.enabled = DyyinLuckyLynxEnabled(candidate);
                 [targets addObject:target]; break;
             }
@@ -611,7 +611,7 @@ static NSArray<DyyinLuckyJoinTarget *> *DyyinLuckyNativeTargets(UIView *panel, B
     }
     if (confirming) {
         if (!fan || follow || !title || !message || !cancel || ambiguous || *pageSubmitted || targets.count!=1) return @[];
-        UIView *button=[(DyyinLuckyJoinTarget *)targets.firstObject view];
+        UIView *button=[(DyyinLuckyJoinTargetV103 *)targets.firstObject view];
         for (UIView *box=button.superview;box && box!=panel;box=box.superview) {
             if ([title isDescendantOfView:box] && [message isDescendantOfView:box] && [cancel isDescendantOfView:box]) return targets;
         }
@@ -622,14 +622,14 @@ static NSArray<DyyinLuckyJoinTarget *> *DyyinLuckyNativeTargets(UIView *panel, B
     if (*pageSubmitted) return @[];
     if (fan || follow) {
         NSMutableArray *tasks=[NSMutableArray new];
-        for (DyyinLuckyJoinTarget *target in targets) if (![target.step isEqual:@"join"]) [tasks addObject:target];
+        for (DyyinLuckyJoinTargetV103 *target in targets) if (![target.step isEqual:@"join"]) [tasks addObject:target];
         if (tasks.count) return tasks;
-        if (fan && !priced && (targets.count!=1 || ![(DyyinLuckyJoinTarget *)targets.firstObject explicitFanButton])) return @[];
+        if (fan && !priced && (targets.count!=1 || ![(DyyinLuckyJoinTargetV103 *)targets.firstObject explicitFanButton])) return @[];
     }
     return targets;
 }
 
-static BOOL DyyinLuckyActivateTarget(DyyinLuckyJoinTarget *target, UIView *panel, dispatch_block_t submitted) {
+static BOOL DyyinLuckyActivateTarget(DyyinLuckyJoinTargetV103 *target, UIView *panel, dispatch_block_t submitted) {
     if (!DyyinLuckyVisibleInPanel(target.view,panel) || !target.enabled) return NO;
     if (target.control) {
         if (!target.control.enabled || !target.control.userInteractionEnabled) return NO;
@@ -642,7 +642,7 @@ static BOOL DyyinLuckyActivateTarget(DyyinLuckyJoinTarget *target, UIView *panel
         !DyyinLiveSignature(eventClass,NSSelectorFromString(@"initWithName:targetTag:"),"@","@q") ||
         !DyyinLiveCanCall(ui,@"signature","qQ","") || !DyyinLiveCanCall(emitter,@"dispatchTouchEvent:","Bc","@")) return NO;
     long long sign = ((long long (*)(id,SEL))objc_msgSend)(ui,NSSelectorFromString(@"signature"));
-    id event = [(id<DyyinLuckyTouchInitializing>)[eventClass alloc] initWithName:target.eventName targetTag:sign];
+    id event = [(id<DyyinLuckyTouchInitializingV103>)[eventClass alloc] initWithName:target.eventName targetTag:sign];
     if (!event || !DyyinWrite(event,@"eventTarget",ui) || !DyyinWrite(event,@"timestamp",@(NSDate.date.timeIntervalSince1970 * 1000))) return NO;
     submitted();
     ((BOOL (*)(id,SEL,id))objc_msgSend)(emitter,NSSelectorFromString(@"dispatchTouchEvent:"),event);
@@ -660,7 +660,7 @@ BOOL DyyinLuckyDismissLynxMiss(UIView *panel,NSString *room,unsigned mask) {
     if (!root) return NO;
     NSMutableArray *pending=[NSMutableArray arrayWithObject:root];
     NSMutableString *text=[NSMutableString new];
-    DyyinLuckyJoinTarget *best=nil;
+    DyyinLuckyJoinTargetV103 *best=nil;
     int rank=0; BOOL ambiguous=NO;
     for (NSUInteger count=0;pending.count && count<900;count++) {
         id ui=pending.lastObject; [pending removeLastObject];
@@ -684,7 +684,7 @@ BOOL DyyinLuckyDismissLynxMiss(UIView *panel,NSString *room,unsigned mask) {
             if (!DyyinLuckyVisibleInPanel(button,panel) || button.bounds.size.height>160 || !DyyinDrawHit(button)) break;
             if (rank==priority) { if (best.lynxUI!=node) ambiguous=YES; break; }
             rank=priority; ambiguous=NO;
-            best=[DyyinLuckyJoinTarget new]; best.lynxUI=node; best.view=button; best.enabled=YES; best.eventName=event;
+            best=[DyyinLuckyJoinTargetV103 new]; best.lynxUI=node; best.view=button; best.enabled=YES; best.eventName=event;
             break;
         }
     }
@@ -796,9 +796,9 @@ static NSString *const DyyinLuckyJoinFunction =
 @"}catch(e){return 'click-error';}"
 @"}";
 
-@class DyyinLuckyCoordinator, DyyinLuckyPanelController;
-@interface DyyinLuckyCard : UIControl
-@property(nonatomic, weak) DyyinLuckyCoordinator *coordinator;
+@class DyyinLuckyCoordinatorV103, DyyinLuckyPanelControllerV103;
+@interface DyyinLuckyCardV103 : UIControl
+@property(nonatomic, weak) DyyinLuckyCoordinatorV103 *coordinator;
 @property(nonatomic, strong) UILabel *nameLabel;
 @property(nonatomic, strong) UILabel *detailLabel;
 @property(nonatomic, strong) UIImageView *symbol;
@@ -809,9 +809,9 @@ typedef NS_ENUM(NSUInteger, DyyinLuckyPhase) {
     DyyinLuckyIdle, DyyinLuckyAvailable, DyyinLuckyScheduled, DyyinLuckyOpening,
     DyyinLuckySubmitted, DyyinLuckyJoined, DyyinLuckyManual, DyyinLuckyEnded
 };
-@interface DyyinLuckyQuietHostController : UIViewController
+@interface DyyinLuckyQuietHostControllerV103 : UIViewController
 @end
-@implementation DyyinLuckyQuietHostController
+@implementation DyyinLuckyQuietHostControllerV103
 - (BOOL)shouldAutomaticallyForwardAppearanceMethods { return NO; }
 - (void)loadView {
     UIView *view = [UIView new];
@@ -828,7 +828,7 @@ typedef NS_ENUM(NSUInteger, DyyinLuckyPhase) {
     [CATransaction commit];
 }
 @end
-@interface DyyinLuckyCoordinator : NSObject
+@interface DyyinLuckyCoordinatorV103 : NSObject
 @property(nonatomic, weak) UIViewController *host;
 @property(nonatomic, weak) id fragment;
 @property(nonatomic, weak) id comment;
@@ -869,7 +869,7 @@ typedef NS_ENUM(NSUInteger, DyyinLuckyPhase) {
 @property(nonatomic) BOOL detailPending;
 @property(nonatomic) BOOL conditionsPending;
 @property(nonatomic, strong) UIViewController *quietController;
-@property(nonatomic, strong) DyyinLuckyQuietHostController *quietParent;
+@property(nonatomic, strong) DyyinLuckyQuietHostControllerV103 *quietParent;
 @property(nonatomic, strong) id quietPanel;
 @property(nonatomic, strong) UIView *quietContainer;
 @property(nonatomic, weak) id quietFragment;
@@ -911,8 +911,8 @@ typedef NS_ENUM(NSUInteger, DyyinLuckyPhase) {
 @property(nonatomic, copy) NSString *fanAttemptToken;
 @property(nonatomic, weak) UIView *fanAttemptPanel;
 @property(nonatomic, strong) NSTimer *timer;
-@property(nonatomic, strong) DyyinLuckyCard *card;
-@property(nonatomic, weak) DyyinLuckyPanelController *panel;
+@property(nonatomic, strong) DyyinLuckyCardV103 *card;
+@property(nonatomic, weak) DyyinLuckyPanelControllerV103 *panel;
 @property(nonatomic, strong) NSMutableDictionary *history;
 @property(nonatomic) DyyinLuckyPhase phase;
 @property(nonatomic) NSUInteger generation;
@@ -1002,8 +1002,8 @@ typedef NS_ENUM(NSUInteger, DyyinLuckyPhase) {
 - (void)presentFrom:(UIViewController *)source prompt:(BOOL)prompt;
 @end
 
-@interface DyyinLuckyPanelController : UIViewController
-@property(nonatomic, weak) DyyinLuckyCoordinator *coordinator;
+@interface DyyinLuckyPanelControllerV103 : UIViewController
+@property(nonatomic, weak) DyyinLuckyCoordinatorV103 *coordinator;
 @property(nonatomic) NSUInteger boundSession;
 @property(nonatomic) BOOL liveBound;
 @property(nonatomic) BOOL discoveryPrompt;
@@ -1034,7 +1034,7 @@ static UIColor *DyyinLuckyButtonTitleColor(void) {
         return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? UIColor.blackColor : UIColor.whiteColor;
     }];
 }
-@implementation DyyinLuckyCard
+@implementation DyyinLuckyCardV103
 - (void)setHidden:(BOOL)hidden {
     [super setHidden:DyyinLiveEntryHidden(self,hidden,@"lucky.entry",self.symbol.image,self.detailLabel.text)];
     DyyinLiveEntryRefreshPlayback(self.symbol);
@@ -1099,7 +1099,7 @@ static UIColor *DyyinLuckyButtonTitleColor(void) {
     self.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:20].CGPath;
 }
 - (void)refresh {
-    DyyinLuckyCoordinator *c = self.coordinator;
+    DyyinLuckyCoordinatorV103 *c = self.coordinator;
     self.symbol.tintColor = DyyinLuckyLiveAccent();
     [self setNeedsLayout];
     NSInteger seconds = MAX(0,(NSInteger)ceil(c.deadline-CACurrentMediaTime()));
@@ -1173,7 +1173,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
         [block.heightAnchor constraintGreaterThanOrEqualToConstant:52]]];
     return block;
 }
-@implementation DyyinLuckyPanelController
+@implementation DyyinLuckyPanelControllerV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.overrideUserInterfaceStyle = DyyinInterfaceStyle();
     self.view.backgroundColor = [UIColor colorWithWhite:0 alpha:0.42]; self.view.accessibilityViewIsModal = YES;
@@ -1265,13 +1265,13 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
 }
 - (void)viewDidAppear:(BOOL)animated { [super viewDidAppear:animated]; UIAccessibilityPostNotification(UIAccessibilityScreenChangedNotification,self.hostLabel); }
 - (void)viewDidDisappear:(BOOL)animated {
-    [super viewDidDisappear:animated]; DyyinLuckyCoordinator *c = self.coordinator;
+    [super viewDidDisappear:animated]; DyyinLuckyCoordinatorV103 *c = self.coordinator;
     if (c.panel == self) c.panel = nil; [c emit];
 }
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 - (void)refresh {
     if (!self.isViewLoaded) return;
-    DyyinLuckyCoordinator *c = self.coordinator;
+    DyyinLuckyCoordinatorV103 *c = self.coordinator;
     BOOL bound = self.liveBound && self.boundSession == c.session;
     BOOL available = bound && [c contextValid] && c.lotteryID.length && c.phase != DyyinLuckyEnded;
     self.hostLabel.text = c.roomTitle.length ? c.roomTitle : @"当前主播";
@@ -1306,14 +1306,14 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     [self.joinButton setTitleColor:DyyinLuckyButtonTitleColor() forState:UIControlStateNormal];
 }
 - (void)muteCurrent {
-    DyyinLuckyCoordinator *c = self.coordinator;
+    DyyinLuckyCoordinatorV103 *c = self.coordinator;
     if (!self.liveBound || c.session != self.boundSession || ![c key].length) return;
     NSString *key = [c key]; NSMutableDictionary *entry = [c.history[key] mutableCopy] ?: [NSMutableDictionary new];
     entry[@"muted"] = @YES; entry[@"time"] = @(NSDate.date.timeIntervalSince1970); c.history[key] = entry;
     [DyyinPreferences() setObject:c.history forKey:@"lucky.handled"]; [self close];
 }
 - (void)dismissDiscoveryPrompt {
-    DyyinLuckyCoordinator *c = self.coordinator;
+    DyyinLuckyCoordinatorV103 *c = self.coordinator;
     if (self.discoveryPrompt && self.liveBound && c.session == self.boundSession) {
         c.discoveryDismissedInRoom = YES;
         DyyinShowToast(@"lucky", @"当前直播间不再弹出福袋提醒", NO, NO);
@@ -1322,7 +1322,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
 }
 - (void)close { [self dismissViewControllerAnimated:YES completion:nil]; }
 - (void)join {
-    DyyinLuckyCoordinator *c = self.coordinator; if (!self.liveBound || self.boundSession != c.session) return;
+    DyyinLuckyCoordinatorV103 *c = self.coordinator; if (!self.liveBound || self.boundSession != c.session) return;
     if (c.paused) { [c togglePause]; return; }
     NSUInteger session = c.session; NSString *key = [c key];
     [self dismissViewControllerAnimated:YES completion:^{
@@ -1331,10 +1331,10 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     }];
 }
 @end
-@implementation DyyinLuckyCoordinator
+@implementation DyyinLuckyCoordinatorV103
 + (instancetype)shared {
-    static DyyinLuckyCoordinator *coordinator; static dispatch_once_t once;
-    dispatch_once(&once, ^{ coordinator = [DyyinLuckyCoordinator new]; }); return coordinator;
+    static DyyinLuckyCoordinatorV103 *coordinator; static dispatch_once_t once;
+    dispatch_once(&once, ^{ coordinator = [DyyinLuckyCoordinatorV103 new]; }); return coordinator;
 }
 - (instancetype)init {
     if ((self = [super init])) {
@@ -1455,7 +1455,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     DyyinLuckyEligibilityNotice notice = self.eligibilityNotice;
     __weak typeof(self) weakSelf = self;
     DyyinEnqueueLiveToast(token,@"lucky",message,joined,self.host.viewIfLoaded.window,^BOOL {
-        DyyinLuckyCoordinator *c=weakSelf;
+        DyyinLuckyCoordinatorV103 *c=weakSelf;
         BOOL valid=c && c.session==session && [lotteryKey isEqual:[c key]] && !c.backgrounded &&
             DyyinBool(@"lucky.enabled") && [c contextValid];
         if (skipped) valid=valid && [DyyinString(@"lucky.mode") isEqual:@"auto"] && !c.paused &&
@@ -1463,7 +1463,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
         if (!valid && skipped && c.session==session) [c.toastKeys removeObject:token];
         return valid;
     },^{
-        DyyinLuckyCoordinator *c=weakSelf;
+        DyyinLuckyCoordinatorV103 *c=weakSelf;
         if (skipped && c.session==session && [lotteryKey isEqual:[c key]]) {
             NSMutableDictionary *entry=[c.history[lotteryKey] mutableCopy] ?: [NSMutableDictionary new];
             entry[@"skipNotice"]=@YES; entry[@"time"]=@(NSDate.date.timeIntervalSince1970);
@@ -1826,7 +1826,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     [self recordProbe:@"正在同步新福袋的完整参与条件"];
     void (^complete)(id,id) = ^(id data,id error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinLuckyCoordinator *c = weakSelf;
+            DyyinLuckyCoordinatorV103 *c = weakSelf;
             if (!c || serial != c.detailGeneration || session != c.session || !c.detailPending ||
                 ![key isEqual:[c key]] || fragment != c.fragment || store != DyyinRead(c.fragment,@"store") ||
                 ![c requestValid] || !DyyinBool(@"lucky.enabled")) return;
@@ -1851,7 +1851,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     @try { ((void (*)(id,SEL,id,unsigned long long,long long,id))objc_msgSend)(api,NSSelectorFromString(selector),room,1,0,complete); }
     @catch (__unused NSException *exception) { self.detailPending = NO; }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,8*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinLuckyCoordinator *c = weakSelf;
+        DyyinLuckyCoordinatorV103 *c = weakSelf;
         if (!c || serial != c.detailGeneration || !c.detailPending) return;
         c.detailPending = NO; c.detailGeneration++;
         [c readConditions:DyyinRead(DyyinRead(c.fragment,@"store"),@"currentLottery")]; [c emit];
@@ -2042,7 +2042,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     __weak id fragment = self.fragment; __weak typeof(self) weakSelf = self;
     void (^complete)(id,id) = ^(id data,id error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinLuckyCoordinator *c = weakSelf;
+            DyyinLuckyCoordinatorV103 *c = weakSelf;
             if (!c || serial != c.eligibilityGeneration || session != c.session || !c.eligibilityPending ||
                 ![key isEqual:c.eligibilityKey] || fragment != c.fragment || ![c requestValid] || !DyyinBool(@"lucky.enabled")) return;
             c.eligibilityPending = NO; c.eligibilityCheckedAt = CACurrentMediaTime();
@@ -2071,7 +2071,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     @catch (__unused NSException *exception) { self.eligibilityPending = NO; }
     [self readConditions:DyyinRead(DyyinRead(self.fragment,@"store"),@"currentLottery")];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,8*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinLuckyCoordinator *c = weakSelf;
+        DyyinLuckyCoordinatorV103 *c = weakSelf;
         if (!c || serial != c.eligibilityGeneration || !c.eligibilityPending) return;
         c.eligibilityPending = NO; c.eligibilityGeneration++; c.eligibilityCheckedAt = CACurrentMediaTime();
         [c readConditions:DyyinRead(DyyinRead(c.fragment,@"store"),@"currentLottery")]; [c emit]; [c considerAutoJoin];
@@ -2204,7 +2204,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     if (controller == host || controller.parentViewController || controller.presentingViewController ||
         !host.view.window || CGRectIsEmpty(host.view.bounds)) return NO;
     NSString *token = self.quietToken; NSUInteger generation = self.generation;
-    DyyinLuckyQuietHostController *parent = [DyyinLuckyQuietHostController new];
+    DyyinLuckyQuietHostControllerV103 *parent = [DyyinLuckyQuietHostControllerV103 new];
     UIView *container = parent.view; container.frame = host.view.bounds;
     container.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     self.quietPanel = controller; self.quietController = controller; self.quietParent = parent;
@@ -2426,7 +2426,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
         self.host.isViewLoaded && self.host.view.window && [self contextValid] && ![self ownsVisiblePanel] &&
         self.lotteryID.length;
     if (!DyyinOverlayHidden(hidden,show,modal)) {
-        if (!self.card) { self.card = [[DyyinLuckyCard alloc] initWithFrame:CGRectZero]; self.card.coordinator = self; }
+        if (!self.card) { self.card = [[DyyinLuckyCardV103 alloc] initWithFrame:CGRectZero]; self.card.coordinator = self; }
         if (self.card.superview != self.host.view) [self.host.view addSubview:self.card];
         UIView *container = self.host.view; CGRect safe = UIEdgeInsetsInsetRect(container.bounds, container.safeAreaInsets);
         BOOL compact=DyyinBool(@"lucky.compact");
@@ -2461,7 +2461,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     if (self.panel.presentingViewController || self.panel.navigationController.presentingViewController) return;
     UIViewController *presenter = source ?: DyyinTopController();
     if (!presenter || presenter.presentedViewController) return;
-    DyyinLuckyPanelController *panel = [DyyinLuckyPanelController new]; panel.coordinator = self; panel.discoveryPrompt = prompt;
+    DyyinLuckyPanelControllerV103 *panel = [DyyinLuckyPanelControllerV103 new]; panel.coordinator = self; panel.discoveryPrompt = prompt;
     panel.liveBound = source == self.host && self.host != nil;
     if (panel.liveBound) DyyinLiveAssistantPanelRegister(panel,self.host);
     panel.boundSession = self.session; self.panel = panel;
@@ -2519,7 +2519,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     NSUInteger generation = self.generation; [self emit];
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        DyyinLuckyCoordinator *c = weakSelf;
+        DyyinLuckyCoordinatorV103 *c = weakSelf;
         if (!c || c.generation != generation || c.paused || !DyyinBool(@"lucky.enabled") || ![c contextValid]) return;
         [c performJoinForGeneration:generation];
     });
@@ -2587,7 +2587,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
         if (direct || storePath) {
             Class contextClass = NSClassFromString(@"IESLiveCommentContext"); SEL initSelector = NSSelectorFromString(@"initWithState:enterSource:type:");
             if (!DyyinLiveSignature(contextClass, initSelector, "@", "qqq")) { self.detail = @"口令发送上下文尚未就绪。"; return NO; }
-            id<DyyinLuckyContextInitializing> allocated = [contextClass alloc];
+            id<DyyinLuckyContextInitializingV103> allocated = [contextClass alloc];
             context = [allocated initWithState:0 enterSource:0 type:0];
             BOOL valid = DyyinWrite(context, @"publicScreenID", @(-1));
             valid = DyyinWrite(context, @"publicScreenType", @0) && valid;
@@ -2604,7 +2604,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
 
         void (^receipt)(BOOL)=^(BOOL success) {
             dispatch_async(dispatch_get_main_queue(),^{
-                DyyinLuckyCoordinator *c=weakSelf;
+                DyyinLuckyCoordinatorV103 *c=weakSelf;
                 if (!c || c.generation!=generation || c.session!=session || c.fragment!=fragment ||
                     ![key isEqual:[c key]] || !c.commentReceiptPending || ![c requestValid]) return;
                 c.commentReceiptPending=NO;
@@ -2622,7 +2622,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
             });
         };
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-            DyyinLuckyCoordinator *c=weakSelf;
+            DyyinLuckyCoordinatorV103 *c=weakSelf;
             if (!c || c.generation!=generation || c.session!=session || c.fragment!=fragment || ![key isEqual:[c key]] ||
                 !c.commentReceiptPending || ![c requestValid]) return;
             [c cancelPending]; c.phase=DyyinLuckyManual; c.status=@"口令发送尚未确认";
@@ -2694,7 +2694,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
         [self announce:@"comment-resolving" message:@"正在连接本场评论 · 请稍候"]; [self emit];
         __weak typeof(self) weakSelf = self;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            DyyinLuckyCoordinator *c = weakSelf;
+            DyyinLuckyCoordinatorV103 *c = weakSelf;
             if (c && c.generation == generation && [c contextValid]) [c performJoinForGeneration:generation];
         });
         return;
@@ -2746,7 +2746,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     [self emit]; [self queuePoll:generation];
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 44 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        DyyinLuckyCoordinator *c = weakSelf;
+        DyyinLuckyCoordinatorV103 *c = weakSelf;
         if (c.generation == generation && (c.phase == DyyinLuckyOpening || c.phase == DyyinLuckySubmitted)) [c finishUnconfirmed];
     });
 }
@@ -2756,7 +2756,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     self.pollGeneration = generation;
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.3 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        DyyinLuckyCoordinator *c = weakSelf;
+        DyyinLuckyCoordinatorV103 *c = weakSelf;
         if (!c || c.generation != generation) return;
         if (c.pollGeneration == generation) c.pollGeneration = NSNotFound;
         if (c.paused || !DyyinBool(@"lucky.enabled") || ![c requestValid]) return;
@@ -2885,8 +2885,8 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
 
     if (!web || taskOnly) {
         BOOL pageSubmitted = NO, paymentRequired = NO;
-        NSArray<DyyinLuckyJoinTarget *> *targets = ownedPanel && view.window ? DyyinLuckyNativeTargets(view,&pageSubmitted,&paymentRequired,self.needsFanJoin,self.needsFollow,self.fanPriceInConditions,confirming) : @[];
-        DyyinLuckyJoinTarget *target = targets.count == 1 ? targets.firstObject : nil;
+        NSArray<DyyinLuckyJoinTargetV103 *> *targets = ownedPanel && view.window ? DyyinLuckyNativeTargets(view,&pageSubmitted,&paymentRequired,self.needsFanJoin,self.needsFollow,self.fanPriceInConditions,confirming) : @[];
+        DyyinLuckyJoinTargetV103 *target = targets.count == 1 ? targets.firstObject : nil;
         if (target && (confirming ? ([target.step isEqual:@"fanConfirm"] && [self awaitingFanConfirmation]) : !self.joinActionSent) &&
             (!self.needsFanJoin || DyyinBool(@"lucky.allowFanJoin")) && [self contextValid] && DyyinLuckyCanActivate([self requestValid], DyyinLuckyVisibleInPanel(target.view,view), target.enabled,
             (unsigned)targets.count, NO, paymentRequired, DyyinLuckyButtonJoin)) {
@@ -2924,7 +2924,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     NSUInteger evaluation = ++self.evaluationSerial;
     __weak typeof(self) weakSelf = self;
     [web evaluateJavaScript:script inFrame:nil inContentWorld:WKContentWorld.pageWorld completionHandler:^(id result,NSError *error) {
-        DyyinLuckyCoordinator *c = weakSelf;
+        DyyinLuckyCoordinatorV103 *c = weakSelf;
         if (!c || c.generation != generation || c.evaluationSerial != evaluation) return;
         c.evaluationSerial++; c.evaluating = NO; c.evaluatingWebView = nil;
         if (![c requestValid] || c.paused || !DyyinBool(@"lucky.enabled")) { [c cancelPending]; return; }
@@ -2988,7 +2988,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
         [c queuePoll:generation];
     }];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,4*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinLuckyCoordinator *c = weakSelf;
+        DyyinLuckyCoordinatorV103 *c = weakSelf;
         if (!c || c.generation != generation || c.evaluationSerial != evaluation || !c.evaluating) return;
         c.evaluationSerial++; c.evaluating = NO; c.evaluatingWebView = nil;
         if (c.activeWebView == web) c.activeWebView = nil;
@@ -3015,10 +3015,10 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
     } else DyyinLuckyToast(@"请点击直播间原有福袋图标。");
 }
 @end
-@interface DyyinLuckyHistoryController : UITableViewController
+@interface DyyinLuckyHistoryControllerV103 : UITableViewController
 @property(nonatomic, copy) NSArray<NSDictionary *> *items;
 @end
-@implementation DyyinLuckyHistoryController
+@implementation DyyinLuckyHistoryControllerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"最近参与记录"; DyyinStyleController(self);
@@ -3031,7 +3031,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; DyyinStyleController(self); [self reload]; }
 - (void)reload {
     NSString *account = DyyinCurrentAccountID() ?: @""; NSMutableArray *records = [NSMutableArray new];
-    for (NSDictionary *record in [DyyinLuckyCoordinator shared].records)
+    for (NSDictionary *record in [DyyinLuckyCoordinatorV103 shared].records)
         if ([record[@"account"] isEqual:account]) [records addObject:record];
     self.items = records;
     UILabel *empty = DyyinLuckyLabel(UIFontTextStyleBody, UIColor.secondaryLabelColor);
@@ -3079,7 +3079,7 @@ static UIView *DyyinLuckyInfoBlock(UILabel *label, NSString *symbol, UIColor *co
 - (void)clear {
     __weak typeof(self) weakSelf = self;
     DyyinConfirm(self, @"清空最近参与记录", @"清空当前账号的福袋记录。正在进行的直播操作和本场去重状态不会改变。", @"清空记录", YES, ^{
-        DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared]; NSString *account = DyyinCurrentAccountID() ?: @"";
+        DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared]; NSString *account = DyyinCurrentAccountID() ?: @"";
         NSIndexSet *indexes = [c.records indexesOfObjectsPassingTest:^BOOL(NSDictionary *obj, NSUInteger idx, BOOL *stop) { return [obj[@"account"] isEqual:account]; }];
         [c.records removeObjectsAtIndexes:indexes]; [DyyinPreferences() setObject:c.records forKey:@"lucky.records"]; [weakSelf reload];
     });
@@ -3099,7 +3099,7 @@ static void DyyinQueueLiveObservation(id component, BOOL isComment, BOOL service
         __weak id weakComponent = component;
         dispatch_async(dispatch_get_main_queue(), ^{
             id current = weakComponent; if (!current) return;
-            [[DyyinLuckyCoordinator shared] observeComponent:current comment:isComment service:NO];
+            [[DyyinLuckyCoordinatorV103 shared] observeComponent:current comment:isComment service:NO];
             objc_setAssociatedObject(current, &DyyinLuckyObservationPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         });
     });
@@ -3128,7 +3128,7 @@ static void DyyinCommentStoreUpdate(id self, SEL cmd, id room) {
 }
 static void DyyinCommentServiceReady(id self, SEL cmd) {
     ((void (*)(id,SEL))DyyinOrigCommentServiceReady)(self,cmd);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] observeCommentService:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] observeCommentService:self]; });
 }
 static void DyyinLoaderMount(id self, SEL cmd, id component, long long level) {
     ((void (*)(id,SEL,id,long long))DyyinOrigLoaderMount)(self,cmd,component,level);
@@ -3141,36 +3141,36 @@ static void DyyinLoaderMount(id self, SEL cmd, id component, long long level) {
     });
 }
 static void DyyinLoaderUnmount(id self, SEL cmd, id component, long long level) {
-    if (DyyinLiveCommentCanSend(component)) DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] unbindFragment:component comment:YES]; });
+    if (DyyinLiveCommentCanSend(component)) DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] unbindFragment:component comment:YES]; });
     ((void (*)(id,SEL,id,long long))DyyinOrigLoaderUnmount)(self,cmd,component,level);
 }
 static void DyyinCommentServiceBind(id self, SEL cmd, id injector) {
     ((void (*)(id,SEL,id))DyyinOrigCommentServiceBind)(self,cmd,injector);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] observeCommentService:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] observeCommentService:self]; });
 }
 static void DyyinCommentServiceSetInjector(id self, SEL cmd, id injector) {
     ((void (*)(id,SEL,id))DyyinOrigCommentServiceSetInjector)(self,cmd,injector);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] observeCommentService:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] observeCommentService:self]; });
 }
 static void DyyinCommentServiceLaunch(id self, SEL cmd) {
     ((void (*)(id,SEL))DyyinOrigCommentServiceLaunch)(self,cmd);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] observeCommentService:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] observeCommentService:self]; });
 }
 static void DyyinCommentServiceRebind(id self, SEL cmd) {
     ((void (*)(id,SEL))DyyinOrigCommentServiceRebind)(self,cmd);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] observeCommentService:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] observeCommentService:self]; });
 }
 static void DyyinCommentServiceRoom(id self, SEL cmd, id room) {
     ((void (*)(id,SEL,id))DyyinOrigCommentServiceRoom)(self,cmd,room);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] observeCommentService:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] observeCommentService:self]; });
 }
 static void DyyinCommentServiceSetRoom(id self, SEL cmd, id room) {
     ((void (*)(id,SEL,id))DyyinOrigCommentServiceSetRoom)(self,cmd,room);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] observeCommentService:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] observeCommentService:self]; });
 }
 static void DyyinCommentServiceEnd(id self, SEL cmd) {
     DyyinLiveMain(^{
-        DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared]; NSString *room = DyyinFragmentRoomID(self);
+        DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared]; NSString *room = DyyinFragmentRoomID(self);
         if (room.length && [c.commentServices objectForKey:room] == self) [c.commentServices removeObjectForKey:room];
         if (c.commentService == self) c.commentService = nil;
         objc_setAssociatedObject(self,&DyyinLuckyComponentRetiredKey,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -3221,7 +3221,7 @@ static void DyyinStoreReceive(id self, SEL cmd, id lottery) {
 }
 static void DyyinShortcutAppear(id self, SEL cmd) {
     ((void (*)(id, SEL))DyyinOrigShortcutAppear)(self, cmd);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] discoverVisibleRoom]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] discoverVisibleRoom]; });
 }
 static void DyyinFloatingWindow(id self, SEL cmd) {
     ((void (*)(id, SEL))DyyinOrigFloatingWindow)(self, cmd);
@@ -3229,14 +3229,14 @@ static void DyyinFloatingWindow(id self, SEL cmd) {
 }
 static void DyyinFloatingTime(id self, SEL cmd, long long remaining) {
     ((void (*)(id, SEL, long long))DyyinOrigFloatingTime)(self, cmd, remaining);
-    DyyinLiveMain(^{ DyyinCaptureNativeClock(self, remaining); DyyinObserveLotteryStore(DyyinRead(self, @"store")); [[DyyinLuckyCoordinator shared] nativeClockUpdated:DyyinRead(self, @"store")]; });
+    DyyinLiveMain(^{ DyyinCaptureNativeClock(self, remaining); DyyinObserveLotteryStore(DyyinRead(self, @"store")); [[DyyinLuckyCoordinatorV103 shared] nativeClockUpdated:DyyinRead(self, @"store")]; });
 }
 static void DyyinWrapperSet(id self, SEL cmd, id controller) {
     ((void (*)(id, SEL, id))DyyinOrigWrapperSet)(self, cmd, controller);
     DyyinLiveMain(^{
         if ([controller isKindOfClass:UIViewController.class]) {
             NSString *room = DyyinLiveRoomID(DyyinRead(self, @"roomModel"));
-            if (room.length) [[DyyinLuckyCoordinator shared] enterHost:controller roomID:room];
+            if (room.length) [[DyyinLuckyCoordinatorV103 shared] enterHost:controller roomID:room];
         }
     });
 }
@@ -3245,8 +3245,8 @@ static void DyyinContainerShow(id self, SEL cmd) {
     DyyinLiveMain(^{
         id controller = DyyinRead(self, @"audienceVC") ?: DyyinRead(self, @"audienceViewController");
         NSString *room = DyyinLiveRoomID(DyyinRead(self, @"roomModel"));
-        if ([controller isKindOfClass:UIViewController.class] && room.length) [[DyyinLuckyCoordinator shared] enterHost:controller roomID:room];
-        [[DyyinLuckyCoordinator shared] discoverVisibleRoom];
+        if ([controller isKindOfClass:UIViewController.class] && room.length) [[DyyinLuckyCoordinatorV103 shared] enterHost:controller roomID:room];
+        [[DyyinLuckyCoordinatorV103 shared] discoverVisibleRoom];
     });
 }
 #pragma mark - Runtime integration
@@ -3255,7 +3255,7 @@ static IMP DyyinOrigLotteryAuthorization;
 static IMP DyyinOrigLotteryItemClick, DyyinOrigLotteryItemDidClick, DyyinOrigLotteryFloatingClick;
 static void DyyinLuckyUserAction(id fragment) {
     if (!NSThread.isMainThread) return;
-    DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared];
+    DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared];
     if (fragment != c.fragment || !c.openingAuthorized) [c userOpenedLottery:fragment];
 }
 static void DyyinLotteryOpen(id fragment, SEL cmd) {
@@ -3288,7 +3288,7 @@ static void DyyinLuckyRoute(id fragment, SEL cmd, id argument, IMP original) {
             if ([token isEqual:objc_getAssociatedObject(fragment,&DyyinLuckyQuietRequestKey)]) DyyinLuckyRoute(fragment,cmd,argument,original);
         }); return;
     }
-    DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared];
+    DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared];
     if (DyyinLuckyRoutePolicy(YES, fragment == c.fragment && [token isEqual:c.quietToken],
         [c quietRequestValid], c.quietController != nil) != DyyinLuckyRouteQuiet) return;
     BOOL creating = c.quietCreating; NSString *previous = DyyinLuckyRouteToken;
@@ -3309,7 +3309,7 @@ static void DyyinLotteryPortrait(id router, SEL cmd, void (^completion)(BOOL)) {
     }
     void (^scoped)(BOOL) = ^(BOOL finished) {
         DyyinLiveMain(^{
-            DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared];
+            DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared];
             if (DyyinLuckyRoutePolicy(YES,[token isEqual:c.quietToken],[c quietRequestValid],c.quietController != nil) != DyyinLuckyRouteQuiet) return;
             BOOL creating = c.quietCreating; NSString *previous = DyyinLuckyRouteToken;
             c.quietCreating = YES; DyyinLuckyRouteToken = token;
@@ -3324,7 +3324,7 @@ static void DyyinAnnieTransition(id router, SEL cmd, id schema, id controller, i
         ((void (*)(id,SEL,id,id,id,id,id,id __autoreleasing *))DyyinOrigAnnieTransition)(router,cmd,schema,controller,fromVC,context,completion,error);
         return;
     }
-    DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared];
+    DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared];
     NSString *token = DyyinLuckyRouteToken; NSUInteger generation = c.generation;
     BOOL attached = NO;
     if (DyyinLuckyRoutePolicy(YES, [token isEqual:c.quietToken], [c quietRequestValid],
@@ -3344,22 +3344,22 @@ static void DyyinAnnieTransition(id router, SEL cmd, id schema, id controller, i
 static void DyyinLotteryPanel(id fragment, SEL cmd, id panel) {
     NSString *token = objc_getAssociatedObject(fragment,&DyyinLuckyQuietRequestKey);
     if (NSThread.isMainThread && token.length && panel) {
-        DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared];
+        DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared];
         if (fragment != c.fragment || ![token isEqual:c.quietToken] || ![c quietRequestValid]) return;
     }
     ((void (*)(id,SEL,id))DyyinOrigLotteryPanel)(fragment,cmd,panel);
     if (!NSThread.isMainThread || !panel) return;
-    DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared];
+    DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared];
     if (fragment == c.fragment && c.quietToken.length) [c captureQuietPanel:panel];
 }
 static IMP DyyinOrigWebFinished, DyyinOrigWebStarted, DyyinOrigWebAttached;
 static void DyyinLuckyWebAttached(id web, SEL cmd) {
     ((void (*)(id,SEL))DyyinOrigWebAttached)(web,cmd);
-    if (DyyinBool(@"lucky.enabled")) DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] webAppeared:web]; });
+    if (DyyinBool(@"lucky.enabled")) DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] webAppeared:web]; });
 }
 static void DyyinLuckyWebFinished(id owner, SEL cmd, WKWebView *web, id navigation) {
     ((void (*)(id, SEL, id, id))DyyinOrigWebFinished)(owner, cmd, web, navigation);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] webReady:web]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] webReady:web]; });
 }
 static void DyyinLuckyWebStarted(id owner, SEL cmd, WKWebView *web, id navigation) {
     ((void (*)(id, SEL, id, id))DyyinOrigWebStarted)(owner, cmd, web, navigation);
@@ -3379,11 +3379,11 @@ static void DyyinLotteryAppear(id self, SEL cmd) {
     DyyinQueueLiveObservation(self, NO, NO);
 }
 static void DyyinLotteryUnmount(id self, SEL cmd) {
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] unbindFragment:self comment:NO]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] unbindFragment:self comment:NO]; });
     ((void (*)(id, SEL))DyyinOrigLotteryUnmount)(self, cmd);
 }
 static void DyyinLotteryDisappear(id self, SEL cmd) {
-    DyyinLiveMain(^{ DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared]; if (c.fragment == self) [c suspendHost:c.host]; });
+    DyyinLiveMain(^{ DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared]; if (c.fragment == self) [c suspendHost:c.host]; });
     ((void (*)(id, SEL))DyyinOrigLotteryDisappear)(self, cmd);
 }
 static void DyyinCommentMount(id self, SEL cmd) {
@@ -3391,7 +3391,7 @@ static void DyyinCommentMount(id self, SEL cmd) {
     DyyinQueueLiveObservation(self, YES, YES);
 }
 static void DyyinCommentUnmount(id self, SEL cmd) {
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] unbindFragment:self comment:YES]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] unbindFragment:self comment:YES]; });
     ((void (*)(id, SEL))DyyinOrigCommentUnmount)(self, cmd);
 }
 static void DyyinLotteryStart(id self, SEL cmd) {
@@ -3402,34 +3402,34 @@ static void DyyinLotteryEnd(id self, SEL cmd, long long result) {
     NSString *ended=DyyinLotteryID(DyyinRead(DyyinRead(self,@"store"),@"currentLottery"));
     ((void (*)(id, SEL, long long))DyyinOrigLotteryEnd)(self, cmd, result);
     DyyinLiveMain(^{
-        DyyinLuckyCoordinator *c=[DyyinLuckyCoordinator shared];
+        DyyinLuckyCoordinatorV103 *c=[DyyinLuckyCoordinatorV103 shared];
         if (ended.length && [ended isEqual:c.lotteryID]) [c lotteryEnded:self];
     });
 }
 static void DyyinParticipation(id self, SEL cmd) {
     ((void (*)(id, SEL))DyyinOrigParticipation)(self, cmd);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] participationChanged:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] participationChanged:self]; });
 }
 
 static void DyyinAudienceAppear(id self, SEL cmd, BOOL animated) {
     ((void (*)(id, SEL, BOOL))DyyinOrigAudienceAppear)(self, cmd, animated);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] enterHost:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] enterHost:self]; });
 }
 static void DyyinAudienceEnter(id self, SEL cmd, id room) {
     ((void (*)(id, SEL, id))DyyinOrigAudienceEnter)(self, cmd, room);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] enterHost:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] enterHost:self]; });
 }
 static void DyyinAudienceLeave(id self, SEL cmd) {
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] leaveHost:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] leaveHost:self]; });
     ((void (*)(id, SEL))DyyinOrigAudienceLeave)(self, cmd);
 }
 static void DyyinAudienceResign(id self, SEL cmd, id room) {
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] suspendHost:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] suspendHost:self]; });
     ((void (*)(id, SEL, id))DyyinOrigAudienceResign)(self, cmd, room);
 }
 static void DyyinAudienceActive(id self, SEL cmd, id room) {
     ((void (*)(id, SEL, id))DyyinOrigAudienceActive)(self, cmd, room);
-    DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] enterHost:self]; });
+    DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] enterHost:self]; });
 }
 static void DyyinLiveInstall(NSString *className, NSString *selector, const char *arguments, IMP replacement, IMP *original) {
     if (*original) return;
@@ -3504,22 +3504,22 @@ void DyyinInstallLuckyBagHooks(void) {
         DyyinLiveInstall(@"HTSLiveCommentStore", @"didUpdateRoom:", "@", (IMP)DyyinCommentStoreUpdate, &DyyinOrigCommentStoreUpdate);
         DyyinLiveInstall(@"IESLiveComponentBootLoader", @"callComponentMount:level:", "@q", (IMP)DyyinLoaderMount, &DyyinOrigLoaderMount);
         DyyinLiveInstall(@"IESLiveComponentBootLoader", @"callComponentUnmount:level:", "@q", (IMP)DyyinLoaderUnmount, &DyyinOrigLoaderUnmount);
-        (void)[DyyinLuckyCoordinator shared];
+        (void)[DyyinLuckyCoordinatorV103 shared];
     });
 }
-void DyyinLuckyPreferencesChanged(void) { DyyinLiveMain(^{ [[DyyinLuckyCoordinator shared] preferencesChanged]; }); }
+void DyyinLuckyPreferencesChanged(void) { DyyinLiveMain(^{ [[DyyinLuckyCoordinatorV103 shared] preferencesChanged]; }); }
 NSString *DyyinLuckyStatusSummary(void) {
     if (!DyyinBool(@"lucky.enabled")) return @"未开启";
     __block NSString *value;
-    if (NSThread.isMainThread) value = [DyyinLuckyCoordinator shared].status;
-    else dispatch_sync(dispatch_get_main_queue(), ^{ value = [DyyinLuckyCoordinator shared].status; });
+    if (NSThread.isMainThread) value = [DyyinLuckyCoordinatorV103 shared].status;
+    else dispatch_sync(dispatch_get_main_queue(), ^{ value = [DyyinLuckyCoordinatorV103 shared].status; });
     return value ?: @"等待进入直播间";
 }
 void DyyinPresentLuckyPanel(UIViewController *source) {
-    DyyinLiveMain(^{ DyyinLuckyCoordinator *c = [DyyinLuckyCoordinator shared]; [c discoverVisibleRoom];
+    DyyinLiveMain(^{ DyyinLuckyCoordinatorV103 *c = [DyyinLuckyCoordinatorV103 shared]; [c discoverVisibleRoom];
         if ([c contextValid] && DyyinLiveSameHierarchy(source, c.host)) [c presentFrom:c.host];
         else DyyinLuckyToast(@"请在直播间打开福袋助手"); });
 }
 void DyyinPresentLuckyHistory(UIViewController *source) {
-    DyyinLiveMain(^{ DyyinPresentController(source, [DyyinLuckyHistoryController new]); });
+    DyyinLiveMain(^{ DyyinPresentController(source, [DyyinLuckyHistoryControllerV103 new]); });
 }

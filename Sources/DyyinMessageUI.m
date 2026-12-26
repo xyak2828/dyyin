@@ -17,10 +17,10 @@ static NSMutableSet<NSString *> *DyyinInstalledUIHooks;
 static void DyyinUpdateOfficialHeader(id header);
 static void DyyinQueueCellUpdate(UITableViewCell *cell);
 static void DyyinQueueNativeTableRefresh(UIViewController *controller);
-@class DyyinCellDecorationState;
+@class DyyinCellDecorationStateV103;
 static BOOL DyyinMessageAllowsBubbleTint(UITableViewCell *cell);
 static UIColor *DyyinTintColor(NSString *key);
-static void DyyinRestorePlainBubble(DyyinCellDecorationState *state);
+static void DyyinRestorePlainBubble(DyyinCellDecorationStateV103 *state);
 static NSTimeInterval DyyinNormalizedTimestamp(double value) {
     if (!isfinite(value) || value <= 0) return 0;
     for (unsigned i=0;i<3 && value>100000000000.0;i++) value/=1000.0;
@@ -211,11 +211,11 @@ static BOOL DyyinSignature(Class cls, SEL selector, const char *result, unsigned
     return YES;
 }
 
-@interface DyyinRecallBadge : UIButton
+@interface DyyinRecallBadgeV103 : UIButton
 @property(nonatomic, copy) NSString *conversationID;
 @property(nonatomic, weak) UIViewController *source;
 @end
-@implementation DyyinRecallBadge
+@implementation DyyinRecallBadgeV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.layer.cornerRadius = 7;
@@ -256,7 +256,7 @@ static void DyyinConfigureTime(UILabel *label, NSString *text) {
     label.alpha = isfinite(opacity) ? MIN(1, MAX(.35, opacity)) : .94;
     label.accessibilityLabel = [@"消息时间 " stringByAppendingString:text ?: @""];
 }
-static void DyyinConfigureRecall(DyyinRecallBadge *badge, BOOL available) {
+static void DyyinConfigureRecall(DyyinRecallBadgeV103 *badge, BOOL available) {
     badge.titleLabel.font = DyyinRecallFont();
     [badge setTitle:DyyinRecallMarkerText() forState:UIControlStateNormal];
     badge.titleLabel.numberOfLines = 1; badge.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -270,11 +270,11 @@ static void DyyinConfigureRecall(DyyinRecallBadge *badge, BOOL available) {
     badge.accessibilityLabel = available ? @"对方已撤回，原始内容已保留" : @"对方已撤回，原文未取得";
 }
 
-@interface DyyinEditBadge : UIButton
+@interface DyyinEditBadgeV103 : UIButton
 @property(nonatomic, weak) UIViewController *source;
 @property(nonatomic, copy) NSDictionary *record;
 @end
-@implementation DyyinEditBadge
+@implementation DyyinEditBadgeV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.layer.cornerRadius = 7; self.layer.borderWidth = .5; self.clipsToBounds = YES;
@@ -297,7 +297,7 @@ static void DyyinConfigureEdit(UIButton *badge, NSUInteger changes) {
     badge.layer.borderColor = [UIColor.separatorColor resolvedColorWithTraitCollection:badge.traitCollection].CGColor;
     badge.accessibilityLabel = [NSString stringWithFormat:@"对方已编辑，已留存 %lu 次编辑，点按查看历史", (unsigned long)changes];
 }
-@interface DyyinCellDecorationState : NSObject
+@interface DyyinCellDecorationStateV103 : NSObject
 @property(nonatomic, weak) UIViewController *controller;
 @property(nonatomic, weak) id message;
 @property(nonatomic, weak) id observedMessage;
@@ -306,9 +306,9 @@ static void DyyinConfigureEdit(UIButton *badge, NSUInteger changes) {
 @property(nonatomic) NSTimeInterval timestamp;
 @property(nonatomic) BOOL outgoing, directionKnown;
 @property(nonatomic, strong) UILabel *timeLabel;
-@property(nonatomic, strong) DyyinRecallBadge *recallBadge;
-@property(nonatomic, strong) DyyinEditBadge *editBadge;
-@property(nonatomic, strong) DyyinRecallCoverView *coverFallback;
+@property(nonatomic, strong) DyyinRecallBadgeV103 *recallBadge;
+@property(nonatomic, strong) DyyinEditBadgeV103 *editBadge;
+@property(nonatomic, strong) DyyinRecallCoverViewV103 *coverFallback;
 @property(nonatomic, strong) UIImageView *authorFallback;
 @property(nonatomic, weak) UIView *bubbleView;
 @property(nonatomic, weak) UIView *messageContentView,*timeAnchorView;
@@ -339,9 +339,9 @@ static void DyyinConfigureEdit(UIButton *badge, NSUInteger changes) {
 @property(nonatomic, strong) NSArray *plainBubbleParts;
 @property(nonatomic, strong) NSArray *plainBubbleTextParts;
 @end
-@implementation DyyinCellDecorationState @end
+@implementation DyyinCellDecorationStateV103 @end
 
-@interface DyyinPlainBubblePart : NSObject
+@interface DyyinPlainBubblePartV103 : NSObject
 @property(nonatomic, weak) UIView *view;
 @property(nonatomic) BOOL originalHidden;
 @property(nonatomic) BOOL changedHidden;
@@ -360,24 +360,24 @@ static void DyyinConfigureEdit(UIButton *badge, NSUInteger changes) {
 @property(nonatomic, copy) NSArray *originalColors;
 @property(nonatomic, copy) NSArray *appliedColors;
 @end
-@implementation DyyinPlainBubblePart @end
+@implementation DyyinPlainBubblePartV103 @end
 
-@interface DyyinPlainBubbleTextPart : NSObject
+@interface DyyinPlainBubbleTextPartV103 : NSObject
 @property(nonatomic, weak) UIView *view;
 @property(nonatomic, strong) NSAttributedString *originalText;
 @property(nonatomic, strong) NSAttributedString *appliedText;
 @end
-@implementation DyyinPlainBubbleTextPart @end
-static DyyinCellDecorationState *DyyinCellState(UITableViewCell *cell, BOOL create) {
-    DyyinCellDecorationState *state = objc_getAssociatedObject(cell, &kDyyinCellStateKey);
-    if (!state && create) { state = [DyyinCellDecorationState new]; objc_setAssociatedObject(cell, &kDyyinCellStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@implementation DyyinPlainBubbleTextPartV103 @end
+static DyyinCellDecorationStateV103 *DyyinCellState(UITableViewCell *cell, BOOL create) {
+    DyyinCellDecorationStateV103 *state = objc_getAssociatedObject(cell, &kDyyinCellStateKey);
+    if (!state && create) { state = [DyyinCellDecorationStateV103 new]; objc_setAssociatedObject(cell, &kDyyinCellStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
     return state;
 }
-static void DyyinClearNativeMediaFallback(DyyinCellDecorationState *state) {
+static void DyyinClearNativeMediaFallback(DyyinCellDecorationStateV103 *state) {
     [state.coverFallback cancel]; [state.coverFallback removeFromSuperview]; state.coverFallback = nil;
     [state.authorFallback removeFromSuperview]; state.authorFallback = nil;
 }
-static void DyyinRepairNativeMedia(UITableViewCell *cell, DyyinCellDecorationState *state, NSDictionary *record) {
+static void DyyinRepairNativeMedia(UITableViewCell *cell, DyyinCellDecorationStateV103 *state, NSDictionary *record) {
     if (!record || !state.recalled) { DyyinClearNativeMediaFallback(state); return; }
     NSMutableArray *pending = [NSMutableArray arrayWithObject:cell.contentView]; NSUInteger budget = 160;
     UIImageView *cover = nil, *avatar = nil;
@@ -393,7 +393,7 @@ static void DyyinRepairNativeMedia(UITableViewCell *cell, DyyinCellDecorationSta
     }
     if (!cover || cover.image) { [state.coverFallback cancel]; [state.coverFallback removeFromSuperview]; state.coverFallback = nil; }
     else {
-        if (!state.coverFallback) state.coverFallback = [DyyinRecallCoverView new];
+        if (!state.coverFallback) state.coverFallback = [DyyinRecallCoverViewV103 new];
         if (state.coverFallback.superview != cover) { [state.coverFallback removeFromSuperview]; [cover insertSubview:state.coverFallback atIndex:0]; }
         state.coverFallback.frame = cover.bounds; state.coverFallback.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [state.coverFallback configureRecord:record];
@@ -407,7 +407,7 @@ static void DyyinRepairNativeMedia(UITableViewCell *cell, DyyinCellDecorationSta
         DyyinLoadAvatarURLs(state.authorFallback, share[@"authorAvatarURLs"], [NSString stringWithFormat:@"%@/author/%@", record[@"key"], share[@"authorID"]]);
     }
 }
-static void DyyinRestoreTint(DyyinCellDecorationState *state) {
+static void DyyinRestoreTint(DyyinCellDecorationStateV103 *state) {
     UIView *view = state.tintedView;
     UIColor *current = view ? DyyinRead(view, state.fillProperty) : nil;
     if (view && [current isKindOfClass:UIColor.class] && [current isEqual:state.appliedFill]) DyyinWrite(view, state.fillProperty, state.originalFill);
@@ -419,13 +419,13 @@ static void DyyinRestoreTint(DyyinCellDecorationState *state) {
     state.originalBubbleImage = nil; state.appliedBubbleImage = nil; state.tintedGradient = nil; state.originalGradientColors = nil; state.appliedGradientColors = nil;
     state.tintedView = nil; state.originalFill = nil; state.appliedFill = nil; state.fillProperty = nil;
 }
-static void DyyinHideCellDecorations(DyyinCellDecorationState *state) {
+static void DyyinHideCellDecorations(DyyinCellDecorationStateV103 *state) {
     if (state.timeLabel && !state.timeLabel.hidden) state.timeLabel.hidden = YES;
     if (state.recallBadge && !state.recallBadge.hidden) state.recallBadge.hidden = YES;
     state.editBadge.hidden = YES; state.editBadge.record = nil;
     DyyinRestoreTint(state); DyyinRestorePlainBubble(state);
 }
-static BOOL DyyinIsOwnDecoration(UIView *view, DyyinCellDecorationState *state) { return view == state.timeLabel || view == state.recallBadge || view == state.editBadge; }
+static BOOL DyyinIsOwnDecoration(UIView *view, DyyinCellDecorationStateV103 *state) { return view == state.timeLabel || view == state.recallBadge || view == state.editBadge; }
 
 static BOOL DyyinDisplayedInCell(UIView *view, UITableViewCell *cell) {
     if (![view isKindOfClass:UIView.class] || view == cell || view == cell.contentView) return NO;
@@ -559,13 +559,13 @@ static UIColor *DyyinPlainBubbleReferenceColor(UITableViewCell *cell, BOOL outgo
     }
     return DyyinPlainBubbleFallbackColor(outgoing,traits);
 }
-static void DyyinRestorePlainBubble(DyyinCellDecorationState *state) {
-    for (DyyinPlainBubbleTextPart *part in state.plainBubbleTextParts) {
+static void DyyinRestorePlainBubble(DyyinCellDecorationStateV103 *state) {
+    for (DyyinPlainBubbleTextPartV103 *part in state.plainBubbleTextParts) {
         UIView *view=part.view;
         id current=view ? DyyinRead(view,@"attributedText") : nil;
         if ([current isKindOfClass:NSAttributedString.class] && [current isEqualToAttributedString:part.appliedText]) DyyinWrite(view,@"attributedText",part.originalText);
     }
-    for (DyyinPlainBubblePart *part in state.plainBubbleParts) {
+    for (DyyinPlainBubblePartV103 *part in state.plainBubbleParts) {
         UIView *view=part.view; CALayer *layer=part.layer;
         if (view && part.changedHidden && view.hidden) view.hidden=part.originalHidden;
         if (view && part.appliedBackground && [view.backgroundColor isEqual:part.appliedBackground]) view.backgroundColor=part.originalBackground;
@@ -579,19 +579,19 @@ static void DyyinRestorePlainBubble(DyyinCellDecorationState *state) {
     }
     state.plainBubbleTextParts=nil; state.plainBubbleParts=nil; state.plainBubbleActive=NO; state.plainBubbleGeneration=0;
 }
-static DyyinPlainBubblePart *DyyinPlainPartForView(NSMutableArray *parts, UIView *view) {
-    for (DyyinPlainBubblePart *part in parts) if (part.view==view) return part;
-    DyyinPlainBubblePart *part=[DyyinPlainBubblePart new]; part.view=view; part.originalHidden=view.hidden;
+static DyyinPlainBubblePartV103 *DyyinPlainPartForView(NSMutableArray *parts, UIView *view) {
+    for (DyyinPlainBubblePartV103 *part in parts) if (part.view==view) return part;
+    DyyinPlainBubblePartV103 *part=[DyyinPlainBubblePartV103 new]; part.view=view; part.originalHidden=view.hidden;
     part.originalBackground=view.backgroundColor; part.originalFill=DyyinRead(view,@"fillColor");
     part.originalCornerRadius=view.layer.cornerRadius; part.originalClips=view.clipsToBounds; [parts addObject:part]; return part;
 }
 static void DyyinHidePlainSkinView(NSMutableArray *parts, UIView *view) {
     if (!view || view.hidden) return;
-    DyyinPlainBubblePart *part=DyyinPlainPartForView(parts,view); part.changedHidden=YES; view.hidden=YES;
+    DyyinPlainBubblePartV103 *part=DyyinPlainPartForView(parts,view); part.changedHidden=YES; view.hidden=YES;
 }
 static void DyyinSetPlainBubbleSurface(NSMutableArray *parts, UIView *view, UIColor *color) {
     if (!view || ![view isKindOfClass:UIView.class]) return;
-    DyyinPlainBubblePart *part=DyyinPlainPartForView(parts,view);
+    DyyinPlainBubblePartV103 *part=DyyinPlainPartForView(parts,view);
     view.backgroundColor=color; part.appliedBackground=color;
     if ([view respondsToSelector:NSSelectorFromString(@"setFillColor:")]) { DyyinWrite(view,@"fillColor",color); part.appliedFill=color; }
     if (view.layer.cornerRadius<6) { part.appliedCornerRadius=16; view.layer.cornerRadius=16; }
@@ -601,11 +601,11 @@ static void DyyinFlattenPlainGradient(NSMutableArray *parts, CALayer *root, UICo
     if (depth>4) return;
     for (CALayer *layer in root.sublayers) {
         if ([layer isKindOfClass:CAGradientLayer.class] && ((CAGradientLayer *)layer).colors.count) {
-            DyyinPlainBubblePart *part=[DyyinPlainBubblePart new]; part.layer=layer; part.originalColors=((CAGradientLayer *)layer).colors;
+            DyyinPlainBubblePartV103 *part=[DyyinPlainBubblePartV103 new]; part.layer=layer; part.originalColors=((CAGradientLayer *)layer).colors;
             NSMutableArray *flat=[NSMutableArray array]; for (NSUInteger i=0;i<part.originalColors.count;i++) [flat addObject:(__bridge id)color.CGColor];
             part.appliedColors=flat; ((CAGradientLayer *)layer).colors=flat; [parts addObject:part];
         }
-        if (layer.contents) { DyyinPlainBubblePart *part=[DyyinPlainBubblePart new]; part.layer=layer; part.originalContents=layer.contents; part.clearedContents=YES; layer.contents=nil; [parts addObject:part]; }
+        if (layer.contents) { DyyinPlainBubblePartV103 *part=[DyyinPlainBubblePartV103 new]; part.layer=layer; part.originalContents=layer.contents; part.clearedContents=YES; layer.contents=nil; [parts addObject:part]; }
         DyyinFlattenPlainGradient(parts,layer,color,depth+1);
     }
 }
@@ -633,14 +633,14 @@ static BOOL DyyinRecolorPlainBubbleText(NSMutableArray *textParts, UIView *cell,
                             ![original attribute:NSLinkAttributeName atIndex:range.location effectiveRange:NULL] &&
                             ![original attribute:NSAttachmentAttributeName atIndex:range.location effectiveRange:NULL]) [copy addAttribute:NSForegroundColorAttributeName value:textColor range:range];
                     }];
-                    if (![copy isEqualToAttributedString:original]) { DyyinPlainBubbleTextPart *part=[DyyinPlainBubbleTextPart new]; part.view=view; part.originalText=original; part.appliedText=copy; [textParts addObject:part]; DyyinWrite(view,@"attributedText",copy); changed=YES; }
+                    if (![copy isEqualToAttributedString:original]) { DyyinPlainBubbleTextPartV103 *part=[DyyinPlainBubbleTextPartV103 new]; part.view=view; part.originalText=original; part.appliedText=copy; [textParts addObject:part]; DyyinWrite(view,@"attributedText",copy); changed=YES; }
                 }
             }
         } else for (UIView *child in view.subviews) { if (pending.count>=180) break; [pending addObject:child]; }
     }
     return changed;
 }
-static BOOL DyyinApplyPlainBubbleSkin(DyyinCellDecorationState *state, UITableViewCell *cell, BOOL outgoing, UITraitCollection *traits) {
+static BOOL DyyinApplyPlainBubbleSkin(DyyinCellDecorationStateV103 *state, UITableViewCell *cell, BOOL outgoing, UITraitCollection *traits) {
     NSMutableArray<UIView *> *pending=[NSMutableArray arrayWithObject:cell.contentView], *skinViews=[NSMutableArray array], *hosts=[NSMutableArray array], *surfaces=[NSMutableArray array];
     for (NSUInteger visited=0; pending.count && visited<220; visited++) {
         UIView *view=pending.lastObject; [pending removeLastObject]; NSString *name=NSStringFromClass(view.class);
@@ -715,7 +715,7 @@ static BOOL DyyinTimeAccessory(NSString *name) {
         if ([name containsString:part]) return YES;
     return NO;
 }
-static void DyyinTimeAnchorInTree(UIView *v, UITableViewCell *cell, DyyinCellDecorationState *state, unsigned depth,
+static void DyyinTimeAnchorInTree(UIView *v, UITableViewCell *cell, DyyinCellDecorationStateV103 *state, unsigned depth,
     NSUInteger *budget, NSInteger *bestScore, UIView **best) {
     if (!v || depth>12 || !*budget || v.hidden || v.alpha<.01 || DyyinIsOwnDecoration(v,state)) return;
     --*budget; NSString *name=NSStringFromClass(v.class);
@@ -762,7 +762,7 @@ static CGRect DyyinVisibleObstacleBounds(UIView *view) {
     }
     return view.bounds;
 }
-static void DyyinCollectObstacles(UIView *view, UITableViewCell *cell, UIView *bubble, UIView *content, DyyinCellDecorationState *state,
+static void DyyinCollectObstacles(UIView *view, UITableViewCell *cell, UIView *bubble, UIView *content, DyyinCellDecorationStateV103 *state,
     NSUInteger depth, NSUInteger *budget, DyyinLayoutRect *rects, size_t *count) {
     if (!view || depth > 8 || !*budget || *count >= 128 || view.hidden || view.alpha < .01 || DyyinIsOwnDecoration(view, state)) return;
     (*budget)--;
@@ -797,7 +797,7 @@ static UIColor *DyyinTintColor(NSString *key) {
         return [UIColor colorWithRed:.78 + .22*r green:.78 + .22*g blue:.78 + .22*b alpha:1];
     }];
 }
-static void DyyinApplyTint(DyyinCellDecorationState *state, UIView *bubble, NSString *colorKey, UITraitCollection *traits) {
+static void DyyinApplyTint(DyyinCellDecorationStateV103 *state, UIView *bubble, NSString *colorKey, UITraitCollection *traits) {
     if (!colorKey.length || !bubble) { DyyinRestoreTint(state); return; }
     NSUInteger budget = 100;
     if (DyyinViewContainsTransparentMedia(bubble, 0, &budget)) { DyyinRestoreTint(state); return; }
@@ -874,17 +874,17 @@ static BOOL DyyinClockTableNeedsLayout(id table, NSString *key, BOOL enabled) {
     if (!enabled && !applied) return NO;
     return ![applied isEqual:key];
 }
-@interface DyyinClockMetric : NSObject
+@interface DyyinClockMetricV103 : NSObject
 @property(nonatomic) CGFloat nativeHeight, width, lane;
 @property(nonatomic) BOOL needsSideFallback;
 @property(nonatomic,weak) id excludedBinding;
 @property(nonatomic,copy) NSString *layoutKey;
 @end
-@implementation DyyinClockMetric @end
-static DyyinClockMetric *DyyinMetricForModel(id model, BOOL create) {
+@implementation DyyinClockMetricV103 @end
+static DyyinClockMetricV103 *DyyinMetricForModel(id model, BOOL create) {
     if (!model) return nil;
-    DyyinClockMetric *metric=objc_getAssociatedObject(model,&DyyinClockMetricKey);
-    if (!metric && create) { metric=[DyyinClockMetric new]; objc_setAssociatedObject(model,&DyyinClockMetricKey,metric,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    DyyinClockMetricV103 *metric=objc_getAssociatedObject(model,&DyyinClockMetricKey);
+    if (!metric && create) { metric=[DyyinClockMetricV103 new]; objc_setAssociatedObject(model,&DyyinClockMetricKey,metric,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
     return metric;
 }
 static id DyyinListModelAtPath(UIViewController *controller, NSIndexPath *path) {
@@ -915,7 +915,7 @@ static CGFloat DyyinChatRowHeight(UIViewController *controller,SEL cmd,UITableVi
     id model=DyyinListModelAtPath(controller,path);
     id message=DyyinMessageForViewModel(model);
     if (!model || (!message && !DyyinTimestampForMessage(model))) return native;
-    DyyinClockMetric *metric=DyyinMetricForModel(model,YES);
+    DyyinClockMetricV103 *metric=DyyinMetricForModel(model,YES);
     if (metric.excludedBinding==(message ?: model) || !DyyinClockAllowsRow(model,message,nil)) {
         metric.lane=0;
         metric.needsSideFallback=NO;
@@ -960,12 +960,12 @@ static void DyyinRemeasureClockRows(UIViewController *controller) {
         }];
     });
 }
-static void DyyinRestoreClockInset(UITableViewCell *cell,DyyinCellDecorationState *state) {
+static void DyyinRestoreClockInset(UITableViewCell *cell,DyyinCellDecorationStateV103 *state) {
     if (!state.hasClockInset) return;
     if (CGRectEqualToRect(cell.contentView.frame,state.insetContentFrame)) cell.contentView.frame=state.unmodifiedContentFrame;
     state.hasClockInset=NO;
 }
-static BOOL DyyinSetClockInset(UITableViewCell *cell,DyyinCellDecorationState *state,DyyinClockMetric *metric,BOOL show,BOOL above) {
+static BOOL DyyinSetClockInset(UITableViewCell *cell,DyyinCellDecorationStateV103 *state,DyyinClockMetricV103 *metric,BOOL show,BOOL above) {
     CGFloat lane=metric.lane;
     if (!show || !isfinite(lane+metric.nativeHeight+cell.bounds.size.height) || lane<=0 || metric.nativeHeight<=0 || fabs(cell.bounds.size.height-metric.nativeHeight-lane)>1.5) { DyyinRestoreClockInset(cell,state); return NO; }
     CGRect actual=cell.contentView.frame;
@@ -982,7 +982,7 @@ static id DyyinDisplayedMessageModel(UITableViewCell *cell, UIViewController *co
     NSIndexPath *path=[table indexPathForCell:cell]; if (!path || [table cellForRowAtIndexPath:path]!=cell) return nil;
     return DyyinListModelAtPath(controller,path);
 }
-static void DyyinResetMessageBinding(DyyinCellDecorationState *state) {
+static void DyyinResetMessageBinding(DyyinCellDecorationStateV103 *state) {
     if (!state) return;
     DyyinHideCellDecorations(state);
     DyyinClearNativeMediaFallback(state);
@@ -994,7 +994,7 @@ static void DyyinResetMessageBinding(DyyinCellDecorationState *state) {
     state.timeAnchorView = nil; state.bubbleView = nil; state.messageContentView = nil;
 }
 static void DyyinUpdateCell(UITableViewCell *cell) {
-    DyyinCellDecorationState *state = DyyinCellState(cell, NO);
+    DyyinCellDecorationStateV103 *state = DyyinCellState(cell, NO);
     if (!NSThread.isMainThread || !state || state.updating || !state.controller || !cell.window) return;
     state.updating = YES;
     @try {
@@ -1072,7 +1072,7 @@ static void DyyinUpdateCell(UITableViewCell *cell) {
         BOOL showEdit = !state.outgoing && DyyinBool(@"edit.badge") && editRecord != nil;
         NSString *tintKey = recalled && DyyinBool(@"recall.tintBubble") ? @"recall.bubbleColor" :
             (!state.outgoing && editRecord && DyyinBool(@"edit.tintBubble") ? @"edit.bubbleColor" : nil);
-        DyyinClockMetric *metric=DyyinMetricForModel(heightModel,showTime);
+        DyyinClockMetricV103 *metric=DyyinMetricForModel(heightModel,showTime);
         if (!showTime) {
             DyyinRestoreClockInset(cell,state);
             if (metric.lane>0) {
@@ -1138,7 +1138,7 @@ static void DyyinUpdateCell(UITableViewCell *cell) {
             state.timeLabel.accessibilityIdentifier = @"dyyin.MessageTime";
             [cell.contentView addSubview:state.timeLabel];
         }
-        if (!state.recallBadge) { state.recallBadge = [DyyinRecallBadge new]; state.recallBadge.accessibilityIdentifier = @"dyyin.RecallBadge"; [cell.contentView addSubview:state.recallBadge]; }
+        if (!state.recallBadge) { state.recallBadge = [DyyinRecallBadgeV103 new]; state.recallBadge.accessibilityIdentifier = @"dyyin.RecallBadge"; [cell.contentView addSubview:state.recallBadge]; }
         UIView *clockParent=hasLane ? cell : cell.contentView;
         if (state.timeLabel.superview!=clockParent) [clockParent addSubview:state.timeLabel];
         if (state.recallBadge.superview != cell.contentView) [cell.contentView addSubview:state.recallBadge];
@@ -1149,7 +1149,7 @@ static void DyyinUpdateCell(UITableViewCell *cell) {
         if (![state.styleKey isEqualToString:styleKey]) {
             state.styleKey = styleKey; DyyinConfigureTime(state.timeLabel, time); DyyinConfigureRecall(state.recallBadge, state.available);
         }
-        if (!state.editBadge && showEdit) { state.editBadge = [DyyinEditBadge new]; state.editBadge.accessibilityIdentifier = @"dyyin.EditHistoryBadge"; [cell.contentView addSubview:state.editBadge]; }
+        if (!state.editBadge && showEdit) { state.editBadge = [DyyinEditBadgeV103 new]; state.editBadge.accessibilityIdentifier = @"dyyin.EditHistoryBadge"; [cell.contentView addSubview:state.editBadge]; }
         state.editBadge.hidden = !showEdit; state.editBadge.record = editRecord; state.editBadge.source = state.controller;
         state.editBadge.overrideUserInterfaceStyle = style;
         if (showEdit) DyyinConfigureEdit(state.editBadge, [editRecord[@"changes"] unsignedIntegerValue]);
@@ -1201,7 +1201,7 @@ static void DyyinUpdateCell(UITableViewCell *cell) {
     } @finally { state.updating = NO; }
 }
 static void DyyinQueueCellUpdate(UITableViewCell *cell) {
-    DyyinCellDecorationState *state = DyyinCellState(cell, NO);
+    DyyinCellDecorationStateV103 *state = DyyinCellState(cell, NO);
     if (!state || state.queued || state.updating) return;
     state.queued = YES;
     __weak UITableViewCell *weakCell = cell;
@@ -1212,16 +1212,16 @@ static void DyyinQueueCellUpdate(UITableViewCell *cell) {
         DyyinUpdateCell(strongCell);
     });
 }
-@interface DyyinMessageUICoordinator : NSObject
+@interface DyyinMessageUICoordinatorV103 : NSObject
 @property(nonatomic, strong) NSHashTable<UIViewController *> *controllers;
 @property(nonatomic) BOOL scheduled;
 @property(nonatomic) BOOL invalidationPending;
 + (instancetype)shared;
 - (void)scheduleInvalidation:(BOOL)invalidate;
 @end
-@implementation DyyinMessageUICoordinator
+@implementation DyyinMessageUICoordinatorV103
 + (instancetype)shared {
-    static DyyinMessageUICoordinator *coordinator; static dispatch_once_t once;
+    static DyyinMessageUICoordinatorV103 *coordinator; static dispatch_once_t once;
     dispatch_once(&once, ^{
         coordinator = [self new]; coordinator.controllers = [NSHashTable weakObjectsHashTable];
         for (NSNotificationName name in @[DyyinPreferencesChangedNotification, DyyinRecallChangedNotification, DyyinEditHistoryChangedNotification, UIContentSizeCategoryDidChangeNotification,
@@ -1283,16 +1283,16 @@ static void DyyinQueueNativeTableRefresh(UIViewController *controller) {
                 offset.y = MIN(maximum, MAX(minimum, offset.y)); [table setContentOffset:offset animated:NO];
             }];
         }
-        [[DyyinMessageUICoordinator shared] scheduleInvalidation:YES];
+        [[DyyinMessageUICoordinatorV103 shared] scheduleInvalidation:YES];
     });
 }
-void DyyinRefreshMessageDecorations(void) { [[DyyinMessageUICoordinator shared] scheduleInvalidation:YES]; }
+void DyyinRefreshMessageDecorations(void) { [[DyyinMessageUICoordinatorV103 shared] scheduleInvalidation:YES]; }
 static void (*DyyinOriginalWillDisplay)(id, SEL, id, id, id);
 static void DyyinWillDisplay(id controller, SEL selector, UITableView *table, UITableViewCell *cell, NSIndexPath *path) {
     DyyinOriginalWillDisplay(controller, selector, table, cell, path);
     if (![cell isKindOfClass:UITableViewCell.class]) return;
-    [[DyyinMessageUICoordinator shared].controllers addObject:controller];
-    DyyinCellDecorationState *state = DyyinCellState(cell, YES);
+    [[DyyinMessageUICoordinatorV103 shared].controllers addObject:controller];
+    DyyinCellDecorationStateV103 *state = DyyinCellState(cell, YES);
     DyyinRestoreClockInset(cell,state);
     if (state.message || state.timestamp) DyyinResetMessageBinding(state);
     state.controller = controller;
@@ -1306,8 +1306,8 @@ static void DyyinInstallLifecycleHook(NSString *name) {
     __block IMP original = NULL;
     IMP replacement = imp_implementationWithBlock(^(UIViewController *controller) {
         ((void (*)(id, SEL))original)(controller, selector);
-        [[DyyinMessageUICoordinator shared].controllers addObject:controller];
-        [[DyyinMessageUICoordinator shared] scheduleInvalidation:NO];
+        [[DyyinMessageUICoordinatorV103 shared].controllers addObject:controller];
+        [[DyyinMessageUICoordinatorV103 shared] scheduleInvalidation:NO];
     });
     BOOL installed = DyyinHook(cls, selector, replacement, &original);
     if (installed) [DyyinInstalledUIHooks addObject:key]; else imp_removeBlock(replacement);
@@ -1324,8 +1324,8 @@ static void DyyinInstallAppearanceHook(void) {
     __block IMP original = NULL;
     IMP replacement = imp_implementationWithBlock(^(UIViewController *controller, BOOL animated) {
         ((void (*)(id, SEL, BOOL))original)(controller, selector, animated);
-        [[DyyinMessageUICoordinator shared].controllers addObject:controller];
-        [[DyyinMessageUICoordinator shared] scheduleInvalidation:YES];
+        [[DyyinMessageUICoordinatorV103 shared].controllers addObject:controller];
+        [[DyyinMessageUICoordinatorV103 shared] scheduleInvalidation:YES];
     });
     if (DyyinHook(cls, selector, replacement, &original)) [DyyinInstalledUIHooks addObject:key]; else imp_removeBlock(replacement);
 }
@@ -1336,7 +1336,7 @@ static void DyyinInstallCellHooks(NSString *name) {
     if (![DyyinInstalledUIHooks containsObject:layoutKey] && DyyinSignature(cls, layout, "v", 2)) {
         __block IMP original = NULL;
         IMP replacement = imp_implementationWithBlock(^(UITableViewCell *cell) {
-            DyyinCellDecorationState *state = DyyinCellState(cell, NO);
+            DyyinCellDecorationStateV103 *state = DyyinCellState(cell, NO);
             if (state) state.layoutDepth++;
             @try { ((void (*)(id, SEL))original)(cell, layout); }
             @finally { if (state && state.layoutDepth) state.layoutDepth--; }
@@ -1352,7 +1352,7 @@ static void DyyinInstallCellHooks(NSString *name) {
         IMP replacement = imp_implementationWithBlock(^(UITableViewCell *cell) {
             DyyinRestoreClockInset(cell,DyyinCellState(cell,NO));
             DyyinArchiveCellWillReuse(cell);
-            DyyinCellDecorationState *state = DyyinCellState(cell, NO);
+            DyyinCellDecorationStateV103 *state = DyyinCellState(cell, NO);
             DyyinResetMessageBinding(state);
             state.controller = nil;
             ((void (*)(id, SEL))original)(cell, reuse);
@@ -1402,7 +1402,7 @@ static void DyyinInstallOfficialHeaderHook(void) {
 void DyyinInstallMessageUIHooks(void) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinInstallMessageUIHooks(); }); return; }
     if (!DyyinInstalledUIHooks) DyyinInstalledUIHooks = [NSMutableSet set];
-    [DyyinMessageUICoordinator shared];
+    [DyyinMessageUICoordinatorV103 shared];
     Class cls = NSClassFromString(@"AWEIMMessageListViewController");
     if (!DyyinOriginalRowHeight) {
         SEL height=@selector(tableView:heightForRowAtIndexPath:);
@@ -1420,16 +1420,16 @@ void DyyinInstallMessageUIHooks(void) {
     DyyinInstallOfficialHeaderHook();
 
 }
-@interface DyyinTimePreview : UIView
+@interface DyyinTimePreviewV103 : UIView
 @property(nonatomic) BOOL editPreview;
 @property(nonatomic, strong) UILabel *caption;
 @property(nonatomic, strong) UILabel *bubble;
 @property(nonatomic, strong) UIImageView *avatar;
 @property(nonatomic, strong) UILabel *hint;
 @property(nonatomic, strong) UILabel *timeLabel;
-@property(nonatomic, strong) DyyinRecallBadge *recallBadge;
+@property(nonatomic, strong) DyyinRecallBadgeV103 *recallBadge;
 @end
-@implementation DyyinTimePreview
+@implementation DyyinTimePreviewV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.layer.cornerRadius = 18; self.layer.masksToBounds = YES; self.clipsToBounds = YES; self.opaque = YES;
@@ -1437,7 +1437,7 @@ void DyyinInstallMessageUIHooks(void) {
         self.avatar = [UIImageView new]; self.avatar.contentMode = UIViewContentModeScaleAspectFill; self.avatar.image = [UIImage systemImageNamed:@"person.crop.circle.fill"]; self.avatar.layer.cornerRadius = 15; self.avatar.layer.masksToBounds = YES;
         self.bubble = [UILabel new]; self.bubble.text = @"  每一句，都有迹可循。 "; self.bubble.font = [UIFont systemFontOfSize:13]; self.bubble.textColor = UIColor.labelColor; self.bubble.numberOfLines = 2; self.bubble.layer.cornerRadius = 12; self.bubble.layer.masksToBounds = YES;
         self.hint = [UILabel new]; self.hint.font = [UIFont systemFontOfSize:10]; self.hint.textColor = UIColor.tertiaryLabelColor; self.hint.numberOfLines = 2; self.hint.text = nil;
-        self.timeLabel = [UILabel new]; self.recallBadge = [DyyinRecallBadge new]; self.recallBadge.userInteractionEnabled = NO;
+        self.timeLabel = [UILabel new]; self.recallBadge = [DyyinRecallBadgeV103 new]; self.recallBadge.userInteractionEnabled = NO;
         for (UIView *view in @[self.caption, self.avatar, self.bubble, self.hint, self.timeLabel, self.recallBadge]) [self addSubview:view];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:DyyinPreferencesChangedNotification object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh:) name:UIContentSizeCategoryDidChangeNotification object:nil];
@@ -1494,6 +1494,6 @@ void DyyinInstallMessageUIHooks(void) {
     if (layout.visible[status]) self.recallBadge.frame = DyyinCGRectFromLayoutRect(layout.frames[status]);
 }
 @end
-UIView *DyyinCreateTimePreview(void) { return [[DyyinTimePreview alloc] initWithFrame:CGRectMake(0,0,340,194)]; }
+UIView *DyyinCreateTimePreview(void) { return [[DyyinTimePreviewV103 alloc] initWithFrame:CGRectMake(0,0,340,194)]; }
 
-UIView *DyyinCreateEditPreview(void) { DyyinTimePreview *preview = [[DyyinTimePreview alloc] initWithFrame:CGRectMake(0,0,340,194)]; preview.editPreview = YES; [preview refresh:nil]; return preview; }
+UIView *DyyinCreateEditPreview(void) { DyyinTimePreviewV103 *preview = [[DyyinTimePreviewV103 alloc] initWithFrame:CGRectMake(0,0,340,194)]; preview.editPreview = YES; [preview refresh:nil]; return preview; }

@@ -2,7 +2,7 @@
 #import "DyyinRadarNetwork.h"
 #import "DyyinRadarLookup.h"
 NS_ASSUME_NONNULL_BEGIN
-@interface DyyinRadarApi : NSObject
+@interface DyyinRadarApiV103 : NSObject
 + (void)profile:(NSDictionary *)target owner:(NSString *)owner completion:(DyyinRadarReply)completion;
 + (void)resolveHandle:(NSString *)handle owner:(NSString *)owner completion:(DyyinRadarReply)completion;
 + (void)resolveInput:(NSString *)input mode:(DyyinRadarLookupMode)mode owner:(NSString *)owner completion:(DyyinRadarReply)completion;

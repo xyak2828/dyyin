@@ -14,9 +14,9 @@ static void DyyinRadarClearPendingNotice(void) {
     DyyinRadarDismissNotice();
 }
 static BOOL DyyinRadarNoticeEnabled(void) {
-    return DyyinRadarStore.shared.accountID.length && [DyyinRadarStore.shared.options[@"enabled"] boolValue] &&
-        [DyyinRadarStore.shared.options[@"alerts"] boolValue] &&
-        [DyyinRadarNoticeAccount isEqual:DyyinRadarStore.shared.accountID] &&
+    return DyyinRadarStoreV103.shared.accountID.length && [DyyinRadarStoreV103.shared.options[@"enabled"] boolValue] &&
+        [DyyinRadarStoreV103.shared.options[@"alerts"] boolValue] &&
+        [DyyinRadarNoticeAccount isEqual:DyyinRadarStoreV103.shared.accountID] &&
         [DyyinRadarNoticeAccount isEqual:DyyinAccountScopeCurrentID()];
 }
 
@@ -42,7 +42,7 @@ static void DyyinRadarScheduleNotice(void) {
     });
 }
 
-@protocol DyyinRadarChatItem <NSObject>
+@protocol DyyinRadarChatItemV103 <NSObject>
 - (instancetype)initWithIdentifier:(NSString *)identifier;
 @end
 
@@ -54,34 +54,34 @@ static NSDictionary *DyyinRadarChatPerson(id provider) {
     return [person[@"uid"] isEqual:DyyinCurrentAccountID()] ? nil : person;
 }
 void DyyinRadarAppendChatItem(id provider, NSMutableArray *items) {
-    [DyyinRadarMonitor.shared synchronizeAccount];
+    [DyyinRadarMonitorV103.shared synchronizeAccount];
     NSDictionary *person = DyyinRadarChatPerson(provider);
-    NSString *uid = person[@"uid"], *account = DyyinRadarStore.shared.accountID;
+    NSString *uid = person[@"uid"], *account = DyyinRadarStoreV103.shared.accountID;
     if (!uid.length || !account.length) return;
     Class cls = NSClassFromString(@"IESIMChatSettingsItemSwitchViewModel");
     Method initializer = class_getInstanceMethod(cls, @selector(initWithIdentifier:));
     if (!initializer || method_getNumberOfArguments(initializer) != 3) return;
     NSMethodSignature *signature = [NSMethodSignature signatureWithObjCTypes:method_getTypeEncoding(initializer)];
     if (signature.methodReturnType[0] != '@' || [signature getArgumentTypeAtIndex:2][0] != '@') return;
-    id toggle = [(id<DyyinRadarChatItem>)[cls alloc] initWithIdentifier:@"com.dyyin.radar-switch"];
-    NSDictionary *target = [DyyinRadarStore.shared target:uid];
-    BOOL master = [DyyinRadarStore.shared.options[@"enabled"] boolValue];
+    id toggle = [(id<DyyinRadarChatItemV103>)[cls alloc] initWithIdentifier:@"com.dyyin.radar-switch"];
+    NSDictionary *target = [DyyinRadarStoreV103.shared target:uid];
+    BOOL master = [DyyinRadarStoreV103.shared.options[@"enabled"] boolValue];
     DyyinWrite(toggle, @"title", @"对此人特别关注");
     DyyinWrite(toggle, @"describe", master ? @"前台检测可见数据变化，记录新发现的喜欢作品" : @"先在 抖音功能优化 → 特别关注开启总开关");
     DyyinWrite(toggle, @"isOn", @(master && target && ![target[@"paused"] boolValue]));
     __weak id weakProvider = provider, weakToggle = toggle;
     void (^changed)(BOOL) = ^(BOOL on) {
-        [DyyinRadarMonitor.shared synchronizeAccount];
-        if (![account isEqual:DyyinRadarStore.shared.accountID] || ![uid isEqual:DyyinRadarChatPerson(weakProvider)[@"uid"]]) return;
-        if (![DyyinRadarStore.shared.options[@"enabled"] boolValue]) {
+        [DyyinRadarMonitorV103.shared synchronizeAccount];
+        if (![account isEqual:DyyinRadarStoreV103.shared.accountID] || ![uid isEqual:DyyinRadarChatPerson(weakProvider)[@"uid"]]) return;
+        if (![DyyinRadarStoreV103.shared.options[@"enabled"] boolValue]) {
             DyyinWrite(weakToggle, @"isOn", @NO);
             DyyinToast(@"请先在 抖音功能优化 → 特别关注开启总开关"); return;
         }
         NSError *error = nil;
-        if (on && ![DyyinRadarStore.shared target:uid] && ![DyyinRadarStore.shared addProfiles:@[person] error:&error]) {
+        if (on && ![DyyinRadarStoreV103.shared target:uid] && ![DyyinRadarStoreV103.shared addProfiles:@[person] error:&error]) {
             DyyinWrite(weakToggle, @"isOn", @NO); DyyinToast(error.localizedDescription ?: @"暂时无法添加此人"); return;
         }
-        [DyyinRadarStore.shared updateTarget:uid values:@{@"paused": @(!on)}];
+        [DyyinRadarStoreV103.shared updateTarget:uid values:@{@"paused": @(!on)}];
         DyyinWrite(weakToggle, @"isOn", @(on));
         DyyinToast(on ? @"已开启对此人的特别关注" : @"已暂停对此人的特别关注");
     };
@@ -93,10 +93,10 @@ void DyyinInstallRadar(void) {
     dispatch_once(&once, ^{
         DyyinRadarDeferredNoticeEvents = [NSMutableArray array];
         [NSNotificationCenter.defaultCenter addObserverForName:DyyinRadarMonitorAlert object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            NSString *account = DyyinRadarStore.shared.accountID;
+            NSString *account = DyyinRadarStoreV103.shared.accountID;
             NSUInteger generation = DyyinRadarNoticeGeneration;
             dispatch_async(dispatch_get_main_queue(), ^{
-                if (generation != DyyinRadarNoticeGeneration || ![account isEqual:DyyinRadarStore.shared.accountID] || ![account isEqual:DyyinAccountScopeCurrentID()]) return;
+                if (generation != DyyinRadarNoticeGeneration || ![account isEqual:DyyinRadarStoreV103.shared.accountID] || ![account isEqual:DyyinAccountScopeCurrentID()]) return;
                 DyyinRadarNoticeAccount = account;
                 if ([note.object isKindOfClass:NSArray.class]) [DyyinRadarDeferredNoticeEvents addObjectsFromArray:note.object];
                 if (DyyinRadarDeferredNoticeEvents.count > 100) [DyyinRadarDeferredNoticeEvents removeObjectsInRange:NSMakeRange(0, DyyinRadarDeferredNoticeEvents.count - 100)];
@@ -111,19 +111,19 @@ void DyyinInstallRadar(void) {
                 DyyinRadarClearPendingNotice();
             }];
         [NSNotificationCenter.defaultCenter addObserverForName:DyyinRadarStoreChanged object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
-            if (![DyyinRadarStore.shared.options[@"enabled"] boolValue] || ![DyyinRadarStore.shared.options[@"alerts"] boolValue]) DyyinRadarClearPendingNotice();
+            if (![DyyinRadarStoreV103.shared.options[@"enabled"] boolValue] || ![DyyinRadarStoreV103.shared.options[@"alerts"] boolValue]) DyyinRadarClearPendingNotice();
         }];
         [NSNotificationCenter.defaultCenter addObserverForName:DyyinPreferencesChangedNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
             [NSNotificationCenter.defaultCenter postNotificationName:DyyinRadarThemeChanged object:nil];
         }];
     });
-    [DyyinRadarMonitor.shared start];
+    [DyyinRadarMonitorV103.shared start];
 }
 void DyyinResetEnhancementSettings(void) {
-    [DyyinRadarMonitor.shared synchronizeAccount];
+    [DyyinRadarMonitorV103.shared synchronizeAccount];
     for (NSString *key in @[@"enabled", @"alerts", @"interval", @"retentionDays", @"recordLimit"]) {
         NSDictionary *defaults = @{@"enabled": @NO, @"alerts": @YES, @"interval": @300, @"retentionDays": @7, @"recordLimit": @500};
-        [DyyinRadarStore.shared setOption:key value:defaults[key]];
+        [DyyinRadarStoreV103.shared setOption:key value:defaults[key]];
     }
     DyyinRadarDismissNotice();
     DyyinResetLiveClockPosition();

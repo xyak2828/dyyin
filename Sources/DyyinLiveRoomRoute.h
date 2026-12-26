@@ -2,7 +2,7 @@
 #import <Foundation/Foundation.h>
 @class UIViewController;
 
-@interface DyyinLiveRoomRoute : NSObject
+@interface DyyinLiveRoomRouteV103 : NSObject
 @property(nonatomic,readonly) BOOL arrived,finished,sourceAvailable,sourceExited;
 @property(nonatomic,readonly) NSError *error;
 + (BOOL)canStartFrom:(UIViewController *)source;

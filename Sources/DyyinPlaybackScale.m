@@ -3,10 +3,10 @@
 #import "DyyinCore.h"
 #import <math.h>
 
-@interface DyyinScaleState : NSObject
+@interface DyyinScaleStateV103 : NSObject
 @property(nonatomic) CGAffineTransform base,applied;
 @end
-@implementation DyyinScaleState @end
+@implementation DyyinScaleStateV103 @end
 static char PSStateKey,PSLayoutKey;
 static NSHashTable<UIView *> *PSViews;
 static NSMutableSet *PSHooks;
@@ -15,7 +15,7 @@ static double PSValue(NSString *key) {
     double n=DyyinNumber(key);return isfinite(n) && n>=.5 && n<=1.5 ? n : 1;
 }
 static void PSRestore(UIView *view) {
-    DyyinScaleState *state=objc_getAssociatedObject(view,&PSStateKey);
+    DyyinScaleStateV103 *state=objc_getAssociatedObject(view,&PSStateKey);
     if (state && CGAffineTransformEqualToTransform(view.transform,state.applied)) view.transform=state.base;
     objc_setAssociatedObject(view,&PSStateKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -50,7 +50,7 @@ static void PSApply(UIView *view,NSString *key,BOOL right) {
     if (fabs(scale-1)<.0001 || !view.window || !PSInside(view)) return;
     CGFloat width=view.bounds.size.width,height=view.bounds.size.height;
     if (!isfinite(width) || !isfinite(height) || width<=0 || height<=0) return;
-    DyyinScaleState *state=[DyyinScaleState new];state.base=view.transform;
+    DyyinScaleStateV103 *state=[DyyinScaleStateV103 new];state.base=view.transform;
     CGAffineTransform added=CGAffineTransformMake(scale,0,0,scale,(right ? 1 : -1)*width*(1-scale)/2,right ? height*(1-scale)/2 : 0);
     state.applied=CGAffineTransformConcat(added,state.base);
     objc_setAssociatedObject(view,&PSStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);

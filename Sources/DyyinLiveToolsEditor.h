@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <UIKit/UIKit.h>
 
-@interface DyyinLiveToolsEditorController : UIViewController
+@interface DyyinLiveToolsEditorControllerV103 : UIViewController
 @property(nonatomic, copy) NSString *initialText;
 @property(nonatomic) NSTimeInterval initialInterval;
 @property(nonatomic) BOOL scheduleActive;

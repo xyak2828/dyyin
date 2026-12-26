@@ -16,7 +16,7 @@ static _Thread_local DyyinPlaybackFrame *DyyinEndStack;
 static atomic_ulong DyyinEndEpoch;
 static void DyyinRestoreBottomSpeedHint(id state);
 
-@interface DyyinPressState : NSObject
+@interface DyyinPressStateV103 : NSObject
 @property(nonatomic) DyyinPressSession session;
 @property(nonatomic) DyyinSpeedLockState lock;
 @property(nonatomic, weak) id owner;
@@ -37,18 +37,18 @@ static void DyyinRestoreBottomSpeedHint(id state);
 @property(nonatomic, strong) UILabel *fallbackHint;
 @property(nonatomic, copy) NSString *toastToken;
 @end
-@implementation DyyinPressState
+@implementation DyyinPressStateV103
 - (void)dealloc {
     DyyinDismissSpeedToast(_toastToken);
     [_fallbackHint removeFromSuperview];
     DyyinRestoreBottomSpeedHint(self);
 }
 @end
-@interface DyyinSpeedBinding : NSObject
-@property(nonatomic, weak) DyyinPressState *state;
+@interface DyyinSpeedBindingV103 : NSObject
+@property(nonatomic, weak) DyyinPressStateV103 *state;
 @end
-@implementation DyyinSpeedBinding @end
-@interface DyyinPlaybackEndState : NSObject
+@implementation DyyinSpeedBindingV103 @end
+@interface DyyinPlaybackEndStateV103 : NSObject
 @property(nonatomic, weak) id model;
 @property(nonatomic, weak) id player;
 @property(nonatomic) unsigned long epoch;
@@ -57,7 +57,7 @@ static void DyyinRestoreBottomSpeedHint(id state);
 @property(nonatomic) BOOL ownsUserPause;
 @property(nonatomic) BOOL ownsClickPause;
 @end
-@implementation DyyinPlaybackEndState @end
+@implementation DyyinPlaybackEndStateV103 @end
 
 typedef struct DyyinPressGestureFrame {
     const void *state;
@@ -96,19 +96,19 @@ static id DyyinSpeedModel(id owner) { return DyyinRead(owner, @"model") ?: Dyyin
 static id DyyinSpeedManager(id owner) {
     return DyyinRead(owner, @"speedManager") ?: DyyinRead(DyyinRead(owner, @"context"), @"speedManager");
 }
-static DyyinPressState *DyyinPressStateForOwner(id owner, BOOL create) {
+static DyyinPressStateV103 *DyyinPressStateForOwner(id owner, BOOL create) {
     if (!owner) return nil;
-    DyyinPressState *state = objc_getAssociatedObject(owner, &DyyinPressStateKey);
-    if (!state && create) { state = [DyyinPressState new]; state.owner = owner; objc_setAssociatedObject(owner, &DyyinPressStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    DyyinPressStateV103 *state = objc_getAssociatedObject(owner, &DyyinPressStateKey);
+    if (!state && create) { state = [DyyinPressStateV103 new]; state.owner = owner; objc_setAssociatedObject(owner, &DyyinPressStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
     return state;
 }
-static BOOL DyyinSpeedStateCurrent(DyyinPressState *state) {
+static BOOL DyyinSpeedStateCurrent(DyyinPressStateV103 *state) {
     return NSThread.isMainThread && state.owner && state.model && state.model == DyyinSpeedModel(state.owner);
 }
 BOOL DyyinPlaybackHasNativeLock(id owner) {
     if (!NSThread.isMainThread || !owner) return NO;
     owner = DyyinRead(owner, @"speedContainer") ?: owner;
-    DyyinPressState *state = DyyinPressStateForOwner(owner, NO);
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner, NO);
     if (DyyinSpeedStateCurrent(state) && state.lock.locked) return YES;
     NSString *itemID = DyyinIdentifier(DyyinRead(DyyinSpeedModel(owner), @"itemID"));
     if (!itemID.length) return NO;
@@ -118,20 +118,20 @@ BOOL DyyinPlaybackHasNativeLock(id owner) {
     id lock = DyyinRead(owner, @"lockSpeedContainer") ?: owner;
     return [DyyinIdentifier(DyyinRead(DyyinSpeedModel(lock), @"itemID")) isEqualToString:itemID] && [DyyinRead(lock, @"isLockSpeed") boolValue];
 }
-static DyyinPressState *DyyinBoundSpeedState(id object) {
-    DyyinSpeedBinding *binding = objc_getAssociatedObject(object, &DyyinSpeedBindingKey);
-    DyyinPressState *state = binding.state;
+static DyyinPressStateV103 *DyyinBoundSpeedState(id object) {
+    DyyinSpeedBindingV103 *binding = objc_getAssociatedObject(object, &DyyinSpeedBindingKey);
+    DyyinPressStateV103 *state = binding.state;
     if (!DyyinSpeedStateCurrent(state)) return nil;
     id model = DyyinSpeedModel(object);
     return !model || model == state.model ? state : nil;
 }
-static void DyyinBindSpeedState(id object, DyyinPressState *state) {
+static void DyyinBindSpeedState(id object, DyyinPressStateV103 *state) {
     if (!object) return;
-    DyyinSpeedBinding *binding = [DyyinSpeedBinding new]; binding.state = state;
+    DyyinSpeedBindingV103 *binding = [DyyinSpeedBindingV103 new]; binding.state = state;
     objc_setAssociatedObject(object, &DyyinSpeedBindingKey, binding, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 static double DyyinPreferredSpeed(id object, double requested) {
-    DyyinPressState *state = DyyinBoundSpeedState(object);
+    DyyinPressStateV103 *state = DyyinBoundSpeedState(object);
     if (!state) return requested;
     // 短暂的释放作用域也覆盖在我们处理返回后才写入的外层 hook。
     return DyyinSpeedLockPriority(state.lock, state.accepted && state.session.active, state.pressRate,
@@ -158,7 +158,7 @@ static void DyyinInstallSpeedSink(id object, NSString *name) {
     else replacement = imp_implementationWithBlock(^(id target, double rate) { apply(target, rate); });
     DyyinPlaybackInstall(cls, selector, replacement, &original, key);
 }
-static void DyyinBindSpeedTargets(DyyinPressState *state) {
+static void DyyinBindSpeedTargets(DyyinPressStateV103 *state) {
     // 只绑定当前视频的具体播放器图，包括最终的速率出口。
     NSMutableArray *objects = [NSMutableArray arrayWithObject:state.owner];
     for (NSUInteger i = 0; i < objects.count && i < 24; i++) {
@@ -173,7 +173,7 @@ static void DyyinBindSpeedTargets(DyyinPressState *state) {
     DyyinBindSpeedState(DyyinRead(state.owner, @"portraitContainer"), state);
     DyyinBindSpeedState(DyyinRead(state.owner, @"lockSpeedContainer"), state);
 }
-static void DyyinWritePressSpeed(DyyinPressState *state, double rate) {
+static void DyyinWritePressSpeed(DyyinPressStateV103 *state, double rate) {
     if (!DyyinSpeedStateCurrent(state) || !state.target || !state.setter || !DyyinSpeedValid(rate)) return;
     if (state.setterType == 'f') ((void (*)(id, SEL, float))objc_msgSend)(state.target, state.setter, (float)rate);
     else ((void (*)(id, SEL, double))objc_msgSend)(state.target, state.setter, rate);
@@ -182,7 +182,7 @@ static void DyyinWritePressSpeed(DyyinPressState *state, double rate) {
     // 但绝不在那个全局对象上装持久的速率守卫。
     if (DyyinPlaybackSignature([manager class], setter, 'v', "d")) ((void (*)(id, SEL, double))objc_msgSend)(manager, setter, rate);
 }
-static void DyyinSyncLockMarker(DyyinPressState *state) {
+static void DyyinSyncLockMarker(DyyinPressStateV103 *state) {
     NSString *itemID = DyyinIdentifier(DyyinRead(state.model, @"itemID"));
     id manager = state.manager; SEL setter = NSSelectorFromString(@"setIsLockedSpeedAwemeID:");
     if (state.lock.locked && DyyinSpeedStateCurrent(state)) {
@@ -199,17 +199,17 @@ static void DyyinSyncLockMarker(DyyinPressState *state) {
     if (DyyinSpeedStateCurrent(state) && (DyyinPlaybackSignature([lock class], setter, 'v', "B") || DyyinPlaybackSignature([lock class], setter, 'v', "c")))
         ((void (*)(id, SEL, BOOL))objc_msgSend)(lock, setter, state.lock.locked != 0);
 }
-static NSString *DyyinPressHint(DyyinPressState *state) {
+static NSString *DyyinPressHint(DyyinPressStateV103 *state) {
     if (state.lock.locked) return state.armed ? @"松手恢复原倍速" : @"移动到此处恢复原倍速";
     return [NSString stringWithFormat:state.armed ? @"松手固定 %g 倍速" : @"移动到此处固定 %g 倍速", state.pressRate];
 }
 static void DyyinRestoreBottomSpeedHint(id object) {
-    DyyinPressState *state = object;
+    DyyinPressStateV103 *state = object;
     UIView *view = state.speedView;
     if (view && state.speedViewHiddenByUs && view.hidden) view.hidden = state.speedViewWasHidden;
     state.speedViewHiddenByUs = NO;
 }
-static void DyyinHideBottomSpeedHint(UIView *view, DyyinPressState *state) {
+static void DyyinHideBottomSpeedHint(UIView *view, DyyinPressStateV103 *state) {
     if (state.speedView != view) {
         DyyinRestoreBottomSpeedHint(state);
         state.speedView = view;
@@ -222,7 +222,7 @@ static void DyyinHideBottomSpeedHint(UIView *view, DyyinPressState *state) {
         state.speedViewHiddenByUs = YES;
     }
 }
-static void DyyinCorrectSpeedHint(UIView *view, DyyinPressState *state) {
+static void DyyinCorrectSpeedHint(UIView *view, DyyinPressStateV103 *state) {
     if (!DyyinSpeedStateCurrent(state) || !state.accepted || !state.session.active || state.settling) return;
     if (DyyinBool(@"playback.homeFullscreen")) {
         DyyinHideBottomSpeedHint(view, state);
@@ -238,7 +238,7 @@ static void DyyinCorrectSpeedHint(UIView *view, DyyinPressState *state) {
     }
     UIView *arrow = DyyinRead(view, @"downLockArrowView"); if ([arrow isKindOfClass:UIView.class]) arrow.hidden = NO;
 }
-static void DyyinRefreshSpeedHint(DyyinPressState *state) {
+static void DyyinRefreshSpeedHint(DyyinPressStateV103 *state) {
     if (!DyyinSpeedStateCurrent(state) || !state.accepted || !state.session.active || state.settling) return;
     id portrait = DyyinRead(state.owner, @"portraitContainer") ?: state.owner;
     UIView *view = DyyinRead(portrait, @"longPressFastSpeedView");
@@ -275,20 +275,20 @@ static void DyyinRefreshSpeedHint(DyyinPressState *state) {
     CGFloat bottom = window.safeAreaInsets.bottom + (CGRectGetHeight(window.bounds) > CGRectGetWidth(window.bounds) ? 100 : 32);
     hint.frame = CGRectMake((CGRectGetWidth(window.bounds)-width)/2, CGRectGetHeight(window.bounds)-bottom-36, width, 36);
 }
-static void DyyinEndPressUI(DyyinPressState *state) {
+static void DyyinEndPressUI(DyyinPressStateV103 *state) {
     DyyinDismissSpeedToast(state.toastToken); state.toastToken = nil;
     [state.fallbackHint removeFromSuperview]; state.fallbackHint = nil;
     DyyinRestoreBottomSpeedHint(state); state.speedView = nil;
 }
 static void DyyinDiscardPress(id owner) {
-    DyyinPressState *state = DyyinPressStateForOwner(owner, NO); if (!state) return;
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner, NO); if (!state) return;
     state.generation++; state.accepted = NO; state.armed = NO; state.settling = NO;
     DyyinPressSession session = state.session; session.active = 0; state.session = session;
     DyyinEndPressUI(state);
     if (!state.lock.locked) { state.target = nil; state.setter = NULL; state.model = nil; state.manager = nil; }
 }
 static void DyyinRestorePress(id owner) {
-    DyyinPressState *state = DyyinPressStateForOwner(owner, NO); if (!state) return;
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner, NO); if (!state) return;
     if (!NSThread.isMainThread) {
         NSUInteger generation = state.generation; __weak id weakOwner = owner;
         dispatch_async(dispatch_get_main_queue(), ^{ if (weakOwner && state.generation == generation) DyyinRestorePress(weakOwner); }); return;
@@ -302,7 +302,7 @@ static void DyyinRestorePress(id owner) {
 }
 static void DyyinBeginPress(id owner, UIGestureRecognizer *gesture) {
     if (!atomic_load_explicit(&DyyinLongPressEnabled, memory_order_relaxed)) return;
-    DyyinPressState *state = DyyinPressStateForOwner(owner, YES);
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner, YES);
     if (state.session.active) return;
     if (state.model && !DyyinSpeedStateCurrent(state)) DyyinRestorePress(owner);
     id model = DyyinSpeedModel(owner);
@@ -332,11 +332,11 @@ static BOOL DyyinNativePressActive(id owner) {
     if (DyyinPlaybackSignature([owner class], active, 'B', "")) return ((BOOL (*)(id, SEL))objc_msgSend)(owner, active);
     UIView *view = DyyinRead(owner, @"longPressFastSpeedView");
     if ([view isKindOfClass:UIView.class] && view.window && !view.hidden && view.alpha > .01) return YES;
-    DyyinPressState *state = DyyinPressStateForOwner(owner, NO);
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner, NO);
     double current = DyyinReadRate(DyyinSpeedTarget(owner), @"playbackRate");
     return state.session.active && DyyinSpeedValid(current) && fabs(current-state.session.before) > .001;
 }
-static void DyyinUpdatePressSlide(DyyinPressState *state, UIGestureRecognizer *gesture) {
+static void DyyinUpdatePressSlide(DyyinPressStateV103 *state, UIGestureRecognizer *gesture) {
     UIWindow *window = state.window;
     if (!DyyinSpeedLockGeometry(window && gesture.view.window == window, window.bounds.size.width, window.bounds.size.height,
                                state.windowSize.width, state.windowSize.height)) state.geometryValid = NO;
@@ -351,7 +351,7 @@ static void DyyinUpdatePressSlide(DyyinPressState *state, UIGestureRecognizer *g
             threshold, CGRectGetHeight(window.bounds)-state.startPoint.y, inArea);
 }
 static void DyyinMaybeShowPressToast(id owner, double rate, NSUInteger generation, unsigned retries) {
-    DyyinPressState *state = DyyinPressStateForOwner(owner,NO);
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner,NO);
     if (!state || state.generation != generation || !state.session.active || !state.accepted || state.settling || state.toastToken.length ||
         !atomic_load_explicit(&DyyinLongPressEnabled,memory_order_relaxed)) return;
     double actual = DyyinReadRate(DyyinSpeedTarget(owner),@"playbackRate");
@@ -367,12 +367,12 @@ static void DyyinMaybeShowPressToast(id owner, double rate, NSUInteger generatio
     state.toastToken = NSUUID.UUID.UUIDString; DyyinShowSpeedToast(state.toastToken,rate);
 }
 static void DyyinApplyPressRate(id owner) {
-    DyyinPressState *state = DyyinPressStateForOwner(owner, NO);
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner, NO);
     if (!state.session.active || !state.accepted || !atomic_load_explicit(&DyyinLongPressEnabled, memory_order_relaxed)) return;
     DyyinWritePressSpeed(state, state.pressRate);
     DyyinRefreshSpeedHint(state); DyyinMaybeShowPressToast(owner,state.pressRate,state.generation,2);
 }
-static int DyyinPreparePressEnd(DyyinPressState *state, UIGestureRecognizer *gesture) {
+static int DyyinPreparePressEnd(DyyinPressStateV103 *state, UIGestureRecognizer *gesture) {
     if (!state.accepted || !state.session.active || !DyyinSpeedStateCurrent(state)) return 0;
     DyyinUpdatePressSlide(state, gesture);
     DyyinSpeedLockState lock = state.lock; double rate = state.session.before;
@@ -383,7 +383,7 @@ static int DyyinPreparePressEnd(DyyinPressState *state, UIGestureRecognizer *ges
     return action;
 }
 static void DyyinFinishPress(id owner, int action) {
-    DyyinPressState *state = DyyinPressStateForOwner(owner, NO);
+    DyyinPressStateV103 *state = DyyinPressStateForOwner(owner, NO);
     if (!state.accepted || !state.session.active || !DyyinSpeedStateCurrent(state)) { DyyinRestorePress(owner); return; }
     DyyinPressSession session = state.session; session.active = 0; state.session = session; state.accepted = NO;
     DyyinEndPressUI(state); DyyinSyncLockMarker(state); DyyinWritePressSpeed(state, state.settledRate);
@@ -430,11 +430,11 @@ static void DyyinInstallGesture(NSString *name, NSString *method) {
         }
         // 旧版控制器可能把同一个识别器转发给核心容器。
         // 一个识别器对应一次会话，转发来的 End 不会把它切换两次。
-        DyyinSpeedBinding *binding = objc_getAssociatedObject(gesture, &DyyinSpeedGestureKey);
-        DyyinPressState *state = binding.state;
+        DyyinSpeedBindingV103 *binding = objc_getAssociatedObject(gesture, &DyyinSpeedGestureKey);
+        DyyinPressStateV103 *state = binding.state;
         BOOL nested = NO;
         for (DyyinPressGestureFrame *parent = DyyinPressGestureStack; parent; parent = parent->previous) {
-            DyyinPressState *active = (__bridge DyyinPressState *)parent->state;
+            DyyinPressStateV103 *active = (__bridge DyyinPressStateV103 *)parent->state;
             if (active.gesture == gesture) { nested = YES; break; }
         }
         if (nested) {
@@ -443,7 +443,7 @@ static void DyyinInstallGesture(NSString *name, NSString *method) {
         id owner = DyyinPressOwner(source);
         if (gesture.state == UIGestureRecognizerStateBegan) {
             DyyinBeginPress(owner, gesture); state = DyyinPressStateForOwner(owner, NO);
-            binding = [DyyinSpeedBinding new]; binding.state = state;
+            binding = [DyyinSpeedBindingV103 new]; binding.state = state;
             objc_setAssociatedObject(gesture, &DyyinSpeedGestureKey, binding, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         } else if (state.owner) owner = state.owner;
         BOOL ending = gesture.state == UIGestureRecognizerStateEnded || gesture.state == UIGestureRecognizerStateCancelled || gesture.state == UIGestureRecognizerStateFailed;
@@ -479,7 +479,7 @@ static void DyyinInstallRestore(NSString *name, NSString *method, BOOL argument)
 }
 static BOOL DyyinOwnsLockCompletion(id owner) {
     for (DyyinPressGestureFrame *frame = DyyinPressGestureStack; frame; frame = frame->previous) {
-        DyyinPressState *state = (__bridge DyyinPressState *)frame->state;
+        DyyinPressStateV103 *state = (__bridge DyyinPressStateV103 *)frame->state;
         if (state.accepted && state.session.active && DyyinSpeedStateCurrent(state) &&
             (state.owner == owner || DyyinRead(state.owner, @"lockSpeedContainer") == owner || DyyinPressOwner(owner) == state.owner)) return YES;
     }
@@ -530,7 +530,7 @@ static void DyyinInstallSpeedHintHooks(void) {
         if (![DyyinPlaybackInstalled containsObject:key] && DyyinPlaybackSignature(cls, selector, 'v', "@")) {
             __block IMP original = NULL;
             IMP replacement = imp_implementationWithBlock(^(id owner, NSString *text) {
-                DyyinPressState *state = DyyinBoundSpeedState(owner);
+                DyyinPressStateV103 *state = DyyinBoundSpeedState(owner);
                 if (state && (state.accepted || state.settling) && DyyinIsLockFeedback(text)) return;
                 ((void (*)(id, SEL, id))original)(owner, selector, text);
             }); DyyinPlaybackInstall(cls, selector, replacement, &original, key);
@@ -541,7 +541,7 @@ static void DyyinInstallSpeedHintHooks(void) {
     if (![DyyinPlaybackInstalled containsObject:key] && DyyinPlaybackSignature(cls, refresh, 'v', "d")) {
         __block IMP original = NULL;
         IMP replacement = imp_implementationWithBlock(^(id owner, double rate) {
-            DyyinPressState *state = DyyinBoundSpeedState(owner);
+            DyyinPressStateV103 *state = DyyinBoundSpeedState(owner);
             ((void (*)(id, SEL, double))original)(owner, refresh, DyyinPreferredSpeed(owner, rate));
             DyyinRefreshSpeedHint(state);
         }); DyyinPlaybackInstall(cls, refresh, replacement, &original, key);
@@ -559,19 +559,19 @@ static BOOL DyyinPlaybackEndVideo(id model) {
 }
 // 同一底层播放器的多层控制器共享一次结束状态。先建立状态再调用原方法，
 // 才能识别原方法内部的自动 play/replay，并让 reset / 用户继续使整个旧状态失效。
-static DyyinPlaybackEndState *DyyinEndState(id owner, BOOL create) {
+static DyyinPlaybackEndStateV103 *DyyinEndState(id owner, BOOL create) {
     id model = DyyinPlaybackModel(owner), player = DyyinPlaybackPlayer(owner);
     if (!model) return nil;
     id anchor = player ?: owner;
-    @synchronized (DyyinPlaybackEndState.class) {
-        DyyinPlaybackEndState *token = objc_getAssociatedObject(anchor, &DyyinEndTokenKey);
+    @synchronized (DyyinPlaybackEndStateV103.class) {
+        DyyinPlaybackEndStateV103 *token = objc_getAssociatedObject(anchor, &DyyinEndTokenKey);
         unsigned long epoch = atomic_load_explicit(&DyyinEndEpoch, memory_order_relaxed);
         if (token && (token.cancelled || token.model != model || token.player != player || token.epoch != epoch)) {
             if (create) token.cancelled = YES;
             token = nil;
         }
         if (!token && create) {
-            token = [DyyinPlaybackEndState new]; token.model = model; token.player = player; token.epoch = epoch;
+            token = [DyyinPlaybackEndStateV103 new]; token.model = model; token.player = player; token.epoch = epoch;
             objc_setAssociatedObject(anchor, &DyyinEndTokenKey, token, OBJC_ASSOCIATION_RETAIN);
         }
         if (token && create) objc_setAssociatedObject(owner, &DyyinEndTokenKey, token, OBJC_ASSOCIATION_RETAIN);
@@ -579,9 +579,9 @@ static DyyinPlaybackEndState *DyyinEndState(id owner, BOOL create) {
     }
 }
 static void DyyinInvalidateEnd(id owner, BOOL continuing) {
-    @synchronized (DyyinPlaybackEndState.class) {
-        DyyinPlaybackEndState *local = objc_getAssociatedObject(owner, &DyyinEndTokenKey);
-        DyyinPlaybackEndState *shared = DyyinEndState(owner, NO);
+    @synchronized (DyyinPlaybackEndStateV103.class) {
+        DyyinPlaybackEndStateV103 *local = objc_getAssociatedObject(owner, &DyyinEndTokenKey);
+        DyyinPlaybackEndStateV103 *shared = DyyinEndState(owner, NO);
         if (local && (!continuing || !DyyinPlaybackFrameContainsObject(DyyinEndStack, (__bridge const void *)local))) local.cancelled = YES;
         if (shared && shared != local && (!continuing || !DyyinPlaybackFrameContainsObject(DyyinEndStack, (__bridge const void *)shared))) shared.cancelled = YES;
     }
@@ -606,7 +606,7 @@ static BOOL DyyinPlaybackVisible(id owner) {
     return YES;
 }
 static void DyyinReleaseEndUserPause(id owner) {
-    DyyinPlaybackEndState *token=objc_getAssociatedObject(owner,&DyyinEndTokenKey);
+    DyyinPlaybackEndStateV103 *token=objc_getAssociatedObject(owner,&DyyinEndTokenKey);
     if (!token) token=DyyinEndState(owner,NO);
     id paused=token.pausedOwner;
     if (!NSThread.isMainThread || !token || token.cancelled || (!token.ownsUserPause && !token.ownsClickPause) || !paused ||
@@ -620,7 +620,7 @@ static void DyyinReleaseEndUserPause(id owner) {
         ((void(*)(id,SEL,BOOL))objc_msgSend)(paused,setter,NO);
     token.ownsUserPause=NO;token.ownsClickPause=NO;
 }
-static void DyyinPauseAtEnd(id owner,DyyinPlaybackEndState *token) {
+static void DyyinPauseAtEnd(id owner,DyyinPlaybackEndStateV103 *token) {
     // 组件入口只有 pause；暂停图标和用户点按状态由同作品的可见 VC 管理。
     if (!DyyinPlaybackSignature([owner class], NSSelectorFromString(@"pauseWithAnimation"), 'v', "")) {
         id controller = DyyinRead(owner, @"playerViewController");
@@ -649,7 +649,7 @@ static void DyyinPauseAtEnd(id owner,DyyinPlaybackEndState *token) {
         objc_setAssociatedObject(owner,&DyyinEndTokenKey,token,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
 }
-static void DyyinQueueEndPause(id owner, DyyinPlaybackEndState *token) {
+static void DyyinQueueEndPause(id owner, DyyinPlaybackEndStateV103 *token) {
     if (!token || token.cancelled) return;
     __weak id weakOwner = owner;
     dispatch_block_t pause = ^{
@@ -737,7 +737,7 @@ static void DyyinInstallReplayGuard(NSString *name) {
         const void *hook = (__bridge const void *)key;
         if (DyyinPlaybackFrameContains(DyyinPlaybackStack, (__bridge const void *)owner, hook)) return;
         DyyinPlaybackFrame frame = {(__bridge const void *)owner, hook, DyyinPlaybackStack}; DyyinPlaybackStack = &frame;
-        DyyinPlaybackEndState *token = DyyinEndState(owner, NO);
+        DyyinPlaybackEndStateV103 *token = DyyinEndState(owner, NO);
         BOOL automatic = DyyinPlaybackFrameContainsObject(DyyinEndStack, (__bridge const void *)token);
         id anchor = DyyinPlaybackPlayer(owner) ?: owner;
         DyyinPlaybackFrame replay = {automatic ? NULL : (__bridge const void *)anchor, hook, DyyinReplayStack}; DyyinReplayStack = &replay;
@@ -760,7 +760,7 @@ static void DyyinInstallEndHook(NSString *name, NSString *method) {
         BOOL requested = currentPlayer && atomic_load_explicit(&DyyinStopAtEnd, memory_order_relaxed) &&
             (!NSThread.isMainThread || DyyinPlaybackVisible(owner)) &&
             !DyyinPlaybackFrameContainsObject(DyyinReplayStack, (__bridge const void *)anchor) && DyyinPlaybackEndVideo(DyyinPlaybackModel(owner));
-        DyyinPlaybackEndState *token = requested ? DyyinEndState(owner, ![method isEqual:@"playerWillStartNextLoopFinished:"]) : nil;
+        DyyinPlaybackEndStateV103 *token = requested ? DyyinEndState(owner, ![method isEqual:@"playerWillStartNextLoopFinished:"]) : nil;
         // Finished 只是已有结束事务的补偿，不能把用户 replay 重新解释为结束。
         if (token) objc_setAssociatedObject(owner, &DyyinEndTokenKey, token, OBJC_ASSOCIATION_RETAIN);
         DyyinPlaybackFrame end = {(__bridge const void *)token, hook, DyyinEndStack}; DyyinEndStack = &end;

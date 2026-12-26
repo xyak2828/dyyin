@@ -162,7 +162,7 @@ static dispatch_block_t LRStartAttempts(NSArray<LRTransportStart> *attempts, NSU
 
 void DyyinLiveRequestWithSubmission(NSString *url,NSString *method,NSDictionary *parameters,NSString *owner,DyyinRadarIsCurrent guard,DyyinRadarIsCurrent beginSubmission,DyyinRadarReply completion) {
     if(!LRAllowed(url,method)){completion(nil,DyyinRadarError(400,@"直播请求不在已核对的业务范围内。"));return;}
-    [DyyinRadarNetwork.shared perform:[NSURL URLWithString:url].path owner:owner start:^dispatch_block_t(DyyinRadarReply reply,DyyinRadarIsCurrent current){
+    [DyyinRadarNetworkV103.shared perform:[NSURL URLWithString:url].path owner:owner start:^dispatch_block_t(DyyinRadarReply reply,DyyinRadarIsCurrent current){
         if(!current() || (guard&&!guard())){reply(nil,DyyinRadarError(-999,@"任务上下文已变更。"));return nil;}
         NSMutableArray<LRTransportStart> *attempts = [NSMutableArray new];
         BOOL points = LRIsPointsRequest(url);

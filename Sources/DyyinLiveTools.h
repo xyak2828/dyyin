@@ -1,6 +1,6 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
-@class UIViewController, DyyinLiveRoomRoute;
+@class UIViewController, DyyinLiveRoomRouteV103;
 
 FOUNDATION_EXPORT BOOL DyyinLiveToolsStealthActive(void);
 FOUNDATION_EXPORT BOOL DyyinLiveToolsGuardAuthenticatedAction(NSString *action);
@@ -13,4 +13,4 @@ FOUNDATION_EXPORT void DyyinLiveToolsIdentityDidEnter(UIViewController *owner, B
 
 FOUNDATION_EXPORT BOOL DyyinLiveToolsCanCloseRoom(UIViewController *owner);
 FOUNDATION_EXPORT BOOL DyyinLiveToolsCanJumpToRoom(UIViewController *owner);
-FOUNDATION_EXPORT DyyinLiveRoomRoute *DyyinLiveToolsJumpToRoom(UIViewController *owner, NSDictionary *target);
+FOUNDATION_EXPORT DyyinLiveRoomRouteV103 *DyyinLiveToolsJumpToRoom(UIViewController *owner, NSDictionary *target);

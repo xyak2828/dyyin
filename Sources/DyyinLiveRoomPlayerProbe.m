@@ -82,13 +82,13 @@ static NSString *DyyinRoomPlayerProbeData(id stream) {
 static NSString *DyyinRoomPlayerProbePlayerRoom(id player) {
     return DyyinLiveContextRoomID(DyyinRoomPlayerProbeObject(DyyinRoomPlayerProbeObject(player,@"config"),@"roomID"));
 }
-@interface DyyinLiveRoomPlayerProbe ()
+@interface DyyinLiveRoomPlayerProbeV103 ()
 @property(nonatomic,weak) id guard,stream,player;
 @property(nonatomic,copy) NSString *roomID,*streamData;
 @property(nonatomic) BOOL emptyPreload;
 - (BOOL)emptyPreloadStillStopped;
 @end
-@implementation DyyinLiveRoomPlayerProbe
+@implementation DyyinLiveRoomPlayerProbeV103
 + (instancetype)captureFromOwner:(id)owner room:(NSString *)room {
     if (!NSThread.isMainThread || !room.length || ![room isEqual:DyyinLiveContextRoomID(owner)]) return nil;
     id stream=DyyinRoomPlayerProbeStream(owner);
@@ -97,12 +97,12 @@ static NSString *DyyinRoomPlayerProbePlayerRoom(id player) {
     if (!stream || !player || ![room isEqual:DyyinLiveContextRoomID(model)] || !DyyinRoomPlayerProbeReadState(player,&state)) return nil;
     NSString *playerRoom=DyyinRoomPlayerProbePlayerRoom(player);
     if (playerRoom.length && ![room isEqual:playerRoom]) return nil;
-    DyyinLiveRoomPlayerProbe *probe=[self new]; probe.guard=DyyinRoomPlayerProbeGuard(owner); probe.stream=stream; probe.player=player;
+    DyyinLiveRoomPlayerProbeV103 *probe=[self new]; probe.guard=DyyinRoomPlayerProbeGuard(owner); probe.stream=stream; probe.player=player;
     probe.roomID=room; probe.streamData=DyyinRoomPlayerProbeData(stream);
     return probe;
 }
 + (instancetype)captureForRetirementFromOwner:(id)owner room:(NSString *)room {
-    DyyinLiveRoomPlayerProbe *probe=[self captureFromOwner:owner room:room]; if (probe) return probe;
+    DyyinLiveRoomPlayerProbeV103 *probe=[self captureFromOwner:owner room:room]; if (probe) return probe;
     if (!NSThread.isMainThread || !room.length || ![room isEqual:DyyinLiveContextRoomID(owner)]) return nil;
     id guard=DyyinRoomPlayerProbeGuard(owner),stream=nil,player=nil,model=nil;
 

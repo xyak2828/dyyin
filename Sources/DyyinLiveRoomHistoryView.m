@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinLiveRoomHistoryView.h"
 
-@interface DyyinLiveRoomHistoryView ()
+@interface DyyinLiveRoomHistoryViewV103 ()
 @property(nonatomic,strong) UIActivityIndicatorView *spinner;
 @property(nonatomic,strong) UILabel *message;
 @property(nonatomic,strong) UIButton *retry,*back;
@@ -11,7 +11,7 @@
 @property(nonatomic,weak) UIWindow *transitionWindow;
 @property(nonatomic) BOOL returnTransitionPrepared;
 @end
-@implementation DyyinLiveRoomHistoryView
+@implementation DyyinLiveRoomHistoryViewV103
 - (void)captureTransitionFromView:(UIView *)view {
     [self captureTransitionFromView:view forReturn:NO];
 }

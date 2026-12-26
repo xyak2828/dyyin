@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
 NS_ASSUME_NONNULL_BEGIN
-extern NSString *const DyyinRadarVersion;
+extern NSString *const DyyinRadarVersionV103;
 extern NSString *const DyyinRadarName;
 extern NSNotificationName const DyyinRadarStoreChanged;
 extern NSNotificationName const DyyinRadarThemeChanged;

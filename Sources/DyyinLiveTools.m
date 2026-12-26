@@ -384,10 +384,10 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
     if ([gesture isKindOfClass:UIPanGestureRecognizer.class]) return ((UIPanGestureRecognizer *)gesture).minimumNumberOfTouches>=3;
     return gesture.numberOfTouches>=3;
 }
-@interface DyyinLiveToolsLongPress : UILongPressGestureRecognizer
+@interface DyyinLiveToolsLongPressV103 : UILongPressGestureRecognizer
 @property(nonatomic,strong) NSMutableSet<UITouch *> *contacts;
 @end
-@implementation DyyinLiveToolsLongPress
+@implementation DyyinLiveToolsLongPressV103
 - (void)reset { [super reset]; [self.contacts removeAllObjects]; }
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
     if (!self.contacts) self.contacts=[NSMutableSet new];
@@ -406,12 +406,12 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
 }
 @end
 
-@interface DyyinLiveToolsState : NSObject <UIGestureRecognizerDelegate>
+@interface DyyinLiveToolsStateV103 : NSObject <UIGestureRecognizerDelegate>
 @property(nonatomic, copy) NSString *guestNoticeRoomID;
 @property(nonatomic, weak) UIViewController *owner;
 @property(nonatomic, strong) UILongPressGestureRecognizer *gesture;
-@property(nonatomic, strong) DyyinLiveFloatingButton *entryButton;
-@property(nonatomic, weak) DyyinLiveToolsEditorController *editor;
+@property(nonatomic, strong) DyyinLiveFloatingButtonV103 *entryButton;
+@property(nonatomic, weak) DyyinLiveToolsEditorControllerV103 *editor;
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic, strong) NSTimer *roomRefreshTimer;
 @property(nonatomic) BOOL guestNoticePending;
@@ -448,7 +448,7 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
 - (void)stopSchedule;
 @end
 
-@implementation DyyinLiveToolsState
+@implementation DyyinLiveToolsStateV103
 
 - (instancetype)initWithOwner:(UIViewController *)owner {
     if ((self = [super init])) {
@@ -600,7 +600,7 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
         NSString *room=[self.roomID copy]; __weak typeof(self) weakSelf=self;
         DyyinShowToastInWindow(@"liveGuestEntry",@"已以游客身份进入 · 评论、送礼、福袋和红包等互动暂不可用",
             self.owner.viewIfLoaded.window,^BOOL {
-                DyyinLiveToolsState *state=weakSelf;
+                DyyinLiveToolsStateV103 *state=weakSelf;
                 BOOL valid=state && [room isEqualToString:state.roomID] && DyyinLiveToolsOwnerIsCurrent(state.owner,room) &&
                     DyyinLiveIdentityGuestForRoom(room) && !DyyinLiveIdentityBlocksAutomation();
                 if (!valid) state.guestNoticePending=NO;
@@ -625,7 +625,7 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
         [self.gesture.view removeGestureRecognizer:self.gesture]; self.gesture=nil; self.gestureArmed=NO;
     } else if (!self.gesture || self.gesture.view != root) {
         [self.gesture.view removeGestureRecognizer:self.gesture];
-        self.gesture = [[DyyinLiveToolsLongPress alloc] initWithTarget:self action:@selector(handleGesture:)];
+        self.gesture = [[DyyinLiveToolsLongPressV103 alloc] initWithTarget:self action:@selector(handleGesture:)];
         self.gesture.minimumPressDuration = .65;
         self.gesture.numberOfTouchesRequired = 2;
         self.gesture.cancelsTouchesInView = YES;
@@ -636,7 +636,7 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
     }
     if (DyyinBool(@"liveTools.floatingEntry")) {
         if (!self.entryButton) {
-            self.entryButton=[[DyyinLiveFloatingButton alloc] initWithFrame:CGRectZero];
+            self.entryButton=[[DyyinLiveFloatingButtonV103 alloc] initWithFrame:CGRectZero];
             self.entryButton.positionKey=@"liveTools.schedulerPosition";
             self.entryButton.defaultPosition=CGPointMake(0,.45);
             self.entryButton.symbol.image=[UIImage systemImageNamed:@"clock.badge.checkmark"];
@@ -662,18 +662,18 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
     if (presenter.presentedViewController) return;
     self.editorPending = YES;
     NSString *editorRoom = [self.roomID copy];
-    DyyinLiveToolsEditorController *editor = [DyyinLiveToolsEditorController new];
+    DyyinLiveToolsEditorControllerV103 *editor = [DyyinLiveToolsEditorControllerV103 new];
     editor.initialText = self.scheduleText ?: DyyinString(@"liveTools.text");
     editor.initialInterval = self.scheduleInterval;
     editor.scheduleActive = self.scheduleActive;
     __weak typeof(self) weakSelf = self;
     editor.startAction = ^(NSString *text, NSTimeInterval interval) {
-        DyyinLiveToolsState *state = weakSelf;
+        DyyinLiveToolsStateV103 *state = weakSelf;
         if (state.active && DyyinLiveToolsRoomMatches(editorRoom.UTF8String, state.roomID.UTF8String))
             [state startScheduleWithText:text interval:interval];
     };
     editor.stopAction = ^{
-        DyyinLiveToolsState *state = weakSelf;
+        DyyinLiveToolsStateV103 *state = weakSelf;
         if (state) [state stopSchedule];
     };
     editor.modalPresentationStyle = UIModalPresentationOverFullScreen;
@@ -719,7 +719,7 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
     NSUInteger generation = self.generation;
     __weak typeof(self) weakSelf = self;
     self.timer = [NSTimer timerWithTimeInterval:self.scheduleInterval repeats:YES block:^(__unused NSTimer *timer) {
-        DyyinLiveToolsState *state = weakSelf;
+        DyyinLiveToolsStateV103 *state = weakSelf;
         if (!state || state.generation != generation) return;
         [state sendScheduledText];
     }];
@@ -813,11 +813,11 @@ static BOOL DyyinLiveToolsThreeFingerGesture(UIGestureRecognizer *gesture) {
 
 @end
 
-static DyyinLiveToolsState *DyyinLiveToolsStateForOwner(UIViewController *owner, BOOL create) {
+static DyyinLiveToolsStateV103 *DyyinLiveToolsStateForOwner(UIViewController *owner, BOOL create) {
     if (!owner) return nil;
-    DyyinLiveToolsState *state = objc_getAssociatedObject(owner, &DyyinLiveToolsStateKey);
+    DyyinLiveToolsStateV103 *state = objc_getAssociatedObject(owner, &DyyinLiveToolsStateKey);
     if (!state && create) {
-        state = [[DyyinLiveToolsState alloc] initWithOwner:owner];
+        state = [[DyyinLiveToolsStateV103 alloc] initWithOwner:owner];
         objc_setAssociatedObject(owner, &DyyinLiveToolsStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [DyyinLiveToolsStates addObject:state];
     }
@@ -872,7 +872,7 @@ static void DyyinLiveToolsInstallLifecycleHook(NSString *method, const char *arg
     BOOL didDisappear=[method isEqualToString:@"viewDidDisappear:"];
     __block IMP original = NULL;
     void (^perform)(id, id, BOOL, unsigned long long) = ^(id owner, id object, BOOL flag, unsigned long long type) {
-        DyyinLiveToolsState *state = DyyinLiveToolsStateForOwner(owner, transition != 2);
+        DyyinLiveToolsStateV103 *state = DyyinLiveToolsStateForOwner(owner, transition != 2);
         NSString *closingRoom=confirmsExit && NSThread.isMainThread ? DyyinLiveAnalysisClosingRoom(owner,object) : nil;
         if (transition == 2) DyyinLiveToolsMain(^{
             NSString *activeRoom=state.roomID ?: state.preservedIdentityRoomID;
@@ -885,7 +885,7 @@ static void DyyinLiveToolsInstallLifecycleHook(NSString *method, const char *arg
         else if (!strcmp(arguments, "@")) ((void (*)(id, SEL, id))original)(owner, selector, object);
         else ((void (*)(id, SEL))original)(owner, selector);
         DyyinLiveToolsMain(^{
-            DyyinLiveToolsState *current = DyyinLiveToolsStateForOwner(owner, transition != 2);
+            DyyinLiveToolsStateV103 *current = DyyinLiveToolsStateForOwner(owner, transition != 2);
             if (confirmsExit) DyyinLiveAnalysisDidCloseRoom(owner,closingRoom ?: DyyinLiveAnalysisClosingRoom(owner,object));
             if (transition == 1 || transition == 3) DyyinLiveRoomRouteOwnerDidAppear(owner);
             if (transition == 3) [current enterRoom:object];
@@ -995,16 +995,16 @@ static void DyyinLiveToolsInstallAuthenticatedActionHooks(void) {
 }
 
 void DyyinLiveToolsIdentityDidEnter(UIViewController *owner, BOOL guest) {
-    DyyinLiveToolsState *state=objc_getAssociatedObject(owner,&DyyinLiveToolsStateKey);
+    DyyinLiveToolsStateV103 *state=objc_getAssociatedObject(owner,&DyyinLiveToolsStateKey);
     state.guestNoticeRoomID=guest ? state.roomID : nil;
 }
 
 static void DyyinLiveToolsPreferencesChanged(NSNotification *notification) {
     NSString *key = notification.userInfo[@"key"];
     if ([key hasPrefix:@"liveAnalysis."] || [key hasPrefix:@"livePK."]) {
-        for (DyyinLiveToolsState *state in DyyinLiveToolsStates.allObjects) DyyinLiveAnalysisRefresh(state.owner,state.active ? state.roomID : nil);
+        for (DyyinLiveToolsStateV103 *state in DyyinLiveToolsStates.allObjects) DyyinLiveAnalysisRefresh(state.owner,state.active ? state.roomID : nil);
     } else if (!key.length || [key hasPrefix:@"liveTools."]) {
-        for (DyyinLiveToolsState *state in DyyinLiveToolsStates.allObjects) [state refresh];
+        for (DyyinLiveToolsStateV103 *state in DyyinLiveToolsStates.allObjects) [state refresh];
     }
 }
 
@@ -1013,13 +1013,13 @@ BOOL DyyinLiveToolsCanCloseRoom(UIViewController *owner) {
         DyyinLiveToolsCanCall(owner,NSSelectorFromString(@"closeButtonAction"),"v","");
 }
 BOOL DyyinLiveToolsCanJumpToRoom(UIViewController *owner) {
-    return [DyyinLiveRoomRoute canStartFrom:owner];
+    return [DyyinLiveRoomRouteV103 canStartFrom:owner];
 }
-DyyinLiveRoomRoute *DyyinLiveToolsJumpToRoom(UIViewController *owner, NSDictionary *target) {
-    return [DyyinLiveRoomRoute startFrom:owner target:target];
+DyyinLiveRoomRouteV103 *DyyinLiveToolsJumpToRoom(UIViewController *owner, NSDictionary *target) {
+    return [DyyinLiveRoomRouteV103 startFrom:owner target:target];
 }
 BOOL DyyinLiveToolsOwnerIsCurrent(UIViewController *owner, NSString *roomID) {
-    DyyinLiveToolsState *state=objc_getAssociatedObject(owner,&DyyinLiveToolsStateKey);
+    DyyinLiveToolsStateV103 *state=objc_getAssociatedObject(owner,&DyyinLiveToolsStateKey);
     UIView *view=owner.viewIfLoaded; UIWindow *window=view.window;
     if (!state.active || !roomID.length || ![state.roomID isEqualToString:roomID] ||
         ![roomID isEqualToString:DyyinLiveContextRoomID(owner)] || !window || window.hidden ||
@@ -1033,7 +1033,7 @@ BOOL DyyinLiveToolsOwnerIsCurrent(UIViewController *owner, NSString *roomID) {
 BOOL DyyinLiveToolsHasOpenRoom(void) {
     if (!NSThread.isMainThread) return atomic_load(&DyyinLiveToolsRoomOpen);
     BOOL open=NO;
-    for (DyyinLiveToolsState *state in DyyinLiveToolsStates.allObjects) {
+    for (DyyinLiveToolsStateV103 *state in DyyinLiveToolsStates.allObjects) {
         if (state.active && state.owner && state.roomID.length && (DyyinLiveToolsOwnerIsCurrent(state.owner,state.roomID) || DyyinLiveIdentityHasRoom(state.roomID))) { open=YES; break; }
     }
     atomic_store(&DyyinLiveToolsRoomOpen,open);
@@ -1041,13 +1041,13 @@ BOOL DyyinLiveToolsHasOpenRoom(void) {
 }
 BOOL DyyinLiveToolsIsRoomVisible(NSString *roomID) {
     if (!NSThread.isMainThread || !roomID.length) return NO;
-    for (DyyinLiveToolsState *state in DyyinLiveToolsStates.allObjects)
+    for (DyyinLiveToolsStateV103 *state in DyyinLiveToolsStates.allObjects)
         if ([state.roomID isEqual:roomID] && DyyinLiveToolsOwnerIsCurrent(state.owner,roomID)) return YES;
     return NO;
 }
 
 static void DyyinLiveToolsPause(void) {
-    for (DyyinLiveToolsState *state in DyyinLiveToolsStates.allObjects) { [state stopSchedule]; DyyinLiveIdentityPause(state.owner); }
+    for (DyyinLiveToolsStateV103 *state in DyyinLiveToolsStates.allObjects) { [state stopSchedule]; DyyinLiveIdentityPause(state.owner); }
 }
 
 void DyyinInstallLiveToolsHooks(void) {

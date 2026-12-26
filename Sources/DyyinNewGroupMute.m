@@ -49,7 +49,7 @@ static void DGRememberEvent(NSString *account,NSString *identifier,double event)
     }
     saved[identifier]=@{@"event":@(event)}; [DyyinPreferences() setObject:saved forKey:DGLedgerKey(account)];
 }
-@interface DyyinGroupMuteTask : NSObject
+@interface DyyinGroupMuteTaskV103 : NSObject
 @property(nonatomic,weak) id root;
 @property(nonatomic,strong) id service;
 @property(nonatomic,copy) NSString *account,*identifier,*key;
@@ -57,13 +57,13 @@ static void DGRememberEvent(NSString *account,NSString *identifier,double event)
 @property(nonatomic) double armedAt,event;
 @property(nonatomic) BOOL awaitingRead;
 @end
-@implementation DyyinGroupMuteTask @end
-static BOOL DGTaskCurrent(DyyinGroupMuteTask *task) {
+@implementation DyyinGroupMuteTaskV103 @end
+static BOOL DGTaskCurrent(DyyinGroupMuteTaskV103 *task) {
     return DyyinBool(@"messages.autoMuteNewGroups") && task.armedAt==DyyinNumber(@"messages.newGroupMute.since") && DGPending[task.key]==task &&
         DGRootMatches(task.root,task.account,task.generation) && !DGManualPending(task.key) && !DGHandledEvent(task.account,task.identifier,task.event);
 }
-static void DGAttempt(DyyinGroupMuteTask *task);
-static void DGFinish(DyyinGroupMuteTask *task,BOOL applied) {
+static void DGAttempt(DyyinGroupMuteTaskV103 *task);
+static void DGFinish(DyyinGroupMuteTaskV103 *task,BOOL applied) {
     if (!task || DGPending[task.key]!=task) return;
     if (applied && DGTaskCurrent(task)) DGRememberEvent(task.account,task.identifier,task.event);
     if (!applied && task.sends && DyyinAccountScopeMatches(task.account,task.generation)) {
@@ -72,7 +72,7 @@ static void DGFinish(DyyinGroupMuteTask *task,BOOL applied) {
     }
     task.serial++; task.service=nil; [DGPending removeObjectForKey:task.key];
 }
-static void DGRetry(DyyinGroupMuteTask *task) {
+static void DGRetry(DyyinGroupMuteTaskV103 *task) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{ DGAttempt(task); });
 }
 id DyyinGroupMuteNativeService(void) {
@@ -85,7 +85,7 @@ id DyyinGroupMuteNativeService(void) {
     if (!service) service=[(NSClassFromString(@"_TtC14IESIMGroupImpl13GroupMuteUtil") ?: NSClassFromString(@"IESIMGroupImpl.GroupMuteUtil")) new];
     return DGSignature(object_getClass(service),NSSelectorFromString(@"updateMuteStatus:toConversation:completion:"),"v",@[@"B",@"@",@"@?"]) ? service : nil;
 }
-static void DGAttempt(DyyinGroupMuteTask *task) {
+static void DGAttempt(DyyinGroupMuteTaskV103 *task) {
     if (!DGTaskCurrent(task)) { DGFinish(task,NO); return; }
     if (++task.attempt>12) { DGFinish(task,NO); return; }
     id root=task.root; Class cls=NSClassFromString(@"TIMXOConversation");
@@ -136,7 +136,7 @@ static void DGQueueEvent(id root,NSString *identifier,NSString *account,NSUInteg
             !DyyinBool(@"messages.autoMuteNewGroups") || !DGRootMatches(root,account,generation) || DGHandledEvent(account,identifier,event)) return;
         NSString *key=[account stringByAppendingFormat:@"/%@",identifier];
         if (DGManualPending(key) || DGPending[key] || DGPending.count>=16 || [DGFailedEvents[key] doubleValue]>=event) return;
-        DyyinGroupMuteTask *task=[DyyinGroupMuteTask new]; task.root=root;task.identifier=identifier;task.event=event;
+        DyyinGroupMuteTaskV103 *task=[DyyinGroupMuteTaskV103 new]; task.root=root;task.identifier=identifier;task.event=event;
         task.account=account;task.generation=generation;task.armedAt=armedAt;task.key=key;DGPending[key]=task;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC/2),dispatch_get_main_queue(),^{ DGAttempt(task); });
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,20*NSEC_PER_SEC),dispatch_get_main_queue(),^{ DGFinish(task,NO); });
@@ -151,7 +151,7 @@ static void DGManualChoice(id conversation) {
     @synchronized(DGManualChoices){[DGManualChoices addObject:key];}
     dispatch_block_t cancel=^{
         if (DyyinAccountScopeMatches(account,generation)) {
-            DyyinGroupMuteTask *task=DGPending[key]; double event=MAX(NSDate.date.timeIntervalSince1970,task.event);
+            DyyinGroupMuteTaskV103 *task=DGPending[key]; double event=MAX(NSDate.date.timeIntervalSince1970,task.event);
             DGRememberEvent(account,identifier,event);DGFinish(task,NO);
         }
         @synchronized(DGManualChoices){[DGManualChoices removeObject:key];}
@@ -200,13 +200,13 @@ static BOOL DGJoinBlock(id block) {
     return sig.methodReturnType[0]=='v' && sig.numberOfArguments==4 &&
         [sig getArgumentTypeAtIndex:1][0]=='@' && [sig getArgumentTypeAtIndex:2][0]=='@' && [sig getArgumentTypeAtIndex:3][0]=='@';
 }
-@interface DyyinGroupJoinSnapshot : NSObject
+@interface DyyinGroupJoinSnapshotV103 : NSObject
 @property(atomic) BOOL queued;
 @property(atomic) NSInteger membership;
 @end
-@implementation DyyinGroupJoinSnapshot @end
-static DyyinGroupJoinSnapshot *DGSnapshotJoin(id root,NSString *identifier) {
-    DyyinGroupJoinSnapshot *snapshot=[DyyinGroupJoinSnapshot new];
+@implementation DyyinGroupJoinSnapshotV103 @end
+static DyyinGroupJoinSnapshotV103 *DGSnapshotJoin(id root,NSString *identifier) {
+    DyyinGroupJoinSnapshotV103 *snapshot=[DyyinGroupJoinSnapshotV103 new];
     Class cls=NSClassFromString(@"TIMXOConversation");
     SEL work=NSSelectorFromString(@"p_requestWorkWrapperWithRootObject:workerBlock:");
     SEL lookup=NSSelectorFromString(@"instanceWithRootObject:identifier:");
@@ -231,7 +231,7 @@ static id DGWrapJoin(id root,NSString *identifier,NSUInteger type,id callback) {
 
     void (^original)(id,id,id)=[(void (^)(id,id,id))callback copy];
     double armedAt=DyyinNumber(@"messages.newGroupMute.since");
-    DyyinGroupJoinSnapshot *snapshot=DGSnapshotJoin(root,identifier);
+    DyyinGroupJoinSnapshotV103 *snapshot=DGSnapshotJoin(root,identifier);
     double event=NSDate.date.timeIntervalSince1970;
     return [^(id failed,id response,id error) {
         if (original) original(failed,response,error);

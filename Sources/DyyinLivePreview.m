@@ -12,13 +12,13 @@
 #import <stdlib.h>
 #import <string.h>
 static char DyyinPreviewMountedBadgeKey, DyyinPreviewHostStateKey;
-static DyyinPreviewMountRegistry *DyyinPreviewMounts;
+static DyyinPreviewMountRegistryV103 *DyyinPreviewMounts;
 typedef NS_ENUM(NSInteger, DyyinPreviewDisplayMode) { DyyinPreviewDisplayModeDisabled, DyyinPreviewDisplayModeFormatted, DyyinPreviewDisplayModePrecise };
-@interface DyyinPreviewFormatter : NSObject
+@interface DyyinPreviewFormatterV103 : NSObject
 + (NSString *)formatViewerCount:(long long)count;
 + (NSString *)preciseViewerCount:(long long)count;
 @end
-@implementation DyyinPreviewFormatter
+@implementation DyyinPreviewFormatterV103
 
 + (NSString *)formatViewerCount:(long long)count {
     char text[40]; DyyinLiveViewerCountLabel(text,sizeof(text),count,true);
@@ -32,10 +32,10 @@ typedef NS_ENUM(NSInteger, DyyinPreviewDisplayMode) { DyyinPreviewDisplayModeDis
 
 @end
 
-@interface DyyinPreviewPassThroughContainer : UIView
+@interface DyyinPreviewPassThroughContainerV103 : UIView
 @property(nonatomic) BOOL passesBackgroundTouches;
 @end
-@implementation DyyinPreviewPassThroughContainer
+@implementation DyyinPreviewPassThroughContainerV103
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *target=[super hitTest:point withEvent:event];
     return target==self && self.passesBackgroundTouches ? nil : target;
@@ -60,11 +60,11 @@ static BOOL DyyinPreviewIsCardView(UIView *view) {
     return NO;
 }
 
-@interface UIView (DyyinPreviewHost) <DyyinPreviewHostNode>
+@interface UIView (DyyinPreviewHostV103) <DyyinPreviewHostNodeV103>
 @end
-@implementation UIView (DyyinPreviewHost)
-- (id<DyyinPreviewHostNode>)dyyin_previewParent { return self.superview; }
-- (id<DyyinPreviewHostNode>)dyyin_previewContent {
+@implementation UIView (DyyinPreviewHostV103)
+- (id<DyyinPreviewHostNodeV103>)dyyin_previewParent { return self.superview; }
+- (id<DyyinPreviewHostNodeV103>)dyyin_previewContent {
     if ([self isKindOfClass:UITableViewCell.class]) return ((UITableViewCell *)self).contentView;
     if ([self isKindOfClass:UICollectionViewCell.class]) return ((UICollectionViewCell *)self).contentView;
     return self;
@@ -236,15 +236,15 @@ static UIScrollView *DyyinPreviewPreviewScrollView(UIView *root) {
     return nearest;
 }
 
-@interface DyyinPreviewPreviewState : NSObject <DyyinPreviewMount, UIGestureRecognizerDelegate>
+@interface DyyinPreviewPreviewStateV103 : NSObject <DyyinPreviewMountV103, UIGestureRecognizerDelegate>
 @property (nonatomic, weak) id controller;
 @property (nonatomic, weak) UIView *hostView;
 @property (nonatomic, strong) NSHashTable *sourceOwners;
-@property (nonatomic, strong) DyyinPreviewRoomSession *session;
+@property (nonatomic, strong) DyyinPreviewRoomSessionV103 *session;
 @property (nonatomic) BOOL retired;
 @property (nonatomic, weak) UIView *statusLabel;
-@property (nonatomic, strong) DyyinLiveCapsule *badge;
-@property(nonatomic, strong) DyyinLiveCapsule *durationBadge;
+@property (nonatomic, strong) DyyinLiveCapsuleV103 *badge;
+@property(nonatomic, strong) DyyinLiveCapsuleV103 *durationBadge;
 @property(nonatomic) double stableAt;
 @property(nonatomic) UIEdgeInsets stableInsets;
 @property(nonatomic) CGRect stableRect;
@@ -296,9 +296,9 @@ static UIScrollView *DyyinPreviewPreviewScrollView(UIView *root) {
 - (void)updateIdentityChoiceSelection:(BOOL)guest;
 @end
 
-static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, BOOL create);
+static DyyinPreviewPreviewStateV103 *DyyinPreviewStateForController(id controller, BOOL create);
 
-@implementation DyyinPreviewPreviewState
+@implementation DyyinPreviewPreviewStateV103
 
 - (instancetype)initWithController:(id)controller host:(UIView *)host {
     self = [super init];
@@ -307,9 +307,9 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
         _hostView = host;
         _sourceOwners = [NSHashTable weakObjectsHashTable];
         [_sourceOwners addObject:controller];
-        _session = [DyyinPreviewRoomSession new];
+        _session = [DyyinPreviewRoomSessionV103 new];
         _layoutRetriesRemaining = 45;
-        __weak DyyinPreviewPreviewState *weakSelf = self;
+        __weak DyyinPreviewPreviewStateV103 *weakSelf = self;
         _defaultsObserver = [[NSNotificationCenter defaultCenter]
             addObserverForName:DyyinPreferencesChangedNotification
                         object:nil
@@ -369,7 +369,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     self.layoutRetryTimer = nil;
 }
 
-- (id<DyyinPreviewHostNode>)previewHost { return self.hostView; }
+- (id<DyyinPreviewHostNodeV103>)previewHost { return self.hostView; }
 
 - (void)retirePreviewMount {
     self.retired = YES;
@@ -461,10 +461,10 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     if ([UIApplication sharedApplication].applicationState != UIApplicationStateActive) {
         return;
     }
-    __weak DyyinPreviewPreviewState *weakSelf = self;
+    __weak DyyinPreviewPreviewStateV103 *weakSelf = self;
     if (!self.visibilityTimer) {
         self.visibilityTimer = [NSTimer timerWithTimeInterval:0.05 repeats:YES block:^(NSTimer *timer) {
-            DyyinPreviewPreviewState *state = weakSelf;
+            DyyinPreviewPreviewStateV103 *state = weakSelf;
             if (!state) {
                 [timer invalidate];
                 return;
@@ -479,7 +479,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
         NSUInteger generation = self.disappearanceGeneration;
         BOOL registered = [coordinator animateAlongsideTransition:nil
             completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
-                DyyinPreviewPreviewState *state = weakSelf;
+                DyyinPreviewPreviewStateV103 *state = weakSelf;
                 if (!state.active || state.disappearanceGeneration != generation) return;
                 state.transitionInProgress = NO;
                 if (context.isCancelled) {
@@ -523,9 +523,9 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
         return;
     }
     self.refreshScheduled = YES;
-    __weak DyyinPreviewPreviewState *weakSelf = self;
+    __weak DyyinPreviewPreviewStateV103 *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
-        DyyinPreviewPreviewState *state = weakSelf;
+        DyyinPreviewPreviewStateV103 *state = weakSelf;
 
         @try { if (state.active) [state refresh]; }
         @finally { state.refreshScheduled = NO; }
@@ -538,9 +538,9 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
         return;
     }
     [self stopTimer];
-    __weak DyyinPreviewPreviewState *weakSelf = self;
+    __weak DyyinPreviewPreviewStateV103 *weakSelf = self;
     self.timer = [NSTimer timerWithTimeInterval:interval repeats:YES block:^(NSTimer *timer) {
-        DyyinPreviewPreviewState *state = weakSelf;
+        DyyinPreviewPreviewStateV103 *state = weakSelf;
         if (!state) {
             [timer invalidate];
             return;
@@ -580,15 +580,15 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     NSUInteger generation = [self.session beginRequestAt:CACurrentMediaTime()
                                                interval:DyyinLiveRefreshInterval(DyyinNumber(@"liveInfo.refresh"))];
     if (!generation) return;
-    id<DyyinNativeRoomAPI> api = [(id<DyyinNativeRoomAPI>)[apiClass alloc] initWithRoomID:roomNumber];
+    id<DyyinNativeRoomAPIV103> api = [(id<DyyinNativeRoomAPIV103>)[apiClass alloc] initWithRoomID:roomNumber];
     if (!api) {
         [self.session finishRequest:generation roomID:roomID count:nil start:0 at:CACurrentMediaTime()];
         return;
     }
     self.roomAPI = api;
-    __weak DyyinPreviewPreviewState *weakSelf = self;
+    __weak DyyinPreviewPreviewStateV103 *weakSelf = self;
     self.requestTimeoutTimer = [NSTimer timerWithTimeInterval:6 repeats:NO block:^(__unused NSTimer *timer) {
-        DyyinPreviewPreviewState *state = weakSelf;
+        DyyinPreviewPreviewStateV103 *state = weakSelf;
         if ([state.session finishRequest:generation roomID:roomID count:nil start:0 at:CACurrentMediaTime()]) {
             state.roomAPI = nil;
             state.requestTimeoutTimer = nil;
@@ -598,7 +598,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     [[NSRunLoop mainRunLoop] addTimer:self.requestTimeoutTimer forMode:NSRunLoopCommonModes];
     DyyinRoomInfoCompletion completion = ^(id room, __unused id serverTime, id error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinPreviewPreviewState *state = weakSelf;
+            DyyinPreviewPreviewStateV103 *state = weakSelf;
             if (!state.active || state.retired || ![DyyinPreviewMounts ownsMount:state] ||
                 !state.session.requestInFlight || state.session.generation != generation ||
                 ![state.session.roomID isEqualToString:roomID]) return;
@@ -626,10 +626,10 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     if (self.layoutRetryTimer || self.layoutRetriesRemaining == 0) {
         return;
     }
-    __weak DyyinPreviewPreviewState *weakSelf = self;
+    __weak DyyinPreviewPreviewStateV103 *weakSelf = self;
     // 初始位置缺失时短暂重试，后续由正常布局回调更新。
     self.layoutRetryTimer = [NSTimer timerWithTimeInterval:1.0 / 30.0 repeats:YES block:^(NSTimer *timer) {
-        DyyinPreviewPreviewState *state = weakSelf;
+        DyyinPreviewPreviewStateV103 *state = weakSelf;
         if (!state) {
             [timer invalidate];
             return;
@@ -648,7 +648,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
 
 - (UIView *)ensureBadgeContainerInView:(UIView *)root {
     if (!self.badgeContainer) {
-        self.badgeContainer = [DyyinPreviewPassThroughContainer new];
+        self.badgeContainer = [DyyinPreviewPassThroughContainerV103 new];
         self.badgeContainer.backgroundColor = UIColor.clearColor;
         self.badgeContainer.userInteractionEnabled = YES;
         self.badgeContainer.hidden = YES;
@@ -751,7 +751,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     BOOL identityPinned=[self identityPinned];
     if (identityPinned) self.identityDragging=NO;
     self.identityPan.enabled=!identityPinned;
-    ((DyyinPreviewPassThroughContainer *)self.identityChoiceControl).passesBackgroundTouches=identityPinned;
+    ((DyyinPreviewPassThroughContainerV103 *)self.identityChoiceControl).passesBackgroundTouches=identityPinned;
     self.identityChoiceControl.userInteractionEnabled=YES;
     self.identityChoiceControl.accessibilityHint=identityPinned ? @"身份入口已固定，长按取消固定" : @"选择进入身份；拖动调整位置，长按固定";
 }
@@ -828,7 +828,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     if ((gesture!=self.badgeHold && gesture!=self.identityHold) || other==gesture || ![other isKindOfClass:UILongPressGestureRecognizer.class]) return NO;
     UILongPressGestureRecognizer *hold=(UILongPressGestureRecognizer *)other;
     return hold.numberOfTouchesRequired==1 && !hold.numberOfTapsRequired &&
-        ![hold.delegate isKindOfClass:DyyinPreviewPreviewState.class];
+        ![hold.delegate isKindOfClass:DyyinPreviewPreviewStateV103.class];
 }
 - (void)togglePreviewPin:(UILongPressGestureRecognizer *)gesture identity:(BOOL)identity {
     UIView *container=identity ? self.identityChoiceControl : self.badgeContainer;
@@ -919,7 +919,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     CGFloat choiceWidth=MIN(132,available.size.width);
     if (showIdentityChoice) {
         if (!self.identityChoiceControl) {
-            UIView *choice=[[DyyinPreviewPassThroughContainer alloc] initWithFrame:CGRectZero];
+            UIView *choice=[[DyyinPreviewPassThroughContainerV103 alloc] initWithFrame:CGRectZero];
             choice.layer.cornerRadius=15; choice.layer.cornerCurve=kCACornerCurveContinuous;
             choice.layer.borderWidth=.5; choice.layer.borderColor=[UIColor.separatorColor colorWithAlphaComponent:.7].CGColor;
             choice.clipsToBounds=YES; choice.accessibilityLabel=@"直播卡片进入身份";
@@ -1096,15 +1096,15 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     }
     if (clock - self.stableAt < .25) { [self hideBadges]; [self retryInitialLayout]; return; }
     if (showCount && count) {
-        if (!self.badge) { self.badge = [[DyyinLiveCapsule alloc] initWithFrame:CGRectZero]; self.badge.hidden = YES; }
+        if (!self.badge) { self.badge = [[DyyinLiveCapsuleV103 alloc] initWithFrame:CGRectZero]; self.badge.hidden = YES; }
         [self ensureBadgeContainerInView:root];
         if (self.badge.superview != self.badgeContainer) [self.badgeContainer addSubview:self.badge];
         BOOL compact=!CGRectIsNull(DyyinPreviewCompactBounds(root));
-        NSString *text = mode == DyyinPreviewDisplayModePrecise && !compact ? [DyyinPreviewFormatter preciseViewerCount:count.longLongValue] : [DyyinPreviewFormatter formatViewerCount:count.longLongValue];
+        NSString *text = mode == DyyinPreviewDisplayModePrecise && !compact ? [DyyinPreviewFormatterV103 preciseViewerCount:count.longLongValue] : [DyyinPreviewFormatterV103 formatViewerCount:count.longLongValue];
         [self.badge setViewerCountString:text];
     } else { [self.badge removeFromSuperview]; self.badge = nil; }
     if (showDuration && elapsed.length) {
-        if (!self.durationBadge) { self.durationBadge = [[DyyinLiveCapsule alloc] initWithFrame:CGRectZero]; self.durationBadge.hidden = YES; }
+        if (!self.durationBadge) { self.durationBadge = [[DyyinLiveCapsuleV103 alloc] initWithFrame:CGRectZero]; self.durationBadge.hidden = YES; }
         [self ensureBadgeContainerInView:root];
         if (self.durationBadge.superview != self.badgeContainer) [self.badgeContainer addSubview:self.durationBadge];
         [self.durationBadge setElapsedString:elapsed];
@@ -1114,13 +1114,13 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
 
 @end
 
-static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, BOOL create) {
+static DyyinPreviewPreviewStateV103 *DyyinPreviewStateForController(id controller, BOOL create) {
     UIView *view = DyyinPreviewRootView(controller);
     if (!view) return nil;
-    if (!DyyinPreviewMounts) DyyinPreviewMounts = [DyyinPreviewMountRegistry new];
-    DyyinPreviewPreviewState *state = (id)[DyyinPreviewMounts mountForNode:view];
+    if (!DyyinPreviewMounts) DyyinPreviewMounts = [DyyinPreviewMountRegistryV103 new];
+    DyyinPreviewPreviewStateV103 *state = (id)[DyyinPreviewMounts mountForNode:view];
     if (!state && create) {
-        state = [[DyyinPreviewPreviewState alloc] initWithController:controller host:(UIView *)DyyinPreviewCanonicalHost(view)];
+        state = [[DyyinPreviewPreviewStateV103 alloc] initWithController:controller host:(UIView *)DyyinPreviewCanonicalHost(view)];
         [DyyinPreviewMounts attachMount:state];
     }
     if (state) {
@@ -1132,7 +1132,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
 
 void DyyinPrepareLiveCardIdentity(NSString *roomID) {
     if (!NSThread.isMainThread || !roomID.length || !DyyinBool(@"liveTools.cardIdentity")) return;
-    for (DyyinPreviewPreviewState *state in DyyinPreviewMounts.allMounts) {
+    for (DyyinPreviewPreviewStateV103 *state in DyyinPreviewMounts.allMounts) {
         if (state.retired || !state.hostView.window || !state.cardGuestChoice ||
             ![state.cardGuestChoiceRoomID isEqualToString:roomID] ||
             ![state.session.roomID isEqualToString:roomID] ||
@@ -1144,7 +1144,7 @@ void DyyinPrepareLiveCardIdentity(NSString *roomID) {
 }
 static void DyyinPreviewStatusLabelDidChange(UIView *label) {
     UIViewController *controller = DyyinPreviewPreviewControllerForView(label);
-    DyyinPreviewPreviewState *state = DyyinPreviewStateForController(controller, YES);
+    DyyinPreviewPreviewStateV103 *state = DyyinPreviewStateForController(controller, YES);
     state.statusLabel = label;
     [state scheduleRefresh];
 }
@@ -1160,12 +1160,12 @@ void DyyinResetLivePreviewPosition(void) {
 }
 
 static void DyyinPreviewActivatePreview(id controller) {
-    DyyinPreviewPreviewState *state = DyyinPreviewStateForController(controller, YES);
+    DyyinPreviewPreviewStateV103 *state = DyyinPreviewStateForController(controller, YES);
     [state activate];
 }
 
 static void DyyinPreviewActivateCard(UIView *view) {
-    DyyinPreviewPreviewState *existing = DyyinPreviewStateForController(view, NO);
+    DyyinPreviewPreviewStateV103 *existing = DyyinPreviewStateForController(view, NO);
     if (!view.window) {
         if (!existing.hostView.window) [existing deactivate];
         return;
@@ -1189,7 +1189,7 @@ static void DyyinPreviewHook(NSString *className, NSString *method, char argumen
     void (^perform)(id,id,BOOL) = ^(id owner,id object,BOOL flag) {
         BOOL label = [className isEqual:@"AWELiveFeedStatusLabel"];
         if (NSThread.isMainThread && !label && mode == 4) {
-            DyyinPreviewPreviewState *state = DyyinPreviewStateForController(owner, NO);
+            DyyinPreviewPreviewStateV103 *state = DyyinPreviewStateForController(owner, NO);
             if (DyyinPreviewSourceVisibleInHost(owner, state.hostView)) [state deactivate];
         }
         if (argument == '@') ((void (*)(id,SEL,id))original)(owner,selector,object);
@@ -1197,7 +1197,7 @@ static void DyyinPreviewHook(NSString *className, NSString *method, char argumen
         else ((void (*)(id,SEL))original)(owner,selector);
         if (!NSThread.isMainThread) return;
         if (!label && mode == 3) {
-            DyyinPreviewPreviewState *state = DyyinPreviewStateForController(owner, NO);
+            DyyinPreviewPreviewStateV103 *state = DyyinPreviewStateForController(owner, NO);
             if (state && DyyinPreviewSourceVisibleInHost(owner, state.hostView)) {
                 NSString *boundRoomID = nil;
                 DyyinPreviewRoomsForSources([state currentSources], state.statusLabel, &boundRoomID);

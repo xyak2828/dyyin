@@ -5,7 +5,7 @@
 #import "DyyinCore.h"
 #import "DyyinLiveFloatingButton.h"
 
-@interface DyyinLiveToolsEditorController () <UITableViewDataSource, UITableViewDelegate, UITextViewDelegate>
+@interface DyyinLiveToolsEditorControllerV103 () <UITableViewDataSource, UITableViewDelegate, UITextViewDelegate>
 @property(nonatomic, strong) NSMutableArray<NSString *> *presets;
 @property(nonatomic, copy) NSString *selectedText;
 @property(nonatomic, strong) UISegmentedControl *sendMode;
@@ -38,7 +38,7 @@
 @property(nonatomic, strong) UIButton *stopButton;
 @end
 
-@implementation DyyinLiveToolsEditorController
+@implementation DyyinLiveToolsEditorControllerV103
 
 - (UILabel *)label:(NSString *)text style:(UIFontTextStyle)style color:(UIColor *)color {
     UILabel *label = [UILabel new];
@@ -374,7 +374,7 @@
     [self.view endEditing:YES];
     __weak typeof(self) weakSelf = self;
     DyyinConfirm(self, @"删除这条预选弹幕？", @"删除后将从预选列表移除。正在运行的任务会保留已设置的内容，如需停止请点击“停止”。", @"删除", YES, ^{
-        DyyinLiveToolsEditorController *editor = weakSelf;
+        DyyinLiveToolsEditorControllerV103 *editor = weakSelf;
         if (!editor || editor.closing) return;
         [editor.presets removeObject:text];
         if ([editor.selectedText isEqualToString:text]) editor.selectedText = editor.presets.firstObject;

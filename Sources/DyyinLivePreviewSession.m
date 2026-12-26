@@ -32,10 +32,10 @@ static BOOL DyyinPreviewVerificationValue(id value, NSUInteger depth) {
 }
 BOOL DyyinPreviewVerificationFailure(id value) { return DyyinPreviewVerificationValue(value,0); }
 
-id<DyyinPreviewHostNode> DyyinPreviewCanonicalHost(id<DyyinPreviewHostNode> node) {
-    id<DyyinPreviewHostNode> host = node;
+id<DyyinPreviewHostNodeV103> DyyinPreviewCanonicalHost(id<DyyinPreviewHostNodeV103> node) {
+    id<DyyinPreviewHostNodeV103> host = node;
 
-    for (id<DyyinPreviewHostNode> current = node; current; current = [current dyyin_previewParent]) {
+    for (id<DyyinPreviewHostNodeV103> current = node; current; current = [current dyyin_previewParent]) {
         if ([current dyyin_previewIsCell]) {
             if ([current dyyin_previewIsCard]) host = [current dyyin_previewContent];
             break;
@@ -45,26 +45,26 @@ id<DyyinPreviewHostNode> DyyinPreviewCanonicalHost(id<DyyinPreviewHostNode> node
     return host;
 }
 
-BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNode> node, id<DyyinPreviewHostNode> host) {
+BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNodeV103> node, id<DyyinPreviewHostNodeV103> host) {
     if (!host) return NO;
-    for (id<DyyinPreviewHostNode> current = node; current; current = [current dyyin_previewParent]) {
+    for (id<DyyinPreviewHostNodeV103> current = node; current; current = [current dyyin_previewParent]) {
         if (![current dyyin_previewIsVisible]) return NO;
         if (current == host) return YES;
     }
     return NO;
 }
 
-@implementation DyyinPreviewMountRegistry
+@implementation DyyinPreviewMountRegistryV103
 - (instancetype)init {
     if ((self = [super init])) _mounts = [NSHashTable weakObjectsHashTable];
     return self;
 }
-- (id<DyyinPreviewMount>)mountForNode:(id<DyyinPreviewHostNode>)node {
-    id<DyyinPreviewHostNode> host = DyyinPreviewCanonicalHost(node);
+- (id<DyyinPreviewMountV103>)mountForNode:(id<DyyinPreviewHostNodeV103>)node {
+    id<DyyinPreviewHostNodeV103> host = DyyinPreviewCanonicalHost(node);
     if (!host) return nil;
 
-    for (id<DyyinPreviewMount> previous in _mounts.allObjects) {
-        id<DyyinPreviewHostNode> previousHost = [previous previewHost];
+    for (id<DyyinPreviewMountV103> previous in _mounts.allObjects) {
+        id<DyyinPreviewHostNodeV103> previousHost = [previous previewHost];
         if (previousHost && previousHost != host && DyyinPreviewCanonicalHost(previousHost) == host) {
             [previous retirePreviewMount];
             if ([previousHost dyyin_previewMount] == previous) [previousHost dyyin_setPreviewMount:nil];
@@ -73,10 +73,10 @@ BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNode> node, id<DyyinPrevie
     }
     return [host dyyin_previewMount];
 }
-- (void)attachMount:(id<DyyinPreviewMount>)mount {
-    id<DyyinPreviewHostNode> host = [mount previewHost];
+- (void)attachMount:(id<DyyinPreviewMountV103>)mount {
+    id<DyyinPreviewHostNodeV103> host = [mount previewHost];
     if (!host || DyyinPreviewCanonicalHost(host) != host) { [mount retirePreviewMount]; return; }
-    id<DyyinPreviewMount> previous = [self mountForNode:host];
+    id<DyyinPreviewMountV103> previous = [self mountForNode:host];
     if (previous && previous != mount) { [previous retirePreviewMount]; [_mounts removeObject:previous]; }
 
     [host dyyin_setPreviewMount:mount];
@@ -84,18 +84,18 @@ BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNode> node, id<DyyinPrevie
 }
 
 - (NSArray *)allMounts { return _mounts.allObjects; }
-- (BOOL)ownsMount:(id<DyyinPreviewMount>)mount {
-    id<DyyinPreviewHostNode> host = [mount previewHost];
+- (BOOL)ownsMount:(id<DyyinPreviewMountV103>)mount {
+    id<DyyinPreviewHostNodeV103> host = [mount previewHost];
     return host && DyyinPreviewCanonicalHost(host) == host && [host dyyin_previewMount] == mount;
 }
 @end
 
-@interface DyyinPreviewRoomSession ()
+@interface DyyinPreviewRoomSessionV103 ()
 @property(nonatomic, copy, readwrite) NSString *roomID;
 @property(nonatomic, strong, readwrite) NSNumber *viewerCount;
 @property(nonatomic, strong) NSNumber *lastModelCount;
 @end
-@implementation DyyinPreviewRoomSession
+@implementation DyyinPreviewRoomSessionV103
 @synthesize roomID = _roomID, viewerCount = _viewerCount, lastModelCount = _lastModelCount;
 @synthesize roomStart = _roomStart, generation = _generation, requestInFlight = _requestInFlight, requestsSuspended = _requestsSuspended;
 - (BOOL)bindRoomID:(NSString *)roomID {
@@ -124,7 +124,7 @@ BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNode> node, id<DyyinPrevie
 }
 - (NSUInteger)beginRequestAt:(double)now interval:(double)interval {
     if (!_roomID.length || _requestInFlight || _requestsSuspended || !isfinite(now) || now < _nextRequestAt) return 0;
-    @synchronized(DyyinPreviewRoomSession.class) { if (now < DyyinPreviewVerificationCooldown) return 0; }
+    @synchronized(DyyinPreviewRoomSessionV103.class) { if (now < DyyinPreviewVerificationCooldown) return 0; }
     _requestInFlight = YES;
     _nextRequestAt = now + (isfinite(interval) ? fmax(2, fmin(10, interval)) : 3);
     return ++_generation;
@@ -132,7 +132,7 @@ BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNode> node, id<DyyinPrevie
 - (void)suspendRequestsForVerificationAt:(double)now {
     _requestsSuspended = YES;
     [self invalidateRequest];
-    if (isfinite(now)) @synchronized(DyyinPreviewRoomSession.class) {
+    if (isfinite(now)) @synchronized(DyyinPreviewRoomSessionV103.class) {
         DyyinPreviewVerificationCooldown = fmax(DyyinPreviewVerificationCooldown, now + 600);
     }
 }

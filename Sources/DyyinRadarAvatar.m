@@ -1,23 +1,23 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinRadarUI.h"
 #import <ImageIO/ImageIO.h>
-@interface DyyinRadarAvatarRequest : NSObject
+@interface DyyinRadarAvatarRequestV103 : NSObject
 @property(nonatomic, copy) NSString *url;
 @property(nonatomic, strong) NSURLSessionDataTask *task;
 @property(nonatomic, strong) NSMutableData *data;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, void (^)(UIImage *)> *listeners;
 @end
-@implementation DyyinRadarAvatarRequest
+@implementation DyyinRadarAvatarRequestV103
 @end
-@interface DyyinRadarAvatarLoader : NSObject <NSURLSessionDataDelegate>
+@interface DyyinRadarAvatarLoaderV103 : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic, strong) NSURLSession *session;
 @property(nonatomic, strong) NSCache<NSString *, UIImage *> *cache;
-@property(nonatomic, strong) NSMutableDictionary<NSString *, DyyinRadarAvatarRequest *> *requests;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, DyyinRadarAvatarRequestV103 *> *requests;
 + (instancetype)shared;
 - (NSString *)load:(NSString *)url reply:(void (^)(UIImage *))reply;
 - (void)cancel:(NSString *)token;
 @end
-@implementation DyyinRadarAvatarLoader
+@implementation DyyinRadarAvatarLoaderV103
 + (instancetype)shared { static id loader; static dispatch_once_t once; dispatch_once(&once, ^{ loader = [self new]; }); return loader; }
 - (instancetype)init {
     if ((self = [super init])) {
@@ -38,15 +38,15 @@
     NSURL *url = [NSURL URLWithString:text];
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive || ![url.scheme isEqual:@"https"] || !url.host.length) { reply(nil); return nil; }
     UIImage *cached = [self.cache objectForKey:text]; if (cached) { reply(cached); return nil; }
-    DyyinRadarAvatarRequest *r = self.requests[text];
-    if (!r) { r = [DyyinRadarAvatarRequest new]; r.url = text; r.listeners = [NSMutableDictionary dictionary]; self.requests[text] = r; }
+    DyyinRadarAvatarRequestV103 *r = self.requests[text];
+    if (!r) { r = [DyyinRadarAvatarRequestV103 new]; r.url = text; r.listeners = [NSMutableDictionary dictionary]; self.requests[text] = r; }
     NSString *token = NSUUID.UUID.UUIDString; r.listeners[token] = [reply copy];
     [self pump]; return token;
 }
 - (void)pump {
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
-    NSUInteger active = 0; for (DyyinRadarAvatarRequest *r in self.requests.allValues) if (r.task) active++;
-    for (DyyinRadarAvatarRequest *r in self.requests.allValues) {
+    NSUInteger active = 0; for (DyyinRadarAvatarRequestV103 *r in self.requests.allValues) if (r.task) active++;
+    for (DyyinRadarAvatarRequestV103 *r in self.requests.allValues) {
         if (active >= 3) break;
         if (r.task || !r.listeners.count) continue;
         r.data = [NSMutableData data]; r.task = [self.session dataTaskWithURL:[NSURL URLWithString:r.url]];
@@ -55,13 +55,13 @@
 }
 - (void)cancel:(NSString *)token {
     if (!token.length) return;
-    for (DyyinRadarAvatarRequest *r in self.requests.allValues) if (r.listeners[token]) {
+    for (DyyinRadarAvatarRequestV103 *r in self.requests.allValues) if (r.listeners[token]) {
         [r.listeners removeObjectForKey:token];
         if (!r.listeners.count) { [r.task cancel]; [self.requests removeObjectForKey:r.url]; [self pump]; }
         break;
     }
 }
-- (void)finish:(DyyinRadarAvatarRequest *)r image:(UIImage *)image {
+- (void)finish:(DyyinRadarAvatarRequestV103 *)r image:(UIImage *)image {
     if (self.requests[r.url] != r) return;
     NSArray *listeners = r.listeners.allValues; [self.requests removeObjectForKey:r.url];
     if (image) [self.cache setObject:image forKey:r.url cost:128 * 128 * 4];
@@ -70,21 +70,21 @@
 }
 - (void)stop {
     NSArray *pending = self.requests.allValues; [self.requests removeAllObjects];
-    for (DyyinRadarAvatarRequest *r in pending) { [r.task cancel]; for (void (^reply)(UIImage *) in r.listeners.allValues) reply(nil); }
+    for (DyyinRadarAvatarRequestV103 *r in pending) { [r.task cancel]; for (void (^reply)(UIImage *) in r.listeners.allValues) reply(nil); }
 }
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveResponse:(NSURLResponse *)response completionHandler:(void (^)(NSURLSessionResponseDisposition))completion {
-    DyyinRadarAvatarRequest *r = self.requests[task.taskDescription];
+    DyyinRadarAvatarRequestV103 *r = self.requests[task.taskDescription];
     BOOL valid = r.task == task && [(NSHTTPURLResponse *)response statusCode] == 200 &&
         [response.MIMEType hasPrefix:@"image/"] && response.expectedContentLength <= 2 * 1024 * 1024;
     completion(valid ? NSURLSessionResponseAllow : NSURLSessionResponseCancel);
 }
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
-    DyyinRadarAvatarRequest *r = self.requests[task.taskDescription]; if (r.task != task) return;
+    DyyinRadarAvatarRequestV103 *r = self.requests[task.taskDescription]; if (r.task != task) return;
     if (r.data.length + data.length > 2 * 1024 * 1024) { [task cancel]; [self finish:r image:nil]; return; }
     [r.data appendData:data];
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
-    DyyinRadarAvatarRequest *r = self.requests[task.taskDescription]; if (r.task != task) return;
+    DyyinRadarAvatarRequestV103 *r = self.requests[task.taskDescription]; if (r.task != task) return;
     if (error || !r.data.length) { [self finish:r image:nil]; return; }
     NSData *data = r.data; r.data = nil;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY, 0), ^{
@@ -99,25 +99,25 @@
     });
 }
 @end
-@interface DyyinRadarAvatarCell : UITableViewCell
+@interface DyyinRadarAvatarCellV103 : UITableViewCell
 @property(nonatomic, copy) NSString *avatarURL;
 @property(nonatomic, copy) NSString *loadToken;
 @property(nonatomic) BOOL hasAvatar;
 - (void)loadAvatar;
 @end
-@implementation DyyinRadarAvatarCell
+@implementation DyyinRadarAvatarCellV103
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     if (self.window) {
         [NSNotificationCenter.defaultCenter removeObserver:self name:UIApplicationDidBecomeActiveNotification object:nil];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(loadAvatar) name:UIApplicationDidBecomeActiveNotification object:nil];
         [self loadAvatar];
-    } else { [DyyinRadarAvatarLoader.shared cancel:self.loadToken]; self.loadToken = nil; [NSNotificationCenter.defaultCenter removeObserver:self]; }
+    } else { [DyyinRadarAvatarLoaderV103.shared cancel:self.loadToken]; self.loadToken = nil; [NSNotificationCenter.defaultCenter removeObserver:self]; }
 }
 - (void)loadAvatar {
     if (!self.window || self.hasAvatar || self.loadToken || !self.avatarURL.length) return;
     __weak typeof(self) weakSelf = self;
-    self.loadToken = [DyyinRadarAvatarLoader.shared load:self.avatarURL reply:^(UIImage *image) {
+    self.loadToken = [DyyinRadarAvatarLoaderV103.shared load:self.avatarURL reply:^(UIImage *image) {
         typeof(self) self = weakSelf; if (!self) return; self.loadToken = nil;
         if (!image || !self.window) return;
         self.hasAvatar = YES;
@@ -125,10 +125,10 @@
         config.image = image; config.imageProperties.tintColor = nil; self.contentConfiguration = config;
     }];
 }
-- (void)dealloc { [DyyinRadarAvatarLoader.shared cancel:self.loadToken]; [NSNotificationCenter.defaultCenter removeObserver:self]; }
+- (void)dealloc { [DyyinRadarAvatarLoaderV103.shared cancel:self.loadToken]; [NSNotificationCenter.defaultCenter removeObserver:self]; }
 @end
 UITableViewCell *DyyinRadarPersonCell(NSDictionary *person, NSString *subtitle, BOOL disclosure) {
-    DyyinRadarAvatarCell *cell = [[DyyinRadarAvatarCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+    DyyinRadarAvatarCellV103 *cell = [[DyyinRadarAvatarCellV103 alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
     UITableViewCell *template = DyyinRadarCell(DyyinRadarDisplayName(person), subtitle, @"person.crop.circle.fill", disclosure);
     UIListContentConfiguration *config = [(UIListContentConfiguration *)template.contentConfiguration copy];
     config.imageProperties.maximumSize = CGSizeMake(46, 46); config.imageProperties.reservedLayoutSize = CGSizeMake(46, 46);
