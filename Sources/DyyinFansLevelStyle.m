@@ -20,12 +20,12 @@ NSDictionary *DyyinFansLevelStyle(void) {
     return style;
 }
 
-@interface DyyinFansLevelLabel ()
+@interface DyyinFansLevelLabelV103 ()
 @property(nonatomic) CGFloat capsuleScale;
 @property(nonatomic) UIActivityIndicatorView *loadingIndicator;
 - (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style preview:(BOOL)preview;
 @end
-@implementation DyyinFansLevelLabel
+@implementation DyyinFansLevelLabelV103
 - (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style { [self configureLevel:level style:style preview:NO]; }
 - (void)configureLevelPreview:(NSNumber *)level style:(NSDictionary *)style { [self configureLevel:level style:style preview:YES]; }
 - (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style preview:(BOOL)preview {
@@ -87,18 +87,18 @@ NSDictionary *DyyinFansLevelStyle(void) {
 }
 @end
 
-@interface DyyinFansLevelEditor : UITableViewController <UIColorPickerViewControllerDelegate>
+@interface DyyinFansLevelEditorV103 : UITableViewController <UIColorPickerViewControllerDelegate>
 @property(nonatomic, strong) NSMutableDictionary *draft;
-@property(nonatomic, strong) DyyinFansLevelLabel *badge;
+@property(nonatomic, strong) DyyinFansLevelLabelV103 *badge;
 @property(nonatomic, copy) NSString *colorKey;
 @end
-@implementation DyyinFansLevelEditor
+@implementation DyyinFansLevelEditorV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"等级胶囊样式";
     self.draft = [DyyinFansLevelStyle() mutableCopy];
-    self.badge = [DyyinFansLevelLabel new];
+    self.badge = [DyyinFansLevelLabelV103 new];
     [self.badge configureLevelPreview:@32 style:self.draft];
     DyyinStyleController(self);
     self.tableView.backgroundColor = DyyinBackground();
@@ -221,5 +221,5 @@ NSDictionary *DyyinFansLevelStyle(void) {
 }
 @end
 void DyyinPresentFansLevelStyle(UIViewController *source) {
-    DyyinPresentController(source,[DyyinFansLevelEditor new]);
+    DyyinPresentController(source,[DyyinFansLevelEditorV103 new]);
 }

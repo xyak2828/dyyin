@@ -4,7 +4,7 @@
 #import "DyyinAccountScope.h"
 
 NSNotificationName const DyyinFansQuerySessionChanged=@"DyyinFansQuerySessionChanged";
-static NSMutableDictionary<NSString *,DyyinFansQuerySession *> *DyyinFansSessions;
+static NSMutableDictionary<NSString *,DyyinFansQuerySessionV103 *> *DyyinFansSessions;
 static dispatch_queue_t DyyinFansHistoryQueue;
 NSString *DyyinFansBeijingTime(NSDate *date) {
     if (!date) return @"尚未开始";
@@ -24,8 +24,8 @@ static BOOL DyyinFansSessionMatches(NSDictionary *person,NSDictionary *anchor,NS
 static NSArray *DyyinFansResultKeys(void) {
     return @[@"person",@"anchor",@"level",@"minimum",@"maximum",@"diamond",@"clubs",@"date",@"notice",@"diagnostic",@"source",@"libraryRows",@"libraryTotal",@"libraryCompleted",@"libraryUnknown",@"libraryComplete"];
 }
-@interface DyyinFansQuerySession ()
-@property(nonatomic,strong) DyyinFansService *service;
+@interface DyyinFansQuerySessionV103 ()
+@property(nonatomic,strong) DyyinFansServiceV103 *service;
 @property(nonatomic) NSUInteger generation,accountGeneration;
 @property(nonatomic) BOOL resumeWhenActive;
 @property(nonatomic) BOOL clubBackfillRunning;
@@ -33,15 +33,15 @@ static NSArray *DyyinFansResultKeys(void) {
 // 已补到的团名（entry.id → 行）：主查询新快照合并时回填，避免团名闪烁消失。
 @property(nonatomic,strong) NSMutableDictionary<NSString *,NSDictionary *> *clubBackfillFilled;
 @end
-@implementation DyyinFansQuerySession
+@implementation DyyinFansQuerySessionV103
 + (void)initialize {
-    if (self!=DyyinFansQuerySession.class) return;
+    if (self!=DyyinFansQuerySessionV103.class) return;
     DyyinFansSessions=[NSMutableDictionary new];
     DyyinFansHistoryQueue=dispatch_queue_create("com.dyyin.fans.history",DISPATCH_QUEUE_SERIAL);
 }
 - (instancetype)init {
     if (!(self=[super init])) return nil;
-    self.service=[DyyinFansService new]; self.status=@"等待查询";
+    self.service=[DyyinFansServiceV103 new]; self.status=@"等待查询";
     NSNotificationCenter *center=NSNotificationCenter.defaultCenter;
     [center addObserver:self selector:@selector(scopeChanged) name:DyyinAccountScopeChangedNotification object:nil];
     [center addObserver:self selector:@selector(scopeChanged) name:DyyinPreferencesChangedNotification object:nil];
@@ -52,9 +52,9 @@ static NSArray *DyyinFansResultKeys(void) {
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; [self.service cancel]; }
 + (instancetype)newSessionForPerson:(NSDictionary *)person anchor:(NSDictionary *)anchor {
     NSString *account=DyyinAccountScopeCurrentID();
-    for (DyyinFansQuerySession *running in DyyinFansSessions.allValues)
+    for (DyyinFansQuerySessionV103 *running in DyyinFansSessions.allValues)
         if (running.busy && [running.account isEqual:account] && DyyinFansSessionMatches(person,anchor,running.person,running.anchor)) return running;
-    DyyinFansQuerySession *session=[self new]; session.identifier=NSUUID.UUID.UUIDString;
+    DyyinFansQuerySessionV103 *session=[self new]; session.identifier=NSUUID.UUID.UUIDString;
     session.account=DyyinAccountScopeCurrentID(); session.person=person; session.anchor=anchor;
     session.accountGeneration=DyyinAccountScopeGeneration();
     if (anchor) { NSMutableDictionary *entry=[anchor mutableCopy]; entry[@"enabled"]=@YES; session.entries=DyyinFansLibraryNormalize(@[entry],nil) ?: @[]; }
@@ -72,13 +72,13 @@ static NSArray *DyyinFansResultKeys(void) {
         NSDictionary *record=[NSDictionary dictionaryWithContentsOfFile:[directory stringByAppendingPathComponent:name]];
         if ([record[@"account"] isEqual:account] && DyyinFansSamePerson(person,record[@"person"]) && [record[@"id"] isKindOfClass:NSString.class] && [record[@"started"] isKindOfClass:NSDate.class]) records[record[@"id"]]=record;
     }
-    for (DyyinFansQuerySession *session in DyyinFansSessions.allValues)
+    for (DyyinFansQuerySessionV103 *session in DyyinFansSessions.allValues)
         if ([session.account isEqual:account] && session.startedAt && DyyinFansSamePerson(person,session.person)) records[session.identifier]=session.record;
     return [records.allValues sortedArrayUsingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b) { return [b[@"started"] compare:a[@"started"]]; }];
 }
 + (instancetype)sessionWithRecord:(NSDictionary *)record {
     if (![record[@"account"] isEqual:DyyinAccountScopeCurrentID()] || ![record[@"id"] isKindOfClass:NSString.class]) return nil;
-    DyyinFansQuerySession *session=DyyinFansSessions[record[@"id"]]; if (session) return session;
+    DyyinFansQuerySessionV103 *session=DyyinFansSessions[record[@"id"]]; if (session) return session;
     if (![record[@"person"] isKindOfClass:NSDictionary.class] || ![record[@"entries"] isKindOfClass:NSArray.class]) return nil;
     session=[self new]; session.identifier=record[@"id"]; session.account=record[@"account"]; session.person=record[@"person"];
     session.anchor=[record[@"anchor"] isKindOfClass:NSDictionary.class] ? record[@"anchor"] : nil;
@@ -87,7 +87,7 @@ static NSArray *DyyinFansResultKeys(void) {
     session.status=session.complete ? @"已保存的查询结果" : @"查询已暂停，可继续上次进度";
     NSDictionary *result=record[@"result"];
     if ([result isKindOfClass:NSDictionary.class] && [result[@"person"] isKindOfClass:NSDictionary.class] && [result[@"libraryRows"] isKindOfClass:NSArray.class]) {
-        session.result=[DyyinFansResult new];
+        session.result=[DyyinFansResultV103 new];
         for (NSString *key in DyyinFansResultKeys()) if (result[key]) [session.result setValue:result[key] forKey:key];
     }
     session.accountGeneration=DyyinAccountScopeGeneration(); DyyinFansSessions[session.identifier]=session;
@@ -96,7 +96,7 @@ static NSArray *DyyinFansResultKeys(void) {
 + (instancetype)sessionForPerson:(NSDictionary *)person anchor:(NSDictionary *)anchor {
     for (NSDictionary *record in [self historyForPerson:person])
         if (DyyinFansSessionMatches(person,anchor,record[@"person"],record[@"anchor"])) {
-            DyyinFansQuerySession *session=[self sessionWithRecord:record]; if (session) return session;
+            DyyinFansQuerySessionV103 *session=[self sessionWithRecord:record]; if (session) return session;
         }
     return [self newSessionForPerson:person anchor:anchor];
 }
@@ -125,7 +125,7 @@ static NSArray *DyyinFansResultKeys(void) {
 }
 - (void)saveResult { [self publish:YES]; }
 // 把已补到的团名合并进任意结果快照（按 entry.id），返回是否改动。
-- (BOOL)mergeBackfilledClubNamesIntoResult:(DyyinFansResult *)result {
+- (BOOL)mergeBackfilledClubNamesIntoResult:(DyyinFansResultV103 *)result {
     if (!result.libraryRows.count || !self.clubBackfillFilled.count) return NO;
     BOOL changed = NO;
     NSMutableArray *merged = [NSMutableArray arrayWithCapacity:result.libraryRows.count];
@@ -179,7 +179,7 @@ static NSArray *DyyinFansResultKeys(void) {
     self.clubBackfillRunning = YES;
     __weak typeof(self) weakSelf = self;
     void (^apply)(NSArray<NSDictionary *> *, NSString *, BOOL) = ^(NSArray<NSDictionary *> *updated, NSString *diagnostic, BOOL done) {
-        DyyinFansQuerySession *self = weakSelf;
+        DyyinFansQuerySessionV103 *self = weakSelf;
         if (!self) return;
         if (done) self.clubBackfillRunning = NO;
         if (!self.clubBackfillFilled) self.clubBackfillFilled = [NSMutableDictionary dictionary];
@@ -235,16 +235,16 @@ static NSArray *DyyinFansResultKeys(void) {
     __weak typeof(self) weakSelf=self;
     BOOL (^valid)(void)=^BOOL { return weakSelf && weakSelf.busy && weakSelf.generation==token && DyyinAccountScopeMatches(weakSelf.account,weakSelf.accountGeneration); };
     self.service.progress=^(NSString *text) { if (!valid()) return; weakSelf.status=text; [weakSelf publish:NO]; };
-    self.service.partialResult=^(DyyinFansResult *result) {
+    self.service.partialResult=^(DyyinFansResultV103 *result) {
         if (!valid()) return;
         [weakSelf mergeBackfilledClubNamesIntoResult:result];
         weakSelf.result=result; [weakSelf publish:YES];
         [weakSelf backfillClubNamesIfNeeded]; // 与主查询同时：新行缺团名立即入队补查
     };
     [self publish:YES];
-    [self.service resumeLibraryForTarget:self.person entries:self.entries result:self.result completion:^(DyyinFansResult *result,NSError *error) {
+    [self.service resumeLibraryForTarget:self.person entries:self.entries result:self.result completion:^(DyyinFansResultV103 *result,NSError *error) {
         if (!valid()) return;
-        DyyinFansQuerySession *self=weakSelf; self.busy=NO;
+        DyyinFansQuerySessionV103 *self=weakSelf; self.busy=NO;
         if (result) { [self mergeBackfilledClubNamesIntoResult:result]; self.result=result; self.person=result.person ?: self.person; }
         self.complete=result.libraryComplete;
         self.status=error.localizedDescription ?: (self.complete ? @"查询完成" : @"查询已暂停，可继续");

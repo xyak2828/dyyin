@@ -2,7 +2,7 @@
 #import <UIKit/UIKit.h>
 #import <WebKit/WebKit.h>
 
-@interface DyyinCredentialPage : UIViewController <WKNavigationDelegate, WKHTTPCookieStoreObserver>
+@interface DyyinCredentialPageV103 : UIViewController <WKNavigationDelegate, WKHTTPCookieStoreObserver>
 @property(nonatomic,readonly,strong) WKWebView *web;
 @property(nonatomic,copy) NSURL *startURL;
 @property(nonatomic,copy) NSString *instructions, *resultTitle, *resultDetail, *savedMessage, *browserUserAgent;

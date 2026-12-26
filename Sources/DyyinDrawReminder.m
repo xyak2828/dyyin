@@ -21,13 +21,13 @@ NSString *DyyinNavigateToLiveRoom(NSDictionary *target) {
     return ((BOOL (*)(id,SEL,id))objc_msgSend)(router,sel,route) ? nil : @"未能打开直播入口，请稍后从主播主页进入";
 }
 static double DRClock(void) { static mach_timebase_info_data_t scale; static dispatch_once_t once; dispatch_once(&once,^{ mach_timebase_info(&scale); }); return (double)mach_continuous_time()*scale.numer/scale.denom/1e9; }
-@interface DyyinDrawCard : UIViewController
+@interface DyyinDrawCardV103 : UIViewController
 @property(nonatomic,strong) NSDictionary *record;
 @property(nonatomic,strong) UILabel *countdown;
 @property(nonatomic,copy) void (^choice)(BOOL);
 - (void)updateRemaining:(double)remaining;
 @end
-@implementation DyyinDrawCard
+@implementation DyyinDrawCardV103
 - (void)viewDidLoad {
     [super viewDidLoad]; DyyinStyleController(self); self.view.backgroundColor=[UIColor.blackColor colorWithAlphaComponent:.35];
     UIView *card=[UIView new]; card.backgroundColor=DyyinCardBackground(); card.layer.cornerRadius=22; card.clipsToBounds=YES; card.translatesAutoresizingMaskIntoConstraints=NO; [self.view addSubview:card];
@@ -76,18 +76,18 @@ static double DRClock(void) { static mach_timebase_info_data_t scale; static dis
 - (void)jump { if (self.choice) self.choice(YES); }
 - (void)ignore { if (self.choice) self.choice(NO); }
 @end
-@interface DyyinDrawCenter : NSObject
+@interface DyyinDrawCenterV103 : NSObject
 @property(nonatomic,strong) NSMutableDictionary *records;
 @property(nonatomic,strong) NSMutableDictionary *monotonic;
 @property(nonatomic,strong) NSTimer *timer;
-@property(nonatomic,strong) DyyinDrawCard *card;
+@property(nonatomic,strong) DyyinDrawCardV103 *card;
 @property(nonatomic) BOOL keyboardVisible;
 @property(nonatomic) BOOL dismissing;
 + (instancetype)shared;
 - (void)tick;
 - (void)remember:(NSDictionary *)record;
 @end
-@implementation DyyinDrawCenter
+@implementation DyyinDrawCenterV103
 + (instancetype)shared { static id v; static dispatch_once_t once; dispatch_once(&once,^{v=[self new];}); return v; }
 - (instancetype)init {
     if ((self=[super init])) {
@@ -184,7 +184,7 @@ static double DRClock(void) { static mach_timebase_info_data_t scale; static dis
     [due sortUsingComparator:^NSComparisonResult(NSString *a,NSString *b){return [self.monotonic[a] compare:self.monotonic[b]];}];
     NSString *key=due.firstObject; NSMutableDictionary *r=[self.records[key] mutableCopy];
     if (DyyinLiveToolsIsRoomVisible(r[@"room"])) return;
-    DyyinDrawCard *card=[DyyinDrawCard new]; card.record=r; card.modalPresentationStyle=UIModalPresentationOverFullScreen; card.modalTransitionStyle=UIModalTransitionStyleCrossDissolve;
+    DyyinDrawCardV103 *card=[DyyinDrawCardV103 new]; card.record=r; card.modalPresentationStyle=UIModalPresentationOverFullScreen; card.modalTransitionStyle=UIModalTransitionStyleCrossDissolve;
     __weak typeof(self) weak=self; card.choice=^(BOOL jump){[weak close:jump];}; self.card=card;
     [DyyinTopController() presentViewController:card animated:YES completion:^{
         if (self.card!=card || self.dismissing || !card.view.window || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || DyyinLiveToolsIsRoomVisible(r[@"room"])) { if (self.card==card) [self close:NO]; return; }
@@ -203,6 +203,6 @@ NSDictionary *DyyinDrawReminderOwner(id owner) {
 void DyyinRememberDraw(NSString *kind,NSString *account,NSString *room,NSString *activity,NSString *prize,NSDictionary *owner,NSTimeInterval remaining) {
     if (!isfinite(remaining) || remaining<=0 || remaining>86400 || !kind.length || !account.length || !room.length || !activity.length) return;
     NSMutableDictionary *r=[(owner ?: @{}) mutableCopy]; [r addEntriesFromDictionary:@{@"kind":kind,@"account":account,@"room":room,@"activity":activity,@"prize":prize ?: @"",@"deadline":@(NSDate.date.timeIntervalSince1970+remaining),@"confirmed":@YES}];
-    dispatch_async(dispatch_get_main_queue(),^{[[DyyinDrawCenter shared] remember:r];});
+    dispatch_async(dispatch_get_main_queue(),^{[[DyyinDrawCenterV103 shared] remember:r];});
 }
-void DyyinInstallDrawReminders(void) { dispatch_async(dispatch_get_main_queue(),^{[[DyyinDrawCenter shared] tick];}); }
+void DyyinInstallDrawReminders(void) { dispatch_async(dispatch_get_main_queue(),^{[[DyyinDrawCenterV103 shared] tick];}); }

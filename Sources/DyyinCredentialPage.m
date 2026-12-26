@@ -3,14 +3,14 @@
 #import "DyyinCore.h"
 #import <QuartzCore/QuartzCore.h>
 
-@interface DyyinCredentialCard : UIView
+@interface DyyinCredentialCardV103 : UIView
 @property(nonatomic,strong) UIButton *saveButton;
 @property(nonatomic,copy) dispatch_block_t confirm;
 - (instancetype)initWithTitle:(NSString *)title detail:(NSString *)detail;
 - (void)showIn:(UIView *)host;
 @end
 
-@implementation DyyinCredentialCard {
+@implementation DyyinCredentialCardV103 {
     CAShapeLayer *_check;
     UIScrollView *_card;
     UILabel *_title;
@@ -70,15 +70,15 @@
 - (void)save { if (self.saveButton.enabled && self.confirm) self.confirm(); }
 @end
 
-@interface DyyinCredentialPage ()
+@interface DyyinCredentialPageV103 ()
 @property(nonatomic,strong) WKWebView *web;
 @property(nonatomic,strong) UILabel *status;
-@property(nonatomic,strong) DyyinCredentialCard *card;
+@property(nonatomic,strong) DyyinCredentialCardV103 *card;
 @property(nonatomic,copy) id candidateID;
 @property(nonatomic) BOOL visible, closed, reading, dirty, saving, started;
 @property(nonatomic) NSUInteger epoch;
 @end
-@implementation DyyinCredentialPage
+@implementation DyyinCredentialPageV103
 - (void)viewDidLoad {
     [super viewDidLoad]; DyyinStyleController(self); self.view.backgroundColor=DyyinBackground();
     self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemRefresh target:self action:@selector(refreshWebsite)];
@@ -119,7 +119,7 @@
     if (self.reading) { self.dirty=YES; return; }
     self.reading=YES; NSUInteger epoch=self.epoch; __weak typeof(self) weak=self;
     [self readCandidate:^(NSDictionary *candidate,NSString *reason) {
-        DyyinCredentialPage *page=weak; if (!page || page.epoch!=epoch || ![page isCurrent]) return;
+        DyyinCredentialPageV103 *page=weak; if (!page || page.epoch!=epoch || ![page isCurrent]) return;
         page.reading=NO;
         BOOL reread=page.dirty; page.dirty=NO;
         if (!candidate[@"identity"]) {
@@ -129,7 +129,7 @@
             return;
         }
         [page dropCard]; page.candidateID=candidate[@"identity"];
-        page.card=[[DyyinCredentialCard alloc] initWithTitle:page.resultTitle detail:page.resultDetail];
+        page.card=[[DyyinCredentialCardV103 alloc] initWithTitle:page.resultTitle detail:page.resultDetail];
         page.card.confirm=^{ [weak save]; }; [page.card showIn:page.view];
     }];
 }
@@ -138,7 +138,7 @@
     self.saving=YES; self.card.saveButton.enabled=NO; self.reading=NO; self.dirty=NO;
     NSUInteger epoch=++self.epoch; __weak typeof(self) weak=self;
     [self readCandidate:^(NSDictionary *candidate,NSString *reason) {
-        DyyinCredentialPage *page=weak;
+        DyyinCredentialPageV103 *page=weak;
         if (!page || page.epoch!=epoch || !page.saving || ![page isCurrent]) return;
         page.saving=NO;
         if (![page.candidateID isEqual:candidate[@"identity"]]) {

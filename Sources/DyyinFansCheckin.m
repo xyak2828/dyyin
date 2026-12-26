@@ -31,7 +31,7 @@ NSString *DyyinFansCheckinGuide(void) {
  return @"每日到点读取已选主播的今日日历，只给确认未签到的主播执行免费签到。日历暂不可读时，5 分钟后在前台重新检查。官方禁用或要求送礼时跳过。\n\n「一键补签」立即刷新已选主播的成员资格和今日状态，执行后汇总结果。已提交但回执不明确时，当天跳过重复提交。\n\n请在抖音前台执行。";
 }
 NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱包",@"wallet_open"],@[@"标记：已有灯牌主播列表",@"fans_page_open"],@[@"标记：签到前日历",@"calendar_before"],@[@"标记：签到结果已显示",@"checkin_result"],@[@"标记：返回后今天已打钩",@"calendar_after"]];}
-@interface DyyinFansCheckinBatch : NSObject
+@interface DyyinFansCheckinBatchV103 : NSObject
 @property(nonatomic,copy) NSString *account,*day;
 @property(nonatomic) NSUInteger generation;
 @property(nonatomic,strong) NSMutableArray<NSString *> *remaining;
@@ -39,35 +39,35 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
 @property(nonatomic) NSUInteger signedCount,alreadyCount,skippedCount,unconfirmedCount;
 - (BOOL)current;
 @end
-@implementation DyyinFansCheckinBatch
+@implementation DyyinFansCheckinBatchV103
 - (BOOL)current {
  return DyyinAccountScopeMatches(self.account,self.generation) && [self.day isEqual:DyyinFCDay(NSDate.date)] &&
      UIApplication.sharedApplication.applicationState==UIApplicationStateActive;
 }
 @end
-@interface DyyinFansCheckinRunner:NSObject
+@interface DyyinFansCheckinRunnerV103:NSObject
 @property(nonatomic,strong) NSTimer *timer;
 @property(nonatomic,copy) NSString *owner;
 @property(nonatomic) NSUInteger epoch;
 @property(nonatomic,copy) NSString *jobAccount,*jobAnchor,*jobDay,*phase;
 @property(nonatomic) NSUInteger jobGeneration;
-@property(nonatomic,strong) DyyinFansCheckinBatch *batch,*jobBatch;
+@property(nonatomic,strong) DyyinFansCheckinBatchV103 *batch,*jobBatch;
 @property(nonatomic,copy) NSArray *configuration;
 - (void)refresh;
 - (void)tick;
 - (void)scheduleTimer;
 @end
-@implementation DyyinFansCheckinRunner
+@implementation DyyinFansCheckinRunnerV103
 - (NSArray *)currentConfiguration {NSString *account=DyyinAccountScopeCurrentID();NSDictionary *plan=FCPlan(account);return @[account ?: @"",@(DyyinAccountScopeGeneration()),plan[@"enabled"],plan[@"minutes"],plan[@"selected"]];}
 - (void)preferencesChanged {if(![self.configuration isEqual:[self currentConfiguration]])[self refresh];}
 - (void)cancel {
  self.epoch++;NSString *owner=self.owner;self.owner=nil;
- if(owner){[[DyyinRadarNetwork shared] cancelOwner:owner];NSMutableDictionary *plan=FCPlan(self.jobAccount),*results=[plan[@"results"] mutableCopy];
+ if(owner){[[DyyinRadarNetworkV103 shared] cancelOwner:owner];NSMutableDictionary *plan=FCPlan(self.jobAccount),*results=[plan[@"results"] mutableCopy];
   if([results[self.jobAnchor][@"day"] isEqual:self.jobDay] && [results[self.jobAnchor][@"state"] isEqual:@"pending"]){if([plan[@"attempts"][self.jobAnchor] isEqual:self.jobDay])results[self.jobAnchor]=@{@"day":self.jobDay,@"state":@"unconfirmed",@"message":@"任务已暂停；请核对官方结果，今日不重复提交"};else [results removeObjectForKey:self.jobAnchor];plan[@"results"]=results;FCWrite(self.jobAccount,plan);}}
  self.jobAccount=nil;self.jobAnchor=nil;self.jobDay=nil;self.phase=nil;self.jobBatch=nil;
 }
 - (void)finishBatch:(NSString *)message {
- DyyinFansCheckinBatch *batch=self.batch;
+ DyyinFansCheckinBatchV103 *batch=self.batch;
  if(!batch)return;
  self.batch=nil;
  BOOL sameAccount=DyyinAccountScopeMatches(batch.account,batch.generation);
@@ -98,12 +98,12 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
  NSDictionary *plan=FCPlan(DyyinAccountScopeCurrentID());if(![plan[@"enabled"] boolValue])return;
  [self scheduleTimer];[self tick];
 }
-- (void)loadBatchRoster:(DyyinFansCheckinBatch *)batch {
+- (void)loadBatchRoster:(DyyinFansCheckinBatchV103 *)batch {
  if (batch.loadingRoster) return;
  batch.loadingRoster=YES;
  __weak typeof(self) weakSelf=self;
  DyyinFansCheckinRefreshRoster(batch.account,batch.generation,^(BOOL complete, NSString *message) {
-  DyyinFansCheckinRunner *runner=weakSelf;
+  DyyinFansCheckinRunnerV103 *runner=weakSelf;
   if(runner.batch!=batch)return;
   if(!complete || ![batch current]){
    [runner finishBatch:complete ? @"账号或日期已变化，请重新补签" :
@@ -125,7 +125,7 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
  }
  if(self.batch && ![self.batch current]) [self finishBatch:@"补签已停止，请在当前账号和日期重新执行"];
  if(self.owner || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive)return;
- DyyinFansCheckinBatch *batch=self.batch;
+ DyyinFansCheckinBatchV103 *batch=self.batch;
  if(batch && !batch.rosterReady){[self loadBatchRoster:batch];return;}
  NSString *account=DyyinAccountScopeCurrentID();NSUInteger generation=DyyinAccountScopeGeneration();if(!account.length)return;
  NSDate *now=NSDate.date;NSMutableDictionary *plan=FCPlan(account);
@@ -148,7 +148,7 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
  [self checkAnchor:uid account:account generation:generation date:now batch:batch];
 }
 - (void)checkAnchor:(NSString *)uid account:(NSString *)account generation:(NSUInteger)generation
-              date:(NSDate *)now batch:(DyyinFansCheckinBatch *)batch {
+              date:(NSDate *)now batch:(DyyinFansCheckinBatchV103 *)batch {
  NSDictionary *request=DyyinFCRequest(DyyinFCOfficialProtocol(uid),uid,now),*calendar=DyyinFCCalendarRequest(uid,now);if(!request||!calendar)return;
  NSString *day=DyyinFCDay(now),*owner=[@"fans-checkin." stringByAppendingString:NSUUID.UUID.UUIDString];self.owner=owner;self.jobAccount=account;self.jobAnchor=uid;self.jobDay=day;self.phase=@"calendar";NSUInteger epoch=self.epoch;
  self.jobGeneration=generation;self.jobBatch=batch;
@@ -156,7 +156,7 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
  NSMutableDictionary *results=[plan[@"results"] mutableCopy];results[uid]=@{@"day":day,@"state":@"pending",@"message":@"正在读取官方今日签到日历"};plan[@"results"]=results;FCWrite(account,plan);
  __weak typeof(self) weakSelf=self;
  BOOL (^guard)(void)=^BOOL{
-  DyyinFansCheckinRunner *runner=weakSelf;
+  DyyinFansCheckinRunnerV103 *runner=weakSelf;
   NSDictionary *latest=FCPlan(account);
   return (batch ? runner.batch==batch && [batch current] : [latest[@"enabled"] boolValue]) &&
       FCSelectedMember(latest,uid) && runner && runner.epoch==epoch && [runner.owner isEqual:owner] &&
@@ -164,7 +164,7 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
       UIApplication.sharedApplication.applicationState==UIApplicationStateActive;
  };
  void (^finish)(NSString *,NSString *)=^(NSString *state,NSString *message){
-  if(!guard())return;DyyinFansCheckinRunner *runner=weakSelf;BOOL newReceipt=[state isEqual:@"success"] && [runner.phase isEqual:@"finished"];runner.owner=nil;runner.phase=nil;runner.jobBatch=nil;
+  if(!guard())return;DyyinFansCheckinRunnerV103 *runner=weakSelf;BOOL newReceipt=[state isEqual:@"success"] && [runner.phase isEqual:@"finished"];runner.owner=nil;runner.phase=nil;runner.jobBatch=nil;
   NSMutableDictionary *current=FCPlan(account),*r=[current[@"results"] mutableCopy];NSMutableDictionary *result=[@{@"day":day,@"state":state,@"message":message} mutableCopy];
   if([state isEqual:@"calendar_retry"])result[@"retry_after"]=@([NSDate.date timeIntervalSince1970]+300);
   r[uid]=result;current[@"results"]=r;FCWrite(account,current);
@@ -194,7 +194,7 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
   weakSelf.phase=@"queued";
 
   BOOL (^beginSubmission)(void)=^BOOL{
-   DyyinFansCheckinRunner *runner=weakSelf;
+   DyyinFansCheckinRunnerV103 *runner=weakSelf;
    if(!guard() || ![runner.phase isEqual:@"queued"])return NO;
    NSMutableDictionary *current=FCPlan(account),*attempts=[current[@"attempts"] mutableCopy];
    if([attempts[uid] isEqual:day])return NO;
@@ -219,11 +219,11 @@ NSArray *DyyinFansCheckinStages(void) {return @[@[@"标记：已进入我的钱�
 }
 
 @end
-static DyyinFansCheckinRunner *FCRunner;
+static DyyinFansCheckinRunnerV103 *FCRunner;
 void DyyinStartFansCheckin(void) {
  if(!NSThread.isMainThread){dispatch_async(dispatch_get_main_queue(),^{DyyinStartFansCheckin();});return;}
  DyyinFansRosterInstall();
- if(!FCRunner){FCRunner=[DyyinFansCheckinRunner new];NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;
+ if(!FCRunner){FCRunner=[DyyinFansCheckinRunnerV103 new];NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;
  [nc addObserver:FCRunner selector:@selector(refresh) name:UIApplicationDidBecomeActiveNotification object:nil];
  [nc addObserver:FCRunner selector:@selector(inactive) name:UIApplicationWillResignActiveNotification object:nil];
  [nc addObserver:FCRunner selector:@selector(refresh) name:DyyinAccountScopeChangedNotification object:nil];
@@ -244,7 +244,7 @@ void DyyinFansCheckinCatchUp(NSString *account, NSUInteger generation) {
  NSArray *selected=FCPlan(account)[@"selected"];
  if(!selected.count){DyyinShowToast(@"fansCheckin",@"请先勾选需要补签的主播",NO,NO);return;}
  if(!FCRunner)DyyinStartFansCheckin();
- DyyinFansCheckinBatch *batch=[DyyinFansCheckinBatch new];
+ DyyinFansCheckinBatchV103 *batch=[DyyinFansCheckinBatchV103 new];
  batch.account=account;batch.generation=generation;batch.day=DyyinFCDay(NSDate.date);
  batch.remaining=[[[NSOrderedSet alloc] initWithArray:selected].array mutableCopy];
  FCRunner.batch=batch;
@@ -321,7 +321,7 @@ void DyyinFansCheckinLearnRoster(NSString *account,NSUInteger generation,id url,
  dispatch_async(dispatch_get_main_queue(),^{if(DyyinAccountScopeMatches(account,generation)){FCReconcileRoster(account,rows,revoked,NO);}});
 }
 
-@interface DyyinFansCheckinRosterRefresh:NSObject
+@interface DyyinFansCheckinRosterRefreshV103:NSObject
 @property(nonatomic,copy) NSString *account,*owner;
 @property(nonatomic) NSUInteger generation,offset,pages;
 @property(nonatomic,strong) NSMutableSet *seenMembers,*seenPages,*revoked;
@@ -333,12 +333,12 @@ void DyyinFansCheckinLearnRoster(NSString *account,NSUInteger generation,id url,
 - (void)cancel;
 - (void)finish:(BOOL)complete message:(NSString *)message;
 @end
-static DyyinFansCheckinRosterRefresh *FCListRefresh;
-@implementation DyyinFansCheckinRosterRefresh
+static DyyinFansCheckinRosterRefreshV103 *FCListRefresh;
+@implementation DyyinFansCheckinRosterRefreshV103
 - (BOOL)current {return !self.stopped&&FCListRefresh==self&&DyyinAccountScopeMatches(self.account,self.generation)&&UIApplication.sharedApplication.applicationState==UIApplicationStateActive;}
 - (void)finish:(BOOL)complete message:(NSString *)message {
  if(self.stopped)return;self.stopped=YES;
- [NSNotificationCenter.defaultCenter removeObserver:self];[[DyyinRadarNetwork shared] cancelOwner:self.owner];
+ [NSNotificationCenter.defaultCenter removeObserver:self];[[DyyinRadarNetworkV103 shared] cancelOwner:self.owner];
  if(FCListRefresh==self) FCListRefresh=nil;
  NSArray *replies=[self.completions copy];self.completions=nil;
  if(DyyinAccountScopeMatches(self.account,self.generation)){
@@ -353,7 +353,7 @@ static DyyinFansCheckinRosterRefresh *FCListRefresh;
  NSUInteger offset=self.offset;
  __weak typeof(self) weakSelf=self;
  DyyinLiveRequestChecked(@"https://webcast.amemv.com/webcast/fansclub/user_auto_light_up_list/",@"GET",@{@"offset":@(offset),@"count":@50,@"tab_type":@"all"},self.owner,^BOOL{return [weakSelf current];},^(id body,NSError *error){
-  DyyinFansCheckinRosterRefresh *refresh=weakSelf;if(!refresh||![refresh current]||refresh.offset!=offset)return;
+  DyyinFansCheckinRosterRefreshV103 *refresh=weakSelf;if(!refresh||![refresh current]||refresh.offset!=offset)return;
   NSDictionary *page=error?nil:DyyinFCManagementPage(body);
   if(!page){[refresh finish:NO message:@"官方名单读取失败或格式未知，已有名单保留"];return;}
   NSArray *rows=page[@"entries"];BOOL more=[page[@"has_more"] boolValue];NSUInteger count=[page[@"received_count"] unsignedIntegerValue];
@@ -389,7 +389,7 @@ void DyyinFansCheckinRefreshRoster(NSString *account,NSUInteger generation,void 
   if(completion)[FCListRefresh.completions addObject:[completion copy]];
   return;
  }
- [FCListRefresh cancel];DyyinFansCheckinRosterRefresh *refresh=[DyyinFansCheckinRosterRefresh new];refresh.account=account;refresh.generation=generation;refresh.owner=[@"fans-roster." stringByAppendingString:NSUUID.UUID.UUIDString];refresh.completions=[NSMutableArray new];refresh.seenMembers=[NSMutableSet new];refresh.seenPages=[NSMutableSet new];refresh.revoked=[NSMutableSet new];refresh.confirmed=[NSMutableDictionary new];FCListRefresh=refresh;
+ [FCListRefresh cancel];DyyinFansCheckinRosterRefreshV103 *refresh=[DyyinFansCheckinRosterRefreshV103 new];refresh.account=account;refresh.generation=generation;refresh.owner=[@"fans-roster." stringByAppendingString:NSUUID.UUID.UUIDString];refresh.completions=[NSMutableArray new];refresh.seenMembers=[NSMutableSet new];refresh.seenPages=[NSMutableSet new];refresh.revoked=[NSMutableSet new];refresh.confirmed=[NSMutableDictionary new];FCListRefresh=refresh;
  if(completion)[refresh.completions addObject:[completion copy]];
  NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;[nc addObserver:refresh selector:@selector(cancel) name:DyyinAccountScopeChangedNotification object:nil];[nc addObserver:refresh selector:@selector(cancel) name:UIApplicationWillResignActiveNotification object:nil];
  NSMutableDictionary *plan=FCPlan(account);plan[@"roster_refresh"]=@{@"state":@"loading",@"message":@"正在分页读取官方已有粉丝团名单"};FCWrite(account,plan);[refresh next];

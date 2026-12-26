@@ -2,14 +2,14 @@
 #import "DyyinFansLevelBadge.h"
 #import "DyyinFansService.h"
 
-@interface DyyinFansLevelBinding : NSObject
+@interface DyyinFansLevelBindingV103 : NSObject
 @property(nonatomic, weak) UIView *host;
 @property(nonatomic, weak) UILabel *titleLabel;
-@property(nonatomic, strong) DyyinFansLevelLabel *badge;
+@property(nonatomic, strong) DyyinFansLevelLabelV103 *badge;
 @property(nonatomic, copy) NSDictionary *person;
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, strong) NSNumber *level;
-@property(nonatomic, strong) DyyinFansService *service;
+@property(nonatomic, strong) DyyinFansServiceV103 *service;
 @property(nonatomic) BOOL queryScheduled;
 @property(nonatomic) BOOL loading;
 @property(nonatomic) BOOL unavailable;
@@ -17,29 +17,29 @@
 @property(nonatomic, strong) NSNumber *displayedLevel;
 @property(nonatomic) BOOL placing;
 @end
-@implementation DyyinFansLevelBinding
+@implementation DyyinFansLevelBindingV103
 - (void)dealloc { [_service cancel]; [_badge removeFromSuperview]; }
 @end
 
-@interface DyyinFansProfileLevelTarget : NSObject
+@interface DyyinFansProfileLevelTargetV103 : NSObject
 @property(nonatomic, weak) UIView *host;
 @property(nonatomic, weak) UILabel *titleLabel;
 @property(nonatomic, copy) NSString *identity;
 @property(nonatomic) NSTimeInterval lastScan;
 @end
-@implementation DyyinFansProfileLevelTarget @end
+@implementation DyyinFansProfileLevelTargetV103 @end
 
 static char DyyinLevelBindingKey;
 static char DyyinProfileLevelTargetKey;
 static NSHashTable<UIView *> *DyyinProfileStatisticViews;
 static NSCache<NSArray *, NSDictionary *> *DyyinLevelCache;
 static BOOL DyyinLevelEnabled;
-static NSMutableDictionary<NSArray *,DyyinFansService *> *DyyinLevelRequests;
-static NSMapTable<UILabel *,DyyinFansLevelBinding *> *DyyinLevelTitleBindings;
+static NSMutableDictionary<NSArray *,DyyinFansServiceV103 *> *DyyinLevelRequests;
+static NSMapTable<UILabel *,DyyinFansLevelBindingV103 *> *DyyinLevelTitleBindings;
 void DyyinFansReuseDisplayedLevel(NSDictionary *person) {
     NSString *account=DyyinFansAccount();
     for (UIView *host in DyyinProfileStatisticViews.allObjects) {
-        DyyinFansLevelBinding *binding=objc_getAssociatedObject(host,&DyyinLevelBindingKey);
+        DyyinFansLevelBindingV103 *binding=objc_getAssociatedObject(host,&DyyinLevelBindingKey);
         if (host.window && binding.level && binding.level.integerValue>=0 && [binding.account isEqual:account] && DyyinFansSamePerson(binding.person,person)) {
             DyyinFansCacheLevel(binding.person,binding.level); return;
         }
@@ -64,7 +64,7 @@ static UILabel *DyyinFansTitleLabel(UIView *host) {
     NSMutableArray<UIView *> *pending=[NSMutableArray arrayWithObject:host];
     for (NSUInteger index=0;index<pending.count && index<512;index++) {
         UIView *view=pending[index];
-        if (view.hidden || view.alpha<.01 || [view isKindOfClass:DyyinFansLevelLabel.class]) continue;
+        if (view.hidden || view.alpha<.01 || [view isKindOfClass:DyyinFansLevelLabelV103.class]) continue;
         if ([view isKindOfClass:UILabel.class] && DyyinFansIsCountTitle((UILabel *)view)) return (UILabel *)view;
         NSUInteger room=512-pending.count;
         if (room) [pending addObjectsFromArray:view.subviews.count>room ? [view.subviews subarrayWithRange:NSMakeRange(0,room)] : view.subviews];
@@ -88,7 +88,7 @@ static CGRect DyyinFansStatisticAnchor(UILabel *title,UIView *host) {
         UILabel *best=nil; CGFloat bestDistance=CGFLOAT_MAX;
         for (NSUInteger i=0;i<pending.count && i<64;i++) {
             UIView *view=pending[i];
-            if (view.hidden || view.alpha<.01 || [view isKindOfClass:DyyinFansLevelLabel.class]) continue;
+            if (view.hidden || view.alpha<.01 || [view isKindOfClass:DyyinFansLevelLabelV103.class]) continue;
             if ([view isKindOfClass:UILabel.class] && view!=title && DyyinFansNumericLabel((UILabel *)view)) {
                 CGRect count=DyyinFansTextFrame((UILabel *)view,host);
                 CGFloat dx=fabs(CGRectGetMidX(count)-CGRectGetMidX(anchor));
@@ -116,16 +116,16 @@ static UIView *DyyinFansLevelHostForTitle(UILabel *title) {
     for (NSUInteger depth=0;view && depth<12;depth++,view=view.superview) {
         if ([view isKindOfClass:UIWindow.class]) break;
         CGRect anchor=DyyinFansStatisticAnchor(title,view);
-        DyyinFansLevelBinding *known=[DyyinLevelTitleBindings objectForKey:title];
+        DyyinFansLevelBindingV103 *known=[DyyinLevelTitleBindings objectForKey:title];
         CGSize size=known.badge ? known.badge.intrinsicContentSize : CGSizeMake(66,24);
         CGRect required=CGRectMake(CGRectGetMaxX(anchor)+6,CGRectGetMidY(anchor)-size.height/2,size.width,size.height);
         if (view.bounds.size.width>=240 && CGRectContainsRect(view.bounds,required)) return view;
     }
     return nil;
 }
-static void DyyinFansClaimLevelTitle(DyyinFansLevelBinding *binding,UILabel *title) {
+static void DyyinFansClaimLevelTitle(DyyinFansLevelBindingV103 *binding,UILabel *title) {
     if (!DyyinLevelTitleBindings) DyyinLevelTitleBindings=[NSMapTable weakToWeakObjectsMapTable];
-    DyyinFansLevelBinding *previous=[DyyinLevelTitleBindings objectForKey:title];
+    DyyinFansLevelBindingV103 *previous=[DyyinLevelTitleBindings objectForKey:title];
     if (previous && previous!=binding) {
         UIView *host=previous.host;
         if (objc_getAssociatedObject(host,&DyyinLevelBindingKey)==previous) DyyinClearLevel(host);
@@ -140,7 +140,7 @@ static BOOL DyyinFansLevelUsableRect(CGRect rect) {
     return isfinite(rect.origin.x) && isfinite(rect.origin.y) && isfinite(rect.size.width) && isfinite(rect.size.height) &&
         rect.size.width>0 && rect.size.height>0;
 }
-static void DyyinPlaceLevel(DyyinFansLevelBinding *binding) {
+static void DyyinPlaceLevel(DyyinFansLevelBindingV103 *binding) {
     if (binding.placing) return;
     binding.placing=YES;
     @try {
@@ -160,7 +160,7 @@ static void DyyinPlaceLevel(DyyinFansLevelBinding *binding) {
             if (view.hidden || view.alpha<.01) { binding.badge.hidden=YES; return; }
         DyyinFansClaimLevelTitle(binding,title);
         if (!binding.badge) {
-            binding.badge=[DyyinFansLevelLabel new]; binding.badge.hidden=YES;
+            binding.badge=[DyyinFansLevelLabelV103 new]; binding.badge.hidden=YES;
             binding.displayedStyle=nil; binding.displayedLevel=nil;
         }
         NSDictionary *style=DyyinFansLevelStyle();
@@ -208,7 +208,7 @@ void DyyinFansRememberLevel(NSDictionary *person, NSNumber *level) {
     [DyyinLevelCache setObject:@{@"value": level, @"expires": @(NSDate.date.timeIntervalSince1970 + 120)}
                         forKey:DyyinLevelCacheKey(account, person)];
     for (UIView *host in DyyinProfileStatisticViews.allObjects) {
-        DyyinFansLevelBinding *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
+        DyyinFansLevelBindingV103 *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
         if ([binding.account isEqual:account] && DyyinFansSamePerson(binding.person, person)) {
             binding.level = level;
             binding.loading = NO; binding.unavailable=NO;
@@ -218,7 +218,7 @@ void DyyinFansRememberLevel(NSDictionary *person, NSNumber *level) {
 }
 
 static void DyyinClearLevel(UIView *host) {
-    DyyinFansLevelBinding *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
+    DyyinFansLevelBindingV103 *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
     if (binding.titleLabel && [DyyinLevelTitleBindings objectForKey:binding.titleLabel]==binding)
         [DyyinLevelTitleBindings removeObjectForKey:binding.titleLabel];
     [binding.service cancel];
@@ -232,11 +232,11 @@ static void DyyinBindLevelToPerson(UIView *host, NSDictionary *person) {
     if (!DyyinLevelEnabled || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { DyyinClearLevel(host); return; }
     NSString *account = DyyinFansAccount();
     if (!person || !DyyinFansUID(account)) { DyyinClearLevel(host); return; }
-    DyyinFansLevelBinding *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
+    DyyinFansLevelBindingV103 *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
     BOOL sameBinding = [binding.account isEqual:account] && DyyinFansSamePerson(binding.person, person);
     if (!sameBinding) {
         DyyinClearLevel(host);
-        binding = [DyyinFansLevelBinding new];
+        binding = [DyyinFansLevelBindingV103 new];
         binding.host = host;
         binding.person = person;
         binding.account = account;
@@ -259,15 +259,15 @@ static void DyyinBindLevelToPerson(UIView *host, NSDictionary *person) {
     binding.loading=YES; binding.unavailable=NO;
     DyyinPlaceLevel(binding);
     if (DyyinLevelRequests[key]) return;
-    DyyinFansService *service=[DyyinFansService new]; DyyinLevelRequests[key]=service;
-    __weak DyyinFansService *weakService=service;
+    DyyinFansServiceV103 *service=[DyyinFansServiceV103 new]; DyyinLevelRequests[key]=service;
+    __weak DyyinFansServiceV103 *weakService=service;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,350*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
         if (DyyinLevelRequests[key]!=service) return;
         if (!DyyinLevelEnabled || ![account isEqual:DyyinFansAccount()] || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) {
             [DyyinLevelRequests removeObjectForKey:key]; return;
         }
         [service queryProfileLevel:person completion:^(NSNumber *level) {
-            DyyinFansService *completed=weakService;
+            DyyinFansServiceV103 *completed=weakService;
             if (!completed || DyyinLevelRequests[key]!=completed) return;
             [DyyinLevelRequests removeObjectForKey:key];
             if (![account isEqual:DyyinFansAccount()] || !DyyinLevelEnabled ||
@@ -276,7 +276,7 @@ static void DyyinBindLevelToPerson(UIView *host, NSDictionary *person) {
             else {
                 [DyyinLevelCache setObject:@{@"expires":@(NSDate.date.timeIntervalSince1970+30)} forKey:key];
                 for (UIView *view in DyyinProfileStatisticViews.allObjects) {
-                    DyyinFansLevelBinding *active=objc_getAssociatedObject(view,&DyyinLevelBindingKey);
+                    DyyinFansLevelBindingV103 *active=objc_getAssociatedObject(view,&DyyinLevelBindingKey);
                     if (![active.account isEqual:account] || !DyyinFansSamePerson(active.person,person) || (active.level && active.level.integerValue>=0)) continue;
                     active.loading=NO; active.unavailable=YES; active.displayedStyle=nil;
                     DyyinPlaceLevel(active);
@@ -287,15 +287,15 @@ static void DyyinBindLevelToPerson(UIView *host, NSDictionary *person) {
 }
 
 void DyyinFansResetProfileLevel(id owner) {
-    DyyinFansProfileLevelTarget *target=objc_getAssociatedObject(owner,&DyyinProfileLevelTargetKey);
-    DyyinFansLevelBinding *binding=objc_getAssociatedObject(target.host,&DyyinLevelBindingKey);
+    DyyinFansProfileLevelTargetV103 *target=objc_getAssociatedObject(owner,&DyyinProfileLevelTargetKey);
+    DyyinFansLevelBindingV103 *binding=objc_getAssociatedObject(target.host,&DyyinLevelBindingKey);
     if (binding && binding.titleLabel==target.titleLabel && !target.titleLabel.window) DyyinClearLevel(target.host);
     objc_setAssociatedObject(owner,&DyyinProfileLevelTargetKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 void DyyinFansBindProfileLevel(id owner, NSDictionary *person) {
     if (!owner || !person || !DyyinLevelEnabled || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     NSString *identity=[NSString stringWithFormat:@"%@|%@",person[@"uid"] ?: @"",person[@"secUID"] ?: @""];
-    DyyinFansProfileLevelTarget *target=objc_getAssociatedObject(owner,&DyyinProfileLevelTargetKey);
+    DyyinFansProfileLevelTargetV103 *target=objc_getAssociatedObject(owner,&DyyinProfileLevelTargetKey);
     UILabel *title=target.titleLabel;
     if (target && [target.identity isEqual:identity] && title.window &&
         [title isDescendantOfView:target.host] && DyyinFansIsCountTitle(title)) {
@@ -317,17 +317,17 @@ void DyyinFansBindProfileLevel(id owner, NSDictionary *person) {
     }
     UIView *host=title ? DyyinFansLevelHostForTitle(title) : nil;
     if (target.host && (target.host!=host || target.titleLabel!=title || ![target.identity isEqual:identity])) {
-        DyyinFansLevelBinding *old=objc_getAssociatedObject(target.host,&DyyinLevelBindingKey);
+        DyyinFansLevelBindingV103 *old=objc_getAssociatedObject(target.host,&DyyinLevelBindingKey);
         if (old.titleLabel==target.titleLabel) DyyinClearLevel(target.host);
     }
     if (!target) {
-        target=[DyyinFansProfileLevelTarget new];
+        target=[DyyinFansProfileLevelTargetV103 new];
         objc_setAssociatedObject(owner,&DyyinProfileLevelTargetKey,target,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     target.identity=identity; target.lastScan=now; target.host=host; target.titleLabel=title;
     if (!host) return;
     DyyinBindLevelToPerson(host,person);
-    DyyinFansLevelBinding *binding=objc_getAssociatedObject(host,&DyyinLevelBindingKey);
+    DyyinFansLevelBindingV103 *binding=objc_getAssociatedObject(host,&DyyinLevelBindingKey);
     if (binding) { DyyinFansClaimLevelTitle(binding,title); DyyinPlaceLevel(binding); }
 }
 
@@ -335,11 +335,11 @@ static IMP DyyinStatisticLayoutOriginal;
 static void DyyinStatisticLayout(UIView *host, SEL cmd) {
     ((void (*)(id, SEL))DyyinStatisticLayoutOriginal)(host, cmd);
     if (DyyinLevelEnabled) {
-        DyyinFansLevelBinding *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
+        DyyinFansLevelBindingV103 *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
         if ((binding.level && binding.level.integerValue>=0) || binding.loading || binding.unavailable) DyyinPlaceLevel(binding);
         if (!binding) {
             for (UIView *ancestor=host.superview;ancestor && ![ancestor isKindOfClass:UIWindow.class];ancestor=ancestor.superview) {
-                DyyinFansLevelBinding *outer=objc_getAssociatedObject(ancestor,&DyyinLevelBindingKey);
+                DyyinFansLevelBindingV103 *outer=objc_getAssociatedObject(ancestor,&DyyinLevelBindingKey);
                 if (outer.person) { DyyinFansBindProfileLevel(host,outer.person); break; }
             }
         }
@@ -347,9 +347,9 @@ static void DyyinStatisticLayout(UIView *host, SEL cmd) {
 }
 static void DyyinReloadLevelSettings(void) {
     DyyinLevelEnabled = DyyinBool(@"fans.enabled") && DyyinBool(@"fans.profileLevel");
-    if (!DyyinLevelEnabled) { for (DyyinFansService *service in DyyinLevelRequests.allValues) [service cancel]; [DyyinLevelRequests removeAllObjects]; }
+    if (!DyyinLevelEnabled) { for (DyyinFansServiceV103 *service in DyyinLevelRequests.allValues) [service cancel]; [DyyinLevelRequests removeAllObjects]; }
     for (UIView *host in DyyinProfileStatisticViews.allObjects) {
-        DyyinFansLevelBinding *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
+        DyyinFansLevelBindingV103 *binding = objc_getAssociatedObject(host, &DyyinLevelBindingKey);
         if (!DyyinLevelEnabled) DyyinClearLevel(host);
         else if (binding && ![binding.account isEqual:DyyinFansAccount()]) DyyinClearLevel(host);
         else if (binding && ((binding.level && binding.level.integerValue>=0) || binding.loading || binding.unavailable)) DyyinPlaceLevel(binding);
@@ -364,7 +364,7 @@ void DyyinInstallFansLevelBadge(void) {
         for (NSString *name in @[DyyinPreferencesChangedNotification, UIApplicationDidBecomeActiveNotification])
             [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) { DyyinReloadLevelSettings(); }];
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
-            for (DyyinFansService *service in DyyinLevelRequests.allValues) [service cancel]; [DyyinLevelRequests removeAllObjects];
+            for (DyyinFansServiceV103 *service in DyyinLevelRequests.allValues) [service cancel]; [DyyinLevelRequests removeAllObjects];
             for (UIView *host in DyyinProfileStatisticViews.allObjects) DyyinClearLevel(host);
         }];
     });

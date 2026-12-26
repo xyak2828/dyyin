@@ -10,14 +10,14 @@ static NSMutableSet *DyyinDefaultHooks;
 static char DyyinDefaultStateKey;
 static _Thread_local DyyinPlaybackFrame *DyyinDefaultStack;
 
-@interface DyyinDefaultSpeedState : NSObject
+@interface DyyinDefaultSpeedStateV103 : NSObject
 @property(nonatomic, weak) id model;
 @property(nonatomic) double before;
 @property(nonatomic) double applied;
 @property(nonatomic) BOOL owned;
 @property(nonatomic) NSUInteger generation;
 @end
-@implementation DyyinDefaultSpeedState @end
+@implementation DyyinDefaultSpeedStateV103 @end
 
 static BOOL DyyinDefaultSignature(Class cls, SEL selector, char result, const char *arguments) {
     Method method = class_getInstanceMethod(cls, selector);
@@ -54,7 +54,7 @@ static void DyyinDefaultWrite(id owner, double speed) {
         ((void (*)(id,SEL,float))objc_msgSend)(owner,NSSelectorFromString(@"setPlaybackRate:"),(float)speed);
 }
 static void DyyinDefaultRestore(id owner) {
-    DyyinDefaultSpeedState *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey);
+    DyyinDefaultSpeedStateV103 *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey);
     if (!state.owned || DyyinDefaultPressActive(owner)) return;
     BOOL same = state.model && state.model == DyyinRead(owner, @"awemeModel");
     state.owned = NO;
@@ -63,12 +63,12 @@ static void DyyinDefaultRestore(id owner) {
 double DyyinDefaultRestoreSpeed(id owner, double speed) {
     if (!NSThread.isMainThread) return speed;
     id target = DyyinRead(owner, @"playerProvider") ?: owner;
-    DyyinDefaultSpeedState *state = objc_getAssociatedObject(target, &DyyinDefaultStateKey);
+    DyyinDefaultSpeedStateV103 *state = objc_getAssociatedObject(target, &DyyinDefaultStateKey);
     if (!state.owned || !state.model || state.model != DyyinRead(target, @"awemeModel") || fabs(speed-state.applied) >= .01) return speed;
     if (DyyinDefaultEnabled) { state.applied = DyyinDefaultSpeed; return DyyinDefaultSpeed; }
     state.owned = NO; return state.before;
 }
-static void DyyinDefaultApply(id owner, DyyinDefaultSpeedState *state, id model, NSUInteger generation, unsigned retries) {
+static void DyyinDefaultApply(id owner, DyyinDefaultSpeedStateV103 *state, id model, NSUInteger generation, unsigned retries) {
     if (state.generation != generation || DyyinRead(owner, @"awemeModel") != model) return;
     if (!DyyinDefaultEnabled) { DyyinDefaultRestore(owner); return; }
     if (!DyyinDefaultRateAllowed(YES, DyyinDefaultVideo(model), DyyinDefaultVisible(owner), DyyinDefaultPressActive(owner))) return;
@@ -90,8 +90,8 @@ static void DyyinDefaultApply(id owner, DyyinDefaultSpeedState *state, id model,
 }
 static void DyyinDefaultSchedule(id owner) {
     if (!NSThread.isMainThread || !DyyinDefaultEnabled) return;
-    DyyinDefaultSpeedState *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey);
-    if (!state) { state = [DyyinDefaultSpeedState new]; objc_setAssociatedObject(owner, &DyyinDefaultStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    DyyinDefaultSpeedStateV103 *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey);
+    if (!state) { state = [DyyinDefaultSpeedStateV103 new]; objc_setAssociatedObject(owner, &DyyinDefaultStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
     [DyyinDefaultOwners addObject:owner];
     id model = DyyinRead(owner, @"awemeModel"); NSUInteger generation = ++state.generation;
     if (!DyyinDefaultVideo(model)) return;
@@ -103,7 +103,7 @@ static void DyyinDefaultSchedule(id owner) {
 static void DyyinDefaultReload(void) {
     DyyinDefaultEnabled = DyyinBool(@"playback.defaultEnabled"); DyyinDefaultSpeed = DyyinPlaybackRate(DyyinNumber(@"playback.defaultRate"));
     for (id owner in DyyinDefaultOwners.allObjects) {
-        DyyinDefaultSpeedState *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey); state.generation++;
+        DyyinDefaultSpeedStateV103 *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey); state.generation++;
         if (DyyinDefaultEnabled) DyyinDefaultSchedule(owner); else DyyinDefaultRestore(owner);
     }
 }
@@ -122,7 +122,7 @@ static void DyyinDefaultInstall(NSString *name, NSString *arguments) {
         } @finally { DyyinDefaultStack = frame.previous; }
         if (!NSThread.isMainThread) return;
         if ([name isEqual:@"viewWillDisappear"] || [name isEqual:@"reset"]) {
-            DyyinDefaultSpeedState *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey); state.generation++;
+            DyyinDefaultSpeedStateV103 *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey); state.generation++;
             DyyinDefaultRestore(owner); return;
         }
         if ([name isEqual:@"handleLongPressFastSpeed:"]) {
@@ -149,7 +149,7 @@ void DyyinInstallDefaultPlaybackHooks(void) {
             NSString *key = note.userInfo[@"key"]; if (!key.length || [key hasPrefix:@"playback.default"]) DyyinDefaultReload();
         }];
         [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
-            for (id owner in DyyinDefaultOwners.allObjects) { DyyinDefaultSpeedState *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey); state.generation++; }
+            for (id owner in DyyinDefaultOwners.allObjects) { DyyinDefaultSpeedStateV103 *state = objc_getAssociatedObject(owner, &DyyinDefaultStateKey); state.generation++; }
         }];
     });
     for (NSString *name in @[@"viewDidLoad", @"viewWillAppear", @"viewWillDisappear", @"reset"]) DyyinDefaultInstall(name, @"");

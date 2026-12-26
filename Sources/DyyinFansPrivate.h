@@ -2,7 +2,7 @@
 #pragma once
 typedef NS_ENUM(NSUInteger,DyyinFansPrivateKey) {
     DyyinFansLiveOrigin,
-    DyyinFansWebOrigin,
+    DyyinFansWebOriginV102,
     DyyinFansAppOrigin,
     DyyinFansNativeOrigin,
     DyyinFansCardPath,
@@ -23,7 +23,7 @@ static __attribute__((unused)) NSString *DyyinFansPrivate(DyyinFansPrivateKey ke
             unsigned char bytes[sizeof(raw)];
             for (NSUInteger i=0;i<sizeof(raw);i++) bytes[i] = raw[i] ^ ((97 + i * 31) & 255);
             return [[NSString alloc] initWithBytes:bytes length:sizeof(raw) encoding:NSUTF8StringEncoding]; }
-        case DyyinFansWebOrigin: { static const volatile unsigned char raw[] = {0,243,210,181,151,57,13,110,23,8,233,147,184,148,111,64,49,25,184,214,187,158};
+        case DyyinFansWebOriginV102: { static const volatile unsigned char raw[] = {0,243,210,181,151,57,13,110,23,8,233,147,184,148,111,64,49,25,184,214,187,158};
             unsigned char bytes[sizeof(raw)];
             for (NSUInteger i=0;i<sizeof(raw);i++) bytes[i] = raw[i] ^ ((104 + i * 31) & 255);
             return [[NSString alloc] initWithBytes:bytes length:sizeof(raw) encoding:NSUTF8StringEncoding]; }

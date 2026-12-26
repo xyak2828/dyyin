@@ -8,12 +8,12 @@
 #import "DyyinRadarApi.h"
 #import "DyyinAccountScope.h"
 
-@interface DyyinFansBatchEditor : UIViewController
+@interface DyyinFansBatchEditorV103 : UIViewController
 @property(nonatomic,strong) UITextView *input;
 @property(nonatomic,strong) UISegmentedControl *inputMode;
 @property(nonatomic,copy) void (^submit)(NSArray *);
 @end
-@implementation DyyinFansBatchEditor
+@implementation DyyinFansBatchEditorV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"批量添加主播"; DyyinStyleController(self);
     self.view.backgroundColor=DyyinBackground();
@@ -58,7 +58,7 @@
 }
 @end
 
-@interface DyyinFansLibraryEditor : UITableViewController <UISearchResultsUpdating>
+@interface DyyinFansLibraryEditorV103 : UITableViewController <UISearchResultsUpdating>
 @property(nonatomic,copy) NSString *account,*networkOwner,*busyKind,*progressToken,*status;
 @property(nonatomic) NSUInteger accountGeneration,generation,index,added,duplicates,failed;
 @property(nonatomic) NSUInteger batchNext,batchInFlight,batchDone;
@@ -73,21 +73,21 @@
 @property(nonatomic,strong) NSMutableSet *seenInputs;
 @property(nonatomic,strong) NSMutableArray<NSString *> *failures;
 @property(nonatomic,strong) NSMutableArray<NSDictionary *> *failedItems;
-@property(nonatomic,strong) DyyinFansService *service;
+@property(nonatomic,strong) DyyinFansServiceV103 *service;
 @property(nonatomic,strong) UISearchController *search;
 @end
-@implementation DyyinFansLibraryEditor
+@implementation DyyinFansLibraryEditorV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"主播库"; DyyinStyleController(self);
     self.account=DyyinCurrentAccountID() ?: @""; self.accountGeneration=DyyinAccountScopeGeneration();
     self.networkOwner=[@"fans-library-" stringByAppendingString:NSUUID.UUID.UUIDString];
-    self.service=[DyyinFansService new]; self.draft=[DyyinFansLibraryEntries(self.account) mutableCopy];
+    self.service=[DyyinFansServiceV103 new]; self.draft=[DyyinFansLibraryEntries(self.account) mutableCopy];
     self.selectedIDs=[NSMutableSet set]; self.originalOrder=[self.draft valueForKey:@"id"] ?: @[];
     self.tableView.rowHeight=UITableViewAutomaticDimension; self.tableView.estimatedRowHeight=90;
     self.tableView.keyboardDismissMode=UIScrollViewKeyboardDismissModeOnDrag;
     self.tableView.backgroundColor=DyyinBackground(); self.tableView.separatorInset=UIEdgeInsetsMake(0,76,0,16);
-    [self.tableView registerClass:DyyinFansRowCell.class forCellReuseIdentifier:@"anchor"];
+    [self.tableView registerClass:DyyinFansRowCellV103.class forCellReuseIdentifier:@"anchor"];
     self.tableView.allowsMultipleSelectionDuringEditing=YES;
     self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"保存" style:UIBarButtonItemStyleDone target:self action:@selector(save)];
     self.search=[[UISearchController alloc] initWithSearchResultsController:nil]; self.search.searchResultsUpdater=self;
@@ -104,7 +104,7 @@
     [self rebuild];
 }
 - (void)dealloc {
-    [self.service cancel]; [[DyyinRadarNetwork shared] cancelOwner:self.networkOwner];
+    [self.service cancel]; [[DyyinRadarNetworkV103 shared] cancelOwner:self.networkOwner];
     [NSNotificationCenter.defaultCenter removeObserver:self];
 }
 - (BOOL)current {
@@ -125,8 +125,8 @@
 }
 - (NSString *)batchOwner { return [@"fans-library-batch-" stringByAppendingString:self.networkOwner ?: @""]; }
 - (void)stop {
-    self.generation++; [self.service cancel]; [[DyyinRadarNetwork shared] cancelOwner:self.networkOwner];
-    [[DyyinRadarNetwork shared] cancelOwner:[self batchOwner]]; self.batchInFlight=0;
+    self.generation++; [self.service cancel]; [[DyyinRadarNetworkV103 shared] cancelOwner:self.networkOwner];
+    [[DyyinRadarNetworkV103 shared] cancelOwner:[self batchOwner]]; self.batchInFlight=0;
     if (self.progressToken) DyyinDismissProgressToast(@"fans-library",self.progressToken);
     self.progressToken=nil; self.busyKind=nil; self.queue=nil;
 }
@@ -185,7 +185,7 @@
     alert.overrideUserInterfaceStyle=DyyinInterfaceStyle(); alert.view.tintColor=DyyinAccent(); __weak typeof(self) weakSelf=self;
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:[NSString stringWithFormat:@"删除 %lu 位",(unsigned long)count] style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-        DyyinFansLibraryEditor *self=weakSelf; if (!self || ![self current]) return;
+        DyyinFansLibraryEditorV103 *self=weakSelf; if (!self || ![self current]) return;
         NSSet *ids=[self.selectedIDs copy];
         [self.draft filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *entry,NSDictionary *bindings) { return ![ids containsObject:entry[@"id"]]; }]];
         self.dirty=YES; [self exitSelecting];
@@ -199,7 +199,7 @@
     alert.overrideUserInterfaceStyle=DyyinInterfaceStyle(); alert.view.tintColor=DyyinAccent(); __weak typeof(self) weakSelf=self;
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"恢复默认库" style:UIAlertActionStyleDestructive handler:^(UIAlertAction *action) {
-        DyyinFansLibraryEditor *self=weakSelf; if (!self || ![self current]) return;
+        DyyinFansLibraryEditorV103 *self=weakSelf; if (!self || ![self current]) return;
         if (self.busyKind) [self pause];
         self.draft=[defaults mutableCopy]; self.originalOrder=[self.draft valueForKey:@"id"] ?: @[]; self.sortMode=0; self.dirty=YES;
         [self rebuild]; DyyinToast(@"已恢复默认库，保存后生效");
@@ -298,7 +298,7 @@
         }
     }
     if (!self.visible.count) return DyyinRadarCell(self.draft.count ? @"没有匹配的主播" : @"主播库为空",self.draft.count ? @"可按昵称、抖音号或 UID 搜索" : @"点击上方批量添加，保存后开始使用",@"person.3",NO);
-    DyyinFansRowCell *cell=[tableView dequeueReusableCellWithIdentifier:@"anchor" forIndexPath:path];
+    DyyinFansRowCellV103 *cell=[tableView dequeueReusableCellWithIdentifier:@"anchor" forIndexPath:path];
     NSDictionary *entry=self.visible[(NSUInteger)path.row];
     NSString *detail=self.selecting ? ([self.selectedIDs containsObject:entry[@"id"]] ? @"已选中 · 点按取消" : @"点按选中") : [entry[@"enabled"] boolValue] ? @"参与星牌查询" : @"已暂停查询";
     [cell configureEntry:entry detail:detail];
@@ -313,8 +313,8 @@
     self.visible=filtered;
     NSUInteger visibleIndex=[self.visible indexOfObjectPassingTest:^BOOL(NSDictionary *row,NSUInteger i,BOOL *stop) { return [row[@"id"] isEqual:entry[@"id"]]; }];
     if (visibleIndex==NSNotFound) return;
-    DyyinFansRowCell *cell=[self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:visibleIndex inSection:1]];
-    if ([cell isKindOfClass:DyyinFansRowCell.class]) {
+    DyyinFansRowCellV103 *cell=[self.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:visibleIndex inSection:1]];
+    if ([cell isKindOfClass:DyyinFansRowCellV103.class]) {
         NSString *detail=self.selecting ? ([self.selectedIDs containsObject:entry[@"id"]] ? @"已选中 · 点按取消" : @"点按选中") : [entry[@"enabled"] boolValue] ? @"参与星牌查询" : @"已暂停查询";
         [cell configureEntry:entry detail:detail];
         if (self.selecting || self.reordering) cell.accessoryType=UITableViewCellAccessoryNone;
@@ -352,8 +352,8 @@
 - (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)path {
     if (!self.selecting || path.section!=1 || (NSUInteger)path.row>=self.visible.count) return;
     [self.selectedIDs removeObject:self.visible[(NSUInteger)path.row][@"id"]];
-    DyyinFansRowCell *cell=[tableView cellForRowAtIndexPath:path];
-    if ([cell isKindOfClass:DyyinFansRowCell.class]) { [cell configureEntry:self.visible[(NSUInteger)path.row] detail:@"点按选中"]; cell.accessoryType=UITableViewCellAccessoryNone; }
+    DyyinFansRowCellV103 *cell=[tableView cellForRowAtIndexPath:path];
+    if ([cell isKindOfClass:DyyinFansRowCellV103.class]) { [cell configureEntry:self.visible[(NSUInteger)path.row] detail:@"点按选中"]; cell.accessoryType=UITableViewCellAccessoryNone; }
     [self refreshManageSection];
 }
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)path {
@@ -362,8 +362,8 @@
         if (path.section==1) {
             if ((NSUInteger)path.row>=self.visible.count) { [tableView deselectRowAtIndexPath:path animated:NO]; return; }
             [self.selectedIDs addObject:self.visible[(NSUInteger)path.row][@"id"]];
-            DyyinFansRowCell *cell=[tableView cellForRowAtIndexPath:path];
-            if ([cell isKindOfClass:DyyinFansRowCell.class]) { [cell configureEntry:self.visible[(NSUInteger)path.row] detail:@"已选中 · 点按取消"]; cell.accessoryType=UITableViewCellAccessoryNone; }
+            DyyinFansRowCellV103 *cell=[tableView cellForRowAtIndexPath:path];
+            if ([cell isKindOfClass:DyyinFansRowCellV103.class]) { [cell configureEntry:self.visible[(NSUInteger)path.row] detail:@"已选中 · 点按取消"]; cell.accessoryType=UITableViewCellAccessoryNone; }
             [self refreshManageSection]; return;
         }
         [tableView deselectRowAtIndexPath:path animated:YES];
@@ -392,7 +392,7 @@
     if (path.section==0 && path.row==0) {
         if (!self.account.length) { DyyinToast(@"请先登录抖音，再添加主播"); return; }
         if (self.busyKind) [self pause];
-        DyyinFansBatchEditor *editor=[DyyinFansBatchEditor new]; __weak typeof(self) weakSelf=self;
+        DyyinFansBatchEditorV103 *editor=[DyyinFansBatchEditorV103 new]; __weak typeof(self) weakSelf=self;
         editor.submit=^(NSArray *items) { [weakSelf beginBatch:items]; };
         self.search.active=NO; DyyinPresentController(self,editor); return;
     }
@@ -430,7 +430,7 @@
     __weak typeof(self) weakSelf=self;
     NSUInteger itemIndex=self.index;
     [self.service resolveLibraryEntry:entry enabled:^BOOL { return generation==weakSelf.generation && [weakSelf current]; } completion:^(id value,NSError *error) {
-        DyyinFansLibraryEditor *self=weakSelf; if (!self || generation!=self.generation || self.index!=itemIndex || ![self current] || ![self.busyKind isEqual:@"profiles"]) return;
+        DyyinFansLibraryEditorV103 *self=weakSelf; if (!self || generation!=self.generation || self.index!=itemIndex || ![self current] || ![self.busyKind isEqual:@"profiles"]) return;
         NSInteger blockingCode=DyyinRadarLookupBlockingErrorCode(error);
         if (blockingCode) {
             [self stop];
@@ -503,8 +503,8 @@
         }
         self.batchInFlight++;
         __weak typeof(self) weakSelf=self;
-        [DyyinRadarApi resolveInput:input mode:(DyyinRadarLookupMode)[item[@"mode"] integerValue] owner:[self batchOwner] completion:^(id value,NSError *error) {
-            DyyinFansLibraryEditor *self=weakSelf;
+        [DyyinRadarApiV103 resolveInput:input mode:(DyyinRadarLookupMode)[item[@"mode"] integerValue] owner:[self batchOwner] completion:^(id value,NSError *error) {
+            DyyinFansLibraryEditorV103 *self=weakSelf;
             if (!self || generation!=self.generation || ![self current] || ![self.busyKind isEqual:@"batch"]) return;
             self.batchInFlight--;
             NSInteger blocking=DyyinRadarLookupBlockingErrorCode(error);
@@ -561,4 +561,4 @@
     else [self dismissViewControllerAnimated:YES completion:nil];
 }
 @end
-UIViewController *DyyinFansLibraryController(void) { return [DyyinFansLibraryEditor new]; }
+UIViewController *DyyinFansLibraryController(void) { return [DyyinFansLibraryEditorV103 new]; }

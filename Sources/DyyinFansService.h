@@ -7,18 +7,18 @@ NSNumber *DyyinFansCachedLevel(NSDictionary *person);
 NSDictionary *DyyinFansCachedGrade(NSDictionary *person);
 void DyyinFansCacheLevel(NSDictionary *person, NSNumber *level);
 void DyyinStartFansLibraryWarmup(void);
-@interface DyyinFansService : NSObject
+@interface DyyinFansServiceV103 : NSObject
 @property(nonatomic) BOOL backgroundWork;
 @property(nonatomic, copy) void (^progress)(NSString *text);
-@property(nonatomic, copy) void (^partialResult)(DyyinFansResult *result);
-- (void)queryInput:(NSString *)input mode:(DyyinFansInputMode)mode target:(NSDictionary *)target anchor:(NSDictionary *)anchor completion:(void (^)(DyyinFansResult *, NSError *))completion;
+@property(nonatomic, copy) void (^partialResult)(DyyinFansResultV103 *result);
+- (void)queryInput:(NSString *)input mode:(DyyinFansInputMode)mode target:(NSDictionary *)target anchor:(NSDictionary *)anchor completion:(void (^)(DyyinFansResultV103 *, NSError *))completion;
 - (void)resolveInput:(NSString *)input mode:(DyyinFansInputMode)mode completion:(DyyinFansReply)completion;
 - (void)resolveProfileInput:(NSString *)input enabled:(BOOL (^)(void))enabled completion:(DyyinFansReply)completion;
 - (void)refreshPerson:(NSDictionary *)person completion:(DyyinFansReply)completion;
 - (void)queryProfileLevel:(NSDictionary *)person completion:(void (^)(NSNumber *level))completion;
 - (void)resolveLibraryEntry:(NSDictionary *)entry enabled:(BOOL (^)(void))enabled completion:(DyyinFansReply)completion;
-- (void)queryLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries completion:(void (^)(DyyinFansResult *, NSError *))completion;
-- (void)resumeLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries result:(DyyinFansResult *)previous completion:(void (^)(DyyinFansResult *, NSError *))completion;
+- (void)queryLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries completion:(void (^)(DyyinFansResultV103 *, NSError *))completion;
+- (void)resumeLibraryForTarget:(NSDictionary *)target entries:(NSArray<NSDictionary *> *)entries result:(DyyinFansResultV103 *)previous completion:(void (^)(DyyinFansResultV103 *, NSError *))completion;
 - (void)cancel;
 // native 用户搜索一页（AWESearchUserManager，count=30）：web 风控停机时搜索回填走此路，
 // 返回原始响应由调用方按头像键匹配；无此服务/失败走 error，不回退 web。
@@ -33,6 +33,6 @@ void DyyinStartFansLibraryWarmup(void);
 - (void)cancelClubNameBackfill;
 // 星守护探针（1.1-20）：只探1位主播，刷新profile+房间card/homepage变体/me变体/ranklist，
 // progress 报 x/N，completion 给探针诊断文本与应用正证据后的行（无正证据行不变）。
-- (void)probeRelationForResult:(DyyinFansResult *)result progress:(void (^)(NSString *text))progress
+- (void)probeRelationForResult:(DyyinFansResultV103 *)result progress:(void (^)(NSString *text))progress
                     completion:(void (^)(NSString *text, NSArray<NSDictionary *> *rows))completion;
 @end

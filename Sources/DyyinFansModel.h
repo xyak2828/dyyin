@@ -30,7 +30,7 @@ NSString *DyyinFansDiagnosticKeyTree(id object, NSString *title);
 // 返回 guardianFlag/guardianLevel/guardianDays/guardianExpire/memberFlag/memberLevel/memberExpire/targetFound/ranksCount/targetInRanks。
 NSDictionary *DyyinFansProbeEvidence(id response, NSString *targetUID);
 
-@interface DyyinFansResult : NSObject
+@interface DyyinFansResultV103 : NSObject
 @property(nonatomic, copy) NSDictionary *person;
 @property(nonatomic, copy) NSDictionary *anchor;
 @property(nonatomic, strong) NSNumber *level;
@@ -50,6 +50,6 @@ NSDictionary *DyyinFansProbeEvidence(id response, NSString *targetUID);
 + (instancetype)fromUser:(id)user target:(NSDictionary *)target error:(NSError **)error;
 + (instancetype)fromUser:(id)user target:(NSDictionary *)target anchor:(NSDictionary *)anchor error:(NSError **)error;
 + (instancetype)fromProfileResponse:(id)response target:(NSDictionary *)target anchor:(NSDictionary *)anchor error:(NSError **)error;
-- (void)mergeGradeFromResult:(DyyinFansResult *)result;
+- (void)mergeGradeFromResult:(DyyinFansResultV103 *)result;
 - (NSString *)shareText;
 @end

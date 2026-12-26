@@ -7,7 +7,7 @@ void DyyinFansRememberLevel(NSDictionary *person, NSNumber *level);
 void DyyinFansResetProfileLevel(id owner);
 void DyyinFansBindProfileLevel(id owner, NSDictionary *person);
 
-@interface DyyinFansLevelLabel : UILabel
+@interface DyyinFansLevelLabelV103 : UILabel
 - (void)configureLevel:(NSNumber *)level style:(NSDictionary *)style;
 - (void)configureLevelPreview:(NSNumber *)level style:(NSDictionary *)style;
 - (void)configureLoadingWithStyle:(NSDictionary *)style;

@@ -39,6 +39,7 @@
 #import "DyyinLowLikesFilter.h"
 #import "DyyinQuietUI.h"
 #import "DyyinLiveAnalysisNative.h"
+#import "DyyinFansWeb.h"
 #import "DyyinNewGroupMute.h"
 #import "DyyinAudioBoost.h"
 #import "DyyinAudioPlaybackScope.h"
@@ -347,7 +348,34 @@ static void DyyinScheduleModuleInstall(void) {
         DyyinInstallModules();
     });
 }
-__attribute__((constructor)) static void DyyinStart(void) {
+// 自证（1.0.4 cookie5）：新 dylib 一加载就把进程内含 dyyin 的 image 路径与份数
+// 写到 App 容器 Application Support/dyyin/images.log（只路径，不含任何凭据）。
+// 不依赖任何插件类注册，旧副本影子也挡不住；份数 >1 即实锤两份同时加载。
+#include <mach-o/dyld.h>
+#include <dlfcn.h>
+#include <string.h>
+__attribute__((constructor)) static void DyyinImagesProofV103(void) {
+    @autoreleasepool {
+        NSMutableArray *paths = [NSMutableArray new];
+        uint32_t n = _dyld_image_count();
+        for (uint32_t i = 0; i < n; i++) {
+            const char *name = _dyld_get_image_name(i);
+            if (name && strcasestr(name, "dyyin")) [paths addObject:[NSString stringWithUTF8String:name]];
+        }
+        Dl_info info; NSString *selfPath = @"未知";
+        if (dladdr((const void *)DyyinImagesProofV103, &info) && info.dli_fname)
+            selfPath = [NSString stringWithUTF8String:info.dli_fname];
+        NSString *dir = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject
+                         stringByAppendingPathComponent:@"dyyin"];
+        [[NSFileManager defaultManager] createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+        NSString *body = [NSString stringWithFormat:@"构建标识: 1.0.4 cookie5-20261225\n本版image: %@\n进程内dyyin image共%lu份:\n%@\n",
+                          selfPath, (unsigned long)paths.count,
+                          paths.count ? [paths componentsJoinedByString:@"\n"] : @"无"];
+        [body writeToFile:[dir stringByAppendingPathComponent:@"images.log"]
+               atomically:YES encoding:NSUTF8StringEncoding error:nil];
+    }
+}
+__attribute__((constructor)) static void DyyinStartV103(void) {
     @autoreleasepool {
         NSBundle *bundle = NSBundle.mainBundle;
         if ([bundle.bundlePath.pathExtension isEqualToString:@"appex"] ||
@@ -371,6 +399,7 @@ __attribute__((constructor)) static void DyyinStart(void) {
             }
             if (DyyinModuleShouldInstall(DyyinModuleAudioBoost)) DyyinInstallAudioBoostHooks();
             DyyinStartFansCheckin();
+            DyyinFansWebCookieCaptureInstallV102(); // 账号 Cookie 请求头捕获兜底，启动即装
             DyyinLANativeCaptureInstall(); // 1.1-34 会员探针：启动即装原生捕获，打开会员页前钩子已就位
             DyyinInstallShareParser();
             if (DyyinModuleShouldInstall(DyyinModuleFeedPresentation)) DyyinInstallFeedPresentationHooks();

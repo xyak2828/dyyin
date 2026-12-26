@@ -182,15 +182,15 @@ static UIImage *DyyinAdminBadgeImage(void) {
     } @catch (__unused NSException *ignored) { return nil; }
 }
 static BOOL DyyinRowPrependEmbeddedBadge(UILabel *label, UIImage *image);
-static void DyyinRowPrependBadgeFull(UILabel *label, NSString *url, NSString *fallback, UIImage *local, BOOL gray, BOOL analyzeRed, NSString *identity, DyyinFansRowCell *cell);
-static void DyyinRowPrependBadgeLocalFallback(UILabel *label, NSString *url, NSString *fallback, UIImage *local, NSString *identity, DyyinFansRowCell *cell) {
+static void DyyinRowPrependBadgeFull(UILabel *label, NSString *url, NSString *fallback, UIImage *local, BOOL gray, BOOL analyzeRed, NSString *identity, DyyinFansRowCellV103 *cell);
+static void DyyinRowPrependBadgeLocalFallback(UILabel *label, NSString *url, NSString *fallback, UIImage *local, NSString *identity, DyyinFansRowCellV103 *cell) {
     DyyinRowPrependBadgeFull(label,url,fallback,local,NO,NO,identity,cell);
 }
-static void DyyinRowPrependBadgeFallback(UILabel *label, NSString *url, NSString *fallback, NSString *identity, DyyinFansRowCell *cell) {
+static void DyyinRowPrependBadgeFallback(UILabel *label, NSString *url, NSString *fallback, NSString *identity, DyyinFansRowCellV103 *cell) {
     DyyinRowPrependBadgeLocalFallback(label,url,fallback,nil,identity,cell);
 }
-static void DyyinRowPrependBadge(UILabel *label, NSString *url, NSString *identity, DyyinFansRowCell *cell) { DyyinRowPrependBadgeFallback(label,url,nil,identity,cell); }
-static void DyyinRowPrependBadgeFull(UILabel *label, NSString *url, NSString *fallback, UIImage *local, BOOL gray, BOOL analyzeRed, NSString *identity, DyyinFansRowCell *cell) {
+static void DyyinRowPrependBadge(UILabel *label, NSString *url, NSString *identity, DyyinFansRowCellV103 *cell) { DyyinRowPrependBadgeFallback(label,url,nil,identity,cell); }
+static void DyyinRowPrependBadgeFull(UILabel *label, NSString *url, NSString *fallback, UIImage *local, BOOL gray, BOOL analyzeRed, NSString *identity, DyyinFansRowCellV103 *cell) {
     @try {
     if (!label) return;
     if (![url isKindOfClass:NSString.class] || ![url hasPrefix:@"http"]) {
@@ -198,13 +198,13 @@ static void DyyinRowPrependBadgeFull(UILabel *label, NSString *url, NSString *fa
         return;
     }
     NSString *text=label.text ?: @""; UIFont *font=label.font ?: [UIFont systemFontOfSize:13]; UIColor *color=label.textColor ?: UIColor.labelColor;
-    __weak DyyinFansRowCell *weakCell=cell; __weak UILabel *weakLabel=label;
+    __weak DyyinFansRowCellV103 *weakCell=cell; __weak UILabel *weakLabel=label;
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-retain-cycles"
     __block void (^apply)(UIImage *)=^(UIImage *image){
         if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ apply(image); }); return; }
         @try {
-        DyyinFansRowCell *cell=weakCell; UILabel *label=weakLabel;
+        DyyinFansRowCellV103 *cell=weakCell; UILabel *label=weakLabel;
         if (!image || !cell || !label || ![cell.representedID isEqual:identity] || ![(label.text ?: @"") isEqual:text]) return;
         // 人气榜红色徽章：接口图主色判红且已点亮，灯牌文字改红色（未点亮灰图不判、保持灰）
         UIColor *textColor=color;
@@ -318,13 +318,27 @@ static BOOL DyyinRowPrependEmbeddedBadge(UILabel *label, UIImage *image) {
     return YES;
     } @catch (__unused NSException *ignored) { return NO; }
 }
-@interface DyyinFansRowCell ()
+void DyyinFansRowCellPrewarmBadges(void){
+    static dispatch_once_t once; dispatch_once(&once,^{
+        dispatch_async(dispatch_get_global_queue(QOS_CLASS_UTILITY,0),^{
+            for(NSInteger lv=1;lv<=20;lv++){
+                DyyinEmbeddedBadgeImage([NSString stringWithFormat:@"fans/%ld",(long)lv],
+                    DyyinFansBadgeData[lv],DyyinFansBadgeLength[lv],NO);
+                DyyinEmbeddedBadgeImage([NSString stringWithFormat:@"fans/%ld",(long)lv],
+                    DyyinFansBadgeData[lv],DyyinFansBadgeLength[lv],YES);
+            }
+            DyyinEmbeddedBadgeImage(@"member-pack",DyyinMemberBadge,DyyinMemberBadgeLength,NO);
+            DyyinMemberVOnlyImage(); DyyinAdminBadgeImage();
+        });
+    });
+}
+@interface DyyinFansRowCellV103 ()
 @property(nonatomic,strong) UIImageView *portrait;
 @property(nonatomic,strong) UIStackView *stack;
 @property(nonatomic,strong) UILabel *nameLabel,*handleLabel,*amountLabel,*detailLabel,*intimacyLabel,*memberLabel,*guardianLabel,*adminLabel;
 @property(nonatomic,copy,readwrite) NSString *representedID;
 @end
-@implementation DyyinFansRowCell
+@implementation DyyinFansRowCellV103
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
     if ((self=[super initWithStyle:style reuseIdentifier:reuseIdentifier])) {
         self.backgroundColor=DyyinCardBackground();

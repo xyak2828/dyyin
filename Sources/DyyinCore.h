@@ -3,8 +3,11 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
-FOUNDATION_EXPORT NSString *const DyyinVersion;
-FOUNDATION_EXPORT NSString *const DyyinBuildTime;
+FOUNDATION_EXPORT NSString *const DyyinVersionV103;
+// 不用 @available：其运行时符号 ___isOSVersionAtLeast 在部分工具链下只能 flat lookup，
+// 首次调用（设置页 viewDidLoad）解析失败会直接闪退。改用 NSProcessInfo 判断。
+FOUNDATION_EXPORT BOOL DyyinOSAtLeast(NSInteger major);
+FOUNDATION_EXPORT NSString *const DyyinBuildTimeV103;
 FOUNDATION_EXPORT NSNotificationName const DyyinPreferencesChangedNotification;
 FOUNDATION_EXPORT NSNotificationName const DyyinRecallChangedNotification;
 FOUNDATION_EXPORT NSNotificationName const DyyinRecallDetectedNotification;

@@ -36,10 +36,10 @@ static BOOL DyyinFansMatch(Method method, const char *returns, const char *argum
     for (NSUInteger i=0; arguments[i]; i++) if ([signature getArgumentTypeAtIndex:i+2][0] != arguments[i]) return NO;
     return YES;
 }
-@interface DyyinFansProfileButton : UIButton
+@interface DyyinFansProfileButtonV103 : UIButton
 @property(nonatomic, weak) id owner;
 @end
-@implementation DyyinFansProfileButton
+@implementation DyyinFansProfileButtonV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         [self setImage:[UIImage systemImageNamed:@"star.circle"] forState:UIControlStateNormal];
@@ -54,7 +54,7 @@ static BOOL DyyinFansMatch(Method method, const char *returns, const char *argum
 - (void)open {
     if (!DyyinFansEnabled(@"DyyinFansC.Profile")) return;
     NSDictionary *person=DyyinFansProfilePerson(self.owner);
-    if (person) DyyinFansOpenQuery(person);
+    if (person) DyyinFansOpenQueryV102(person);
 }
 @end
 
@@ -184,7 +184,7 @@ static UIView *DyyinFansNavigationView(id owner) {
 }
 static void DyyinFansUpdateProfile(id owner) {
     UIView *container=DyyinFansNavigationView(owner);
-    DyyinFansProfileButton *previous=objc_getAssociatedObject(owner,DyyinFansProfileButtonKey);
+    DyyinFansProfileButtonV103 *previous=objc_getAssociatedObject(owner,DyyinFansProfileButtonKey);
     if (previous && previous.superview!=container) {
         UIView *old=previous.superview;
         if (old && objc_getAssociatedObject(old,DyyinFansProfileButtonKey)==previous)
@@ -195,7 +195,7 @@ static void DyyinFansUpdateProfile(id owner) {
     if (!container) return;
     id coordinator=DyyinFansRead(owner,@"containerCoordinator");
     if (!DyyinFansProfileOwners) DyyinFansProfileOwners = [NSHashTable weakObjectsHashTable]; [DyyinFansProfileOwners addObject:owner];
-    DyyinFansProfileButton *button = objc_getAssociatedObject(container, DyyinFansProfileButtonKey);
+    DyyinFansProfileButtonV103 *button = objc_getAssociatedObject(container, DyyinFansProfileButtonKey);
     NSDictionary *person=DyyinFansEnabled(@"DyyinFansC.Profile") ? DyyinFansProfilePerson(owner) : nil;
     BOOL star = person!=nil;
     if (star) DyyinFansScheduleProfileBinding(owner);
@@ -205,7 +205,7 @@ static void DyyinFansUpdateProfile(id owner) {
         button=nil;
     }
     if (star && !button) {
-        button=[DyyinFansProfileButton new];
+        button=[DyyinFansProfileButtonV103 new];
         objc_setAssociatedObject(container,DyyinFansProfileButtonKey,button,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (button && button.superview!=container) [container addSubview:button];
@@ -253,7 +253,7 @@ static void DyyinFansInstallNavigationHooks(Class cls, BOOL modern, BOOL install
             ((void (*)(id,SEL))original)(owner,sel);
             if (i==3) {
                 [DyyinFansProfileOwners removeObject:owner];
-                DyyinFansProfileButton *button=objc_getAssociatedObject(owner,DyyinFansProfileButtonKey);
+                DyyinFansProfileButtonV103 *button=objc_getAssociatedObject(owner,DyyinFansProfileButtonKey);
                 button.hidden=YES;
             } else DyyinFansUpdateProfile(owner);
         });
@@ -278,7 +278,7 @@ static void DyyinFansInstallNavigationHit(Class container, BOOL *installed) {
     if (signature.numberOfArguments != 4 || signature.methodReturnType[0] != '@' || strcmp([signature getArgumentTypeAtIndex:2], @encode(CGPoint)) != 0 || [signature getArgumentTypeAtIndex:3][0] != '@') return;
     IMP original = method_getImplementation(method);
     IMP replacement = imp_implementationWithBlock(^UIView *(UIView *owner, CGPoint point, UIEvent *event) {
-        DyyinFansProfileButton *button = objc_getAssociatedObject(owner, DyyinFansProfileButtonKey);
+        DyyinFansProfileButtonV103 *button = objc_getAssociatedObject(owner, DyyinFansProfileButtonKey);
         if (DyyinFansEnabled(@"DyyinFansC.Profile") && owner.userInteractionEnabled && !owner.hidden && owner.alpha > 0.05 && button && !button.hidden && button.alpha > 0.05) {
             CGPoint local = [button convertPoint:point fromView:owner];
             if ([button pointInside:local withEvent:event]) return button;

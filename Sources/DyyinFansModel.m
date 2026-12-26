@@ -230,18 +230,50 @@ NSString *DyyinFansImageURL(id object) {
 }
 NSDictionary *DyyinFansPerson(id object) {
     if (!object) return nil;
-    id nested = DyyinFansFirst(object, @[@"user", @"user_info", @"userInfo"]); if (nested) object = nested;
+    // 用户资料深层提取（有限深度4层）：profile/other 等响应资料可能埋在
+    // data/result/profile/user_profile 多层容器里，逐层沿明确容器键解包。
+    for (int depth = 0; depth < 4; depth++) {
+        id nested = DyyinFansFirst(object, @[@"user", @"user_info", @"userInfo", @"member_info", @"user_profile", @"profile", @"author", @"data", @"result"]);
+        if (!nested || nested == object || [nested isKindOfClass:NSString.class] ||
+            [nested isKindOfClass:NSNumber.class] || [nested isKindOfClass:NSData.class] ||
+            [nested isKindOfClass:NSArray.class]) break;
+        // 已是带标识的用户本体就不再下钻，防 data 子字典把真人换掉串号。
+        if (DyyinFansString(DyyinFansFirst(object, @[@"sec_uid", @"sec_user_id", @"secUID", @"id_str", @"unique_id", @"nickname"])).length) break;
+        object = nested;
+    }
     if ([DyyinFansString(DyyinFansFirst(object,@[@"secUID",@"sec_uid",@"sec_user_id",@"secUserID",@"secUid"])) isEqual:@"111111"]) return nil;
     NSString *uid = @"", *sec = @"";
-    for (NSString *key in @[@"uid", @"userID", @"id_str", @"idStr", @"id_p", @"id"]) {
+    for (NSString *key in @[@"uid", @"uid_str", @"user_id", @"user_id_str", @"userId", @"userID", @"anchor_id", @"owner_id", @"webcast_uid", @"id_str", @"idStr", @"id_p", @"id"]) {
         NSString *value = DyyinFansString(DyyinFansRead(object, key)); if (DyyinFansUID(value)) { uid = value; break; }
     }
-    for (NSString *key in @[@"secUID", @"sec_uid", @"sec_user_id", @"secUserID", @"secUid"]) {
+    for (NSString *key in @[@"secUID", @"sec_uid", @"sec_user_id", @"secUserID", @"secUserId", @"secUid", @"sec_id"]) {
         NSString *value = DyyinFansString(DyyinFansRead(object, key)); if (DyyinFansSecUID(value)) { sec = value; break; }
+    }
+    // 深层兜底：uid/sec 可能埋在 user_info/profile/data 子字典里（web user/info 常见），限深4沿明确容器找。
+    if (!uid.length || !sec.length) {
+        NSMutableArray *queue = [NSMutableArray arrayWithObject:object ?: NSNull.null];
+        for (int depth = 0; depth < 4 && queue.count && (!uid.length || !sec.length); depth++) {
+            NSMutableArray *next = [NSMutableArray array];
+            for (id node in queue) {
+                for (NSString *ck in @[@"user", @"user_info", @"userInfo", @"member_info", @"user_profile", @"profile", @"author", @"data", @"result", @"owner"]) {
+                    id child = DyyinFansRead(node, ck);
+                    if (!child || child == node || [child isKindOfClass:NSString.class] || [child isKindOfClass:NSNumber.class]) continue;
+                    if ([child isKindOfClass:NSArray.class]) { if ([child count]) [next addObject:child[0]]; continue; }
+                    [next addObject:child];
+                    if (!uid.length) for (NSString *key in @[@"uid", @"uid_str", @"user_id", @"userId", @"anchor_id", @"owner_id", @"webcast_uid", @"id_str", @"id"]) {
+                        NSString *value = DyyinFansString(DyyinFansRead(child, key)); if (DyyinFansUID(value)) { uid = value; break; }
+                    }
+                    if (!sec.length) for (NSString *key in @[@"sec_uid", @"sec_user_id", @"secUID", @"secUid"]) {
+                        NSString *value = DyyinFansString(DyyinFansRead(child, key)); if (DyyinFansSecUID(value)) { sec = value; break; }
+                    }
+                }
+            }
+            queue = next;
+        }
     }
     if ((!uid.length && !sec.length) || [uid isEqual:@"111111"] || [sec isEqual:@"111111"] || [DyyinFansRead(object,@"is_anonymous") boolValue]) return nil;
     NSString *handle = @"";
-    for (NSString *key in @[@"handle", @"unique_id", @"uniqueIDForShow", @"uniqueID", @"display_id", @"customID", @"short_id", @"shortID", @"shortId"]) {
+    for (NSString *key in @[@"handle", @"unique_id", @"uniqueId", @"uniqueIDForShow", @"uniqueID", @"display_id", @"displayId", @"special_id", @"specialId", @"douyin_id", @"customID", @"short_id", @"shortID", @"shortId"]) {
         NSString *value = DyyinFansTrim(DyyinFansString(DyyinFansRead(object, key)));
         if (value.length && ![value isEqual:@"0"]) { handle = value; break; }
     }
@@ -283,18 +315,24 @@ NSDictionary *DyyinFansPerson(id object) {
     if (payMax && payMax.longLongValue > 0 && payMax.longLongValue < 1000000000000LL && (!payMin || payMax.longLongValue > payMin.longLongValue)) person[@"payDiamondMax"] = payMax;
     return person;
 }
-BOOL DyyinFansHandleMatches(id object, NSString *handle) {
-    if (!handle.length) return NO;
+static BOOL DyyinFansHandleMatchesDepth(id object, NSString *handle, NSUInteger depth) {
+    if (!handle.length || depth > 4) return NO;
     NSDictionary *person = DyyinFansPerson(object);
     if (!person) return NO;
     if ([DyyinFansString(person[@"handle"]) caseInsensitiveCompare:handle] == NSOrderedSame) return YES;
     for (NSString *value in person[@"lookupHandles"]) if ([value caseInsensitiveCompare:handle] == NSOrderedSame) return YES;
-    for (NSString *key in @[@"short_id", @"shortID", @"shortId", @"customID", @"unique_id", @"uniqueIDForShow", @"uniqueID"]) {
+    for (NSString *key in @[@"short_id", @"shortID", @"shortId", @"customID", @"unique_id", @"uniqueId", @"uniqueIDForShow", @"uniqueID", @"display_id", @"displayId", @"special_id", @"specialId", @"douyin_id"]) {
         NSString *value = DyyinFansTrim(DyyinFansString(DyyinFansRead(object, key)));
         if (value.length && ![value isEqual:@"0"] && [value caseInsensitiveCompare:handle] == NSOrderedSame) return YES;
     }
+    // 深层号字段：任一子容器里的号与输入精确相等即命中。
+    for (NSString *ck in @[@"user", @"user_info", @"userInfo", @"member_info", @"user_profile", @"profile", @"author", @"data", @"result"]) {
+        id child = DyyinFansRead(object, ck);
+        if (child && child != object && ![child isKindOfClass:NSString.class] && ![child isKindOfClass:NSNumber.class] && DyyinFansHandleMatchesDepth(child, handle, depth + 1)) return YES;
+    }
     return NO;
 }
+BOOL DyyinFansHandleMatches(id object, NSString *handle) { return DyyinFansHandleMatchesDepth(object, handle, 0); }
 static void DyyinFansCollectSearchPeople(id value, NSMutableDictionary *people, NSUInteger depth, NSUInteger *budget) {
     if (!value || depth > 6 || !*budget) return;
     (*budget)--;
@@ -307,7 +345,7 @@ static void DyyinFansCollectSearchPeople(id value, NSMutableDictionary *people, 
         NSString *key = [person[@"uid"] length] ? person[@"uid"] : person[@"secUID"];
         if (key.length) people[key] = @{ @"person": person, @"raw": DyyinFansFirst(value, @[@"userInfo", @"user_info", @"user"]) ?: value };
     }
-    for (NSString *key in @[@"user_list", @"users", @"data", @"items", @"user_info", @"userInfo", @"user"]) {
+    for (NSString *key in @[@"user_list", @"users", @"userArray", @"usersArray", @"userList", @"list", @"data", @"items", @"user_info", @"userInfo", @"user"]) {
         if (!*budget) break; DyyinFansCollectSearchPeople(DyyinFansRead(value, key), people, depth + 1, budget);
     }
 }
@@ -1215,8 +1253,8 @@ NSString *DyyinFansDiamondAmountText(NSNumber *exact, NSNumber *minimum, NSNumbe
     return @"";
 }
 
-@implementation DyyinFansResult
-- (void)mergeGradeFromResult:(DyyinFansResult *)result {
+@implementation DyyinFansResultV103
+- (void)mergeGradeFromResult:(DyyinFansResultV103 *)result {
     NSNumber *level=DyyinFansInteger(result.level);
     if (!level || level.integerValue>1000 || !DyyinFansSamePerson(self.person,result.person)) return;
     BOOL same=[DyyinFansInteger(self.level) isEqual:level];
@@ -1232,7 +1270,7 @@ NSString *DyyinFansDiamondAmountText(NSNumber *exact, NSNumber *minimum, NSNumbe
 + (instancetype)fromUser:(id)user target:(NSDictionary *)target anchor:(NSDictionary *)anchor error:(NSError **)error {
     NSDictionary *identity = DyyinFansPerson(user);
     if (!DyyinFansSamePerson(target, identity)) { if (error) *error = DyyinFansError(409, @"返回的用户与查询对象不一致，已忽略这次结果。"); return nil; }
-    DyyinFansResult *result = [self new];
+    DyyinFansResultV103 *result = [self new];
     NSMutableDictionary *person = [target mutableCopy];
     for (NSString *key in identity) if (DyyinFansString(identity[key]).length) person[key] = identity[key];
     result.person = person; result.anchor = anchor; result.date = NSDate.date;
@@ -1279,7 +1317,7 @@ NSString *DyyinFansDiamondAmountText(NSNumber *exact, NSNumber *minimum, NSNumbe
     id data = DyyinFansResponseData(response);
     id raw = DyyinFansPresent(data,@[@"user_data",@"userData",@"user"],@"hasUserData");
     if (!raw && DyyinFansSamePerson(target,DyyinFansPerson(data))) raw=data;
-    DyyinFansResult *result = raw ? [self fromUser:raw target:target anchor:anchor error:nil] : nil;
+    DyyinFansResultV103 *result = raw ? [self fromUser:raw target:target anchor:anchor error:nil] : nil;
     id profile = DyyinFansPresent(data,@[@"user_profile",@"userProfile"],@"hasUserProfile");
     id base = DyyinFansPresent(profile,@[@"base_info",@"baseInfo"],@"hasBaseInfo") ?: profile;
     NSDictionary *identity = DyyinFansPerson(base);
@@ -1287,7 +1325,7 @@ NSString *DyyinFansDiamondAmountText(NSNumber *exact, NSNumber *minimum, NSNumbe
         NSMutableDictionary *combined = [identity mutableCopy];
         id fans = DyyinFansFirst(profile,@[@"fans_club",@"fansClub"]); if (fans) combined[@"fans_club"] = fans;
         id grade = DyyinFansFirst(profile,@[@"pay_grade",@"payGrade"]); if (grade) combined[@"pay_grade"] = grade;
-        DyyinFansResult *card = [self fromUser:combined target:target anchor:anchor error:nil];
+        DyyinFansResultV103 *card = [self fromUser:combined target:target anchor:anchor error:nil];
         if (!result) result = card;
         else {
             if (!result.level || [result.level isEqual:card.level]) [result mergeGradeFromResult:card];

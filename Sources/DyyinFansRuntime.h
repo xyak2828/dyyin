@@ -3,7 +3,7 @@
 #import <Foundation/Foundation.h>
 
 extern NSString * const DyyinFansName;
-extern NSString * const DyyinFansVersion;
+extern NSString * const DyyinFansVersionV103;
 extern NSString * const DyyinFansPreferencesChanged;
 
 id DyyinFansRead(id object, NSString *key);
