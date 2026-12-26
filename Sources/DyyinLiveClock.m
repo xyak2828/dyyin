@@ -15,9 +15,9 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
     }
     return DyyinLiveRoomIdentifier(owner).length ? owner : nil;
 }
-@interface DyyinLiveClockState : NSObject <UIGestureRecognizerDelegate>
+@interface DyyinLiveClockStateV103 : NSObject <UIGestureRecognizerDelegate>
 @property(nonatomic, weak) UIViewController *owner;
-@property(nonatomic, strong) DyyinLiveClockBadge *capsule;
+@property(nonatomic, strong) DyyinLiveClockBadgeV103 *capsule;
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic, strong) id request;
 @property(nonatomic, copy) NSString *roomID;
@@ -32,7 +32,7 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
 - (void)refresh;
 - (void)stop;
 @end
-@implementation DyyinLiveClockState
+@implementation DyyinLiveClockStateV103
 - (void)dealloc { [_timer invalidate]; [_hold.view removeGestureRecognizer:_hold]; [_capsule removeFromSuperview]; }
 - (void)removeCapsule {
     self.dragging=NO; [self.hold.view removeGestureRecognizer:self.hold]; self.hold=nil; self.pan=nil;
@@ -127,12 +127,12 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
     Class cls=NSClassFromString(@"HTSLiveRoomAPI");
     if (!DyyinLiveRoomAPIAvailable(cls)) return;
     NSNumber *room=@(self.roomID.longLongValue); if (room.longLongValue<=0) return;
-    id<DyyinNativeRoomAPI> api=[(id<DyyinNativeRoomAPI>)[cls alloc] initWithRoomID:room]; if (!api) return;
+    id<DyyinNativeRoomAPIV103> api=[(id<DyyinNativeRoomAPIV103>)[cls alloc] initWithRoomID:room]; if (!api) return;
     self.request=api; self.attempts++; self.lastRequest=CACurrentMediaTime();
     NSUInteger generation=self.generation; NSString *identifier=self.roomID; __weak typeof(self) weakSelf=self; __weak id weakAPI=api;
     [api fetchRoomInfoWithRoomID:room completion:^(id result, __unused id serverTime, id error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinLiveClockState *self=weakSelf;
+            DyyinLiveClockStateV103 *self=weakSelf;
             if (!self || !weakAPI || self.request!=weakAPI || self.generation!=generation || ![self.roomID isEqual:identifier] ||
                 ![DyyinLiveRoomIdentifier(DyyinClockRoom(self.owner,0)) isEqual:identifier] || !self.active) return;
             self.request=nil; double start=error ? 0 : DyyinLiveRoomStart(result,identifier,0);
@@ -140,7 +140,7 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
         });
     }];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,8*NSEC_PER_SEC),dispatch_get_main_queue(), ^{
-        DyyinLiveClockState *self=weakSelf; if (self.generation==generation && weakAPI && self.request==weakAPI) { self.request=nil; [self refresh]; }
+        DyyinLiveClockStateV103 *self=weakSelf; if (self.generation==generation && weakAPI && self.request==weakAPI) { self.request=nil; [self refresh]; }
     });
 }
 - (void)refresh {
@@ -178,7 +178,7 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
     }
     if (collected) return;
     if (!self.capsule) {
-        self.capsule=[[DyyinLiveClockBadge alloc] initWithFrame:CGRectZero]; self.capsule.userInteractionEnabled=YES;
+        self.capsule=[[DyyinLiveClockBadgeV103 alloc] initWithFrame:CGRectZero]; self.capsule.userInteractionEnabled=YES;
         UIPanGestureRecognizer *pan=[[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(drag:)]; self.pan=pan;
         pan.maximumNumberOfTouches=1; pan.delegate=self; [self.capsule addGestureRecognizer:pan]; [root addSubview:self.capsule];
         self.hold=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(togglePin:)];
@@ -194,20 +194,20 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
     [self.capsule applyStyle:DyyinCurrentLiveClockStyle() digits:text]; [self place];
 }
 @end
-static DyyinLiveClockState *DyyinClockState(UIViewController *owner, BOOL create) {
-    DyyinLiveClockState *state=objc_getAssociatedObject(owner,&DyyinLiveClockStateKey);
-    if (!state && create) { state=[DyyinLiveClockState new]; state.owner=owner; objc_setAssociatedObject(owner,&DyyinLiveClockStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [DyyinLiveClockOwners addObject:owner]; }
+static DyyinLiveClockStateV103 *DyyinClockState(UIViewController *owner, BOOL create) {
+    DyyinLiveClockStateV103 *state=objc_getAssociatedObject(owner,&DyyinLiveClockStateKey);
+    if (!state && create) { state=[DyyinLiveClockStateV103 new]; state.owner=owner; objc_setAssociatedObject(owner,&DyyinLiveClockStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [DyyinLiveClockOwners addObject:owner]; }
     return state;
 }
 void DyyinLiveClockActivateIfNeeded(UIViewController *host, NSString *roomID) {
 
     if (DyyinLiveClockOwners && !DyyinClockState(host,NO) &&
         DyyinLiveToolsOwnerIsCurrent(host,roomID) && [DyyinLiveRoomIdentifier(DyyinClockRoom(host,0)) isEqual:roomID]) {
-        DyyinLiveClockState *state=DyyinClockState(host,YES); state.active=YES; [state refresh];
+        DyyinLiveClockStateV103 *state=DyyinClockState(host,YES); state.active=YES; [state refresh];
     }
 }
 NSString *DyyinLiveClockDigits(UIViewController *host, NSString *roomID) {
-    DyyinLiveClockState *state=DyyinClockState(host,NO);
+    DyyinLiveClockStateV103 *state=DyyinClockState(host,NO);
     if (!state.active || !state.timer || !roomID.length || ![state.roomID isEqual:roomID]) return nil;
     return DyyinLiveElapsedDigits(state.start);
 }
@@ -219,7 +219,7 @@ static void DyyinClockHook(NSString *method, const char *arguments, NSInteger tr
     for (NSUInteger i=0;arguments[i];i++) if ([sig getArgumentTypeAtIndex:i+2][0]!=arguments[i]) return;
     __block IMP original=NULL;
     void (^perform)(UIViewController *,id,BOOL,unsigned long long)=^(UIViewController *owner,id object,BOOL flag,unsigned long long type) {
-        DyyinLiveClockState *state=DyyinClockState(owner,transition>0);
+        DyyinLiveClockStateV103 *state=DyyinClockState(owner,transition>0);
         if (transition<0) { state.active=NO; [state stop]; }
         if (!strcmp(arguments,"B")) ((void (*)(id,SEL,BOOL))original)(owner,selector,flag);
         else if (!strcmp(arguments,"@Q")) ((void (*)(id,SEL,id,unsigned long long))original)(owner,selector,object,type);
@@ -251,7 +251,7 @@ void DyyinInstallLiveInfoHooks(void) {
         DyyinLiveClockOwners=[NSHashTable weakObjectsHashTable]; DyyinLiveClockHooks=[NSMutableSet set];
         for (NSString *name in @[DyyinPreferencesChangedNotification,UIApplicationDidBecomeActiveNotification,UIApplicationWillResignActiveNotification])
             [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-                for (id owner in DyyinLiveClockOwners.allObjects) { DyyinLiveClockState *state=DyyinClockState(owner,NO); if ([note.name isEqual:UIApplicationWillResignActiveNotification]) [state stop]; else [state refresh]; }
+                for (id owner in DyyinLiveClockOwners.allObjects) { DyyinLiveClockStateV103 *state=DyyinClockState(owner,NO); if ([note.name isEqual:UIApplicationWillResignActiveNotification]) [state stop]; else [state refresh]; }
             }];
         DyyinLiveEntriesClockReady();
     });

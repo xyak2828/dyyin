@@ -32,7 +32,7 @@ static NSString *LAMSToken(NSURLSessionConfiguration *config,NSURL *endpoint) {
     NSHTTPCookie *cookie=[NSHTTPCookie cookieWithProperties:@{NSHTTPCookieName:@"msToken",NSHTTPCookieValue:token,NSHTTPCookieDomain:endpoint.host,NSHTTPCookiePath:@"/",NSHTTPCookieSecure:@"TRUE"}];
     if (cookie) [config.HTTPCookieStorage setCookie:cookie]; return token;
 }
-@interface DyyinLAClient () <NSURLSessionDataDelegate>
+@interface DyyinLAClientV103 () <NSURLSessionDataDelegate>
 @property(nonatomic,strong) NSURLSession *session;
 @property(nonatomic,strong) NSMutableData *data;
 @property(nonatomic,copy) DyyinLAReply reply;
@@ -42,7 +42,7 @@ static NSString *LAMSToken(NSURLSessionConfiguration *config,NSURL *endpoint) {
 @property(nonatomic) BOOL authenticated,webStarted,publicAudienceOnly,webRetried;
 @property(nonatomic,strong) id nativeTask,credentialObserver;
 @end
-@implementation DyyinLAClient
+@implementation DyyinLAClientV103
 - (instancetype)init {
     if ((self=[super init])) {
         __weak typeof(self) weak=self;
@@ -127,7 +127,7 @@ static NSString *LAMSToken(NSURLSessionConfiguration *config,NSURL *endpoint) {
     NSUInteger attempt=++self.attempt; __block id task=nil; __block BOOL launched=NO;
     void (^nativeReply)(id,NSError *)=^(id value,NSError *error) {
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinLAClient *client=weak;
+            DyyinLAClientV103 *client=weak;
             if (!client || client.generation!=generation || client.attempt!=attempt || !client.reply) return;
             client.attempt++; client.nativeTask=nil;
             if (![client current]) { [client finish:nil error:LAError(409,@"账号或凭据已变化")]; return; }
@@ -174,7 +174,7 @@ static NSString *LAMSToken(NSURLSessionConfiguration *config,NSURL *endpoint) {
     self.nativeTask=task;
     if (self.probeMode) return; // 探针不设9秒网页回落，3秒 settle/4秒硬超时负责取消
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,9*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinLAClient *client=weak;
+        DyyinLAClientV103 *client=weak;
         if (client.generation==generation && client.attempt==attempt && client.reply) {
             client.attempt++; DyyinLANativeCancel(client.nativeTask); client.nativeTask=nil; [client startWeb];
         }
@@ -186,7 +186,7 @@ static NSString *LAMSToken(NSURLSessionConfiguration *config,NSURL *endpoint) {
     self.webStarted=YES; NSUInteger generation=self.generation; __weak typeof(self) weak=self;
     if (self.probeMode) { [self readWeb:generation]; return; } // 探针正常不走网页（原生登录态），此为兜底路径
     DyyinLAPrepareSession(^{
-        DyyinLAClient *client=weak; if (!client || client.generation!=generation || !client.reply) return;
+        DyyinLAClientV103 *client=weak; if (!client || client.generation!=generation || !client.reply) return;
         if (![client current]) { [client finish:nil error:LAError(409,@"账号或凭据已变化")]; return; }
         [client readWeb:generation];
     });
@@ -214,7 +214,7 @@ static NSString *LAMSToken(NSURLSessionConfiguration *config,NSURL *endpoint) {
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{ @autoreleasepool {
         NSString *sign=DyyinWebQuerySignature(unsignedQuery,DyyinLAUA);
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinLAClient *client=weak; if (!client || client.generation!=generation || !client.reply) return;
+            DyyinLAClientV103 *client=weak; if (!client || client.generation!=generation || !client.reply) return;
             if (![client current]) { [client finish:nil error:LAError(409,@"账号或凭据已变化")]; return; }
             if (!sign.length) { [client finish:nil error:LAError(503,@"请求签名暂不可用，请稍后重试")]; return; }
             NSString *url=[NSString stringWithFormat:@"%@?%@&a_bogus=%@",endpoint.absoluteString,unsignedQuery,LAEncode(sign)];
@@ -282,7 +282,7 @@ static NSString *LASignSocket(NSString *room,NSString *webID){
     unsigned i=0;j=0;uint8_t out[12]={(uint8_t)(((arc4random_uniform(100)&1)<<4)|64),key};for(unsigned n=0;n<10;n++){i=(i+1)&255;j=(j+state[i])&255;uint8_t t=state[i];state[i]=state[j];state[j]=t;out[n+2]=a[n]^state[(state[i]+state[j])&255];}
     const char *alphabet="Dkdpgh4ZKsQB80/Mfvw36XI1R25+WUAlEi7NLboqYTOPuzmFjJnryx9HVGcaStCe";char result[17]={0};for(unsigned n=0,k=0;n<12;n+=3){uint32_t x=(out[n]<<16)|(out[n+1]<<8)|out[n+2];result[k++]=alphabet[x>>18];result[k++]=alphabet[(x>>12)&63];result[k++]=alphabet[(x>>6)&63];result[k++]=alphabet[x&63];}return [NSString stringWithUTF8String:result];
 }
-@interface DyyinLAStream : NSObject <NSURLSessionWebSocketDelegate,NSURLSessionDataDelegate>
+@interface DyyinLAStreamV103 : NSObject <NSURLSessionWebSocketDelegate,NSURLSessionDataDelegate>
 @property(nonatomic,copy) void (^changed)(void);
 @property(nonatomic,readonly,copy) NSString *battle;
 @property(nonatomic,readonly,copy) NSArray *teams,*seats,*teamScores;
@@ -301,8 +301,8 @@ static NSString *LASignSocket(NSString *room,NSString *webID){
 @property(nonatomic,strong) NSTimer *heartbeat;
 @property(nonatomic,copy) NSString *room,*owner,*status,*webID,*cursor,*internalExt,*visitorID,*audienceAnchor;
 @property(nonatomic,strong) NSURL *socketEndpoint;
-@property(nonatomic,strong) DyyinLABattle *snapshot;
-@property(nonatomic,strong) DyyinLAGiftLedger *giftLedger;
+@property(nonatomic,strong) DyyinLABattleV103 *snapshot;
+@property(nonatomic,strong) DyyinLAGiftLedgerV103 *giftLedger;
 @property(nonatomic,copy) NSDictionary *audienceScores,*roomScores;
 @property(nonatomic) BOOL audienceMode,preparing,socketOpen,fallbackUsed,polling,warming;
 @property(nonatomic) uint64_t audienceClock,pkClock;
@@ -358,7 +358,7 @@ static void LAExtractScores(NSData *data, NSUInteger depth, NSMutableDictionary 
         }
     }
 }
-@implementation DyyinLAStream
+@implementation DyyinLAStreamV103
 - (instancetype)init {
     if ((self=[super init])) {
         __weak typeof(self) weak=self;
@@ -430,8 +430,8 @@ static void LAExtractScores(NSData *data, NSUInteger depth, NSMutableDictionary 
     if (!same) {
         [self close]; self.room=DyyinLAIdentifier(room); self.audienceMode=audience; self.audienceClock=0;
         self.owner=DyyinCurrentAccountID() ?: @""; self.revision=DyyinLACredentialRevision();
-        self.snapshot=[DyyinLABattle new]; self.messageKeys=[NSMutableOrderedSet new];
-        self.giftLedger=[[DyyinLAGiftLedger alloc] initWithRoom:self.room];
+        self.snapshot=[DyyinLABattleV103 new]; self.messageKeys=[NSMutableOrderedSet new];
+        self.giftLedger=[[DyyinLAGiftLedgerV103 alloc] initWithRoom:self.room];
         self.fallbackUsed=NO; self.fetchFailures=0; self.pollInterval=2; self.cursor=@""; self.internalExt=@""; self.cursorRevision=0;
         self.heartbeatInterval=10;
         self.webID=[NSString stringWithFormat:@"73%017llu",(unsigned long long)(((uint64_t)arc4random()<<32|arc4random())%100000000000000000ULL)];
@@ -441,7 +441,7 @@ static void LAExtractScores(NSData *data, NSUInteger depth, NSMutableDictionary 
     NSUInteger generation=self.generation; __weak typeof(self) weak=self;
     if (!self.nativeObserver) {
     self.nativeObserver=[NSNotificationCenter.defaultCenter addObserverForName:DyyinLANativeMessageNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-        DyyinLAStream *push=weak;
+        DyyinLAStreamV103 *push=weak;
         if (!push || push.generation!=generation || ![push current]) return;
         [push consumeMethod:note.userInfo[@"method"] payload:note.userInfo[@"payload"] native:YES appSchema:[note.userInfo[@"appSchema"] boolValue]];
     }];
@@ -454,7 +454,7 @@ static void LAExtractScores(NSData *data, NSUInteger depth, NSMutableDictionary 
         if (weak.generation==generation && weak.preparationTicket==preparation && weak.preparing) [weak socketFailed:@"连接超时，点击重新连接" retry:NO];
     });
     DyyinLAPrepareSession(^{
-        DyyinLAStream *push=weak; if (!push || push.generation!=generation || push.preparationTicket!=preparation || !push.preparing) return;
+        DyyinLAStreamV103 *push=weak; if (!push || push.generation!=generation || push.preparationTicket!=preparation || !push.preparing) return;
         if (![push current]) { [push stop:@"会话已变化，请重新打开详情"]; return; }
         push.visitorID=DyyinLAVisitorID();
         if (!push.visitorID.length) { push.preparing=NO; push.status=@"直播消息暂未就绪，点击重新连接"; [push emit]; return; }
@@ -583,7 +583,7 @@ static void LAExtractScores(NSData *data, NSUInteger depth, NSMutableDictionary 
 - (void)startHeartbeat {
     [self.heartbeat invalidate]; __weak typeof(self) weak=self;
     self.heartbeat=[NSTimer timerWithTimeInterval:self.heartbeatInterval repeats:YES block:^(NSTimer *timer) {
-        DyyinLAStream *push=weak;
+        DyyinLAStreamV103 *push=weak;
         if (!push.socketOpen) { [timer invalidate]; return; }
         if (![push current]) { [push stop:@"会话已暂停，请重新连接"]; return; }
         [push send:DyyinLAFrame(@"hb",nil,nil)];
@@ -615,7 +615,7 @@ static void LAExtractScores(NSData *data, NSUInteger depth, NSMutableDictionary 
     __weak typeof(self) weak=self;
     [socket receiveMessageWithCompletionHandler:^(NSURLSessionWebSocketMessage *message,NSError *error) {
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinLAStream *push=weak; if (!push || push.generation!=generation || push.socket!=socket) return;
+            DyyinLAStreamV103 *push=weak; if (!push || push.generation!=generation || push.socket!=socket) return;
             if (![push current]) { [push stop:@"账号或会话已变化，请重新打开详情"]; return; }
             if (error) { [push socketFailed:@"推送连接中断，点击重新连接" retry:YES]; return; }
             if (message.type==NSURLSessionWebSocketMessageTypeData) [push consume:message.data];
@@ -800,13 +800,13 @@ static void LAExtractScores(NSData *data, NSUInteger depth, NSMutableDictionary 
 }
 @end
 
-static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
-@interface DyyinLAPush ()
-@property(nonatomic,strong) DyyinLAStream *stream;
+static NSMapTable<NSString *,DyyinLAStreamV103 *> *LAStreams;
+@interface DyyinLAPushV103 ()
+@property(nonatomic,strong) DyyinLAStreamV103 *stream;
 @property(nonatomic,copy) NSString *audienceAnchor;
 @property(nonatomic) BOOL audienceMode;
 @end
-@implementation DyyinLAPush
+@implementation DyyinLAPushV103
 - (NSString *)status {
     if (self.audienceMode && self.stream.roomScores.count && self.stream.receiving) return [self.stream roomRankStatus];
     return self.stream.status ?: @"连接已暂停，点击重新连接";
@@ -820,7 +820,7 @@ static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
 - (NSNumber *)pkActive { return self.stream.pkActive; }
 - (NSDate *)pkUpdated { return self.stream.pkUpdated; }
 - (NSDictionary *)profiles { return self.stream.profiles; }
-- (DyyinLAGiftLedger *)giftLedger { return self.stream.giftLedger; }
+- (DyyinLAGiftLedgerV103 *)giftLedger { return self.stream.giftLedger; }
 - (NSString *)diagnosticSummary { return self.stream ? self.stream.diagnosticSummary : @"push未连接"; }
 - (NSDate *)updated { return self.stream.updated; }
 - (BOOL)receiving { return self.stream.receiving; }
@@ -843,18 +843,18 @@ static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
     if (!rid) return;
     if (!LAStreams) LAStreams=[NSMapTable strongToWeakObjectsMapTable];
     NSString *key=[NSString stringWithFormat:@"%@:%lu:%@",DyyinCurrentAccountID() ?: @"",(unsigned long)DyyinLACredentialRevision(),rid];
-    DyyinLAStream *stream=[LAStreams objectForKey:key];
+    DyyinLAStreamV103 *stream=[LAStreams objectForKey:key];
     if (!stream || ![stream current]) {
-        stream=[DyyinLAStream new]; stream.listeners=[NSHashTable weakObjectsHashTable];
-        __weak DyyinLAStream *weak=stream;
-        stream.changed=^{ for (DyyinLAPush *listener in weak.listeners.allObjects) if (listener.changed) listener.changed(); };
+        stream=[DyyinLAStreamV103 new]; stream.listeners=[NSHashTable weakObjectsHashTable];
+        __weak DyyinLAStreamV103 *weak=stream;
+        stream.changed=^{ for (DyyinLAPushV103 *listener in weak.listeners.allObjects) if (listener.changed) listener.changed(); };
         [LAStreams setObject:stream forKey:key];
     }
     self.stream=stream; [stream.listeners addObject:self];
     [stream openRoom:rid audience:audience]; [stream emit];
 }
 - (void)close {
-    DyyinLAStream *stream=self.stream; self.stream=nil; self.audienceAnchor=nil;
+    DyyinLAStreamV103 *stream=self.stream; self.stream=nil; self.audienceAnchor=nil;
     [stream.listeners removeObject:self]; if (stream && !stream.listeners.count) [stream close];
 }
 - (void)dealloc {
@@ -862,11 +862,11 @@ static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
 }
 @end
 
-@interface DyyinLAPKMonitor ()
-@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAPush *> *connections;
+@interface DyyinLAPKMonitorV103 ()
+@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAPushV103 *> *connections;
 @property(nonatomic,strong) NSMutableDictionary<NSString *,NSNumber *> *startedAt,*receivingAt,*checkedAt;
 @end
-@implementation DyyinLAPKMonitor
+@implementation DyyinLAPKMonitorV103
 - (instancetype)init {
     if ((self=[super init])) {
         _connections=[NSMutableDictionary new]; _startedAt=[NSMutableDictionary new];
@@ -874,7 +874,7 @@ static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
     } return self;
 }
 - (void)finishRoom:(NSString *)room active:(NSNumber *)active {
-    DyyinLAPush *push=self.connections[room]; if (!push) return;
+    DyyinLAPushV103 *push=self.connections[room]; if (!push) return;
     push.changed=nil; [push close]; [self.connections removeObjectForKey:room];
     [self.startedAt removeObjectForKey:room]; [self.receivingAt removeObjectForKey:room];
     self.checkedAt[room]=@(NSProcessInfo.processInfo.systemUptime);
@@ -882,7 +882,7 @@ static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
     if (self.changed && active) self.changed(room,@{@"pkActive":active,@"pkChecked":@(NSDate.date.timeIntervalSince1970)});
 }
 - (void)inspectRoom:(NSString *)room {
-    DyyinLAPush *push=self.connections[room]; if (!push) return;
+    DyyinLAPushV103 *push=self.connections[room]; if (!push) return;
     NSTimeInterval now=NSProcessInfo.processInfo.systemUptime;
     if (push.pkActive && push.pkUpdated && push.pkUpdated.timeIntervalSinceNow>=-15) { [self finishRoom:room active:push.pkActive]; return; }
     if (push.receiving && !self.receivingAt[room]) self.receivingAt[room]=@(now);
@@ -895,7 +895,7 @@ static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
     for (id value in rooms) { NSString *room=DyyinLAIdentifier(value); if (room) [wanted addObject:room]; if (wanted.count>=101) break; }
     for (NSString *room in self.connections.allKeys) {
         if (![wanted containsObject:room]) {
-            DyyinLAPush *push=self.connections[room]; push.changed=nil; [push close];
+            DyyinLAPushV103 *push=self.connections[room]; push.changed=nil; [push close];
             [self.connections removeObjectForKey:room]; [self.startedAt removeObjectForKey:room]; [self.receivingAt removeObjectForKey:room];
         } else [self inspectRoom:room];
     }
@@ -904,16 +904,16 @@ static NSMapTable<NSString *,DyyinLAStream *> *LAStreams;
     for (NSString *room in wanted) {
         if (self.connections.count>=3) break;
         if (self.connections[room] || (self.checkedAt[room] && now-[self.checkedAt[room] doubleValue]<30)) continue;
-        DyyinLAPush *push=[DyyinLAPush new]; self.connections[room]=push; self.startedAt[room]=@(now);
-        __weak typeof(self) weak=self; __weak DyyinLAPush *connection=push;
+        DyyinLAPushV103 *push=[DyyinLAPushV103 new]; self.connections[room]=push; self.startedAt[room]=@(now);
+        __weak typeof(self) weak=self; __weak DyyinLAPushV103 *connection=push;
         push.changed=^{ if (weak.connections[room]==connection) [weak inspectRoom:room]; };
         [push connectRoom:room];
     }
 }
 - (void)refresh { [self.checkedAt removeAllObjects]; }
 - (void)stop {
-    for (DyyinLAPush *push in self.connections.allValues) { push.changed=nil; [push close]; }
+    for (DyyinLAPushV103 *push in self.connections.allValues) { push.changed=nil; [push close]; }
     [self.connections removeAllObjects]; [self.startedAt removeAllObjects]; [self.receivingAt removeAllObjects]; [self.checkedAt removeAllObjects];
 }
-- (void)dealloc { for (DyyinLAPush *push in _connections.allValues) { push.changed=nil; [push close]; } }
+- (void)dealloc { for (DyyinLAPushV103 *push in _connections.allValues) { push.changed=nil; [push close]; } }
 @end

@@ -142,14 +142,14 @@ BOOL DyyinApplyLiveEntryGlass(UIView *view, CGFloat cornerRadius) {
     return YES;
 }
 
-@interface DyyinLiveFloatingButton ()
+@interface DyyinLiveFloatingButtonV103 ()
 @property(nonatomic,strong) UIImageView *symbol;
 @property(nonatomic,strong) UILabel *detail;
 @property(nonatomic,strong) UIActivityIndicatorView *spinner;
 @property(nonatomic) BOOL dragging;
 @property(nonatomic,strong) UIPanGestureRecognizer *dragGesture;
 @end
-@implementation DyyinLiveFloatingButton
+@implementation DyyinLiveFloatingButtonV103
 - (void)setHidden:(BOOL)hidden {
     BOOL resolved=DyyinLiveEntryHidden(self,hidden,self.positionKey,self.symbol.image,self.busy ? @"处理中" : self.detail.text);
     if (self.hidden==resolved) return;

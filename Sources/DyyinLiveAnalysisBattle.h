@@ -3,7 +3,7 @@
 
 NSArray *DyyinLAPKSections(NSArray *teams, NSDictionary *anchor, NSDictionary *profiles);
 BOOL DyyinLAPKContributionPending(id score, BOOL receiving, NSTimeInterval deadline, NSTimeInterval now);
-@interface DyyinLABattle : NSObject
+@interface DyyinLABattleV103 : NSObject
 @property(nonatomic,readonly,copy) NSString *battle, *status;
 @property(nonatomic,readonly,copy) NSArray *teams;
 @property(nonatomic,readonly) BOOL finished, settled;

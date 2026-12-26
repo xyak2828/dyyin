@@ -31,7 +31,7 @@ static BOOL LALoginRequired(NSError *error) {
 }
 static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e.code==409 || e.code==429); }
 
-@interface DyyinLABoard ()
+@interface DyyinLABoardV103 ()
 @property(nonatomic,copy) NSString *room,*status,*loadingSec,*rankError;
 @property(nonatomic) BOOL busy,rankLoading,awaitingIdentity,hotAccepted,hotPending;
 @property(nonatomic) uint64_t hotTimestamp,displayHour,refreshHour;
@@ -48,7 +48,7 @@ static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e
 - (void)loadRooms:(NSUInteger)generation skip:(NSString *)skip;
 @end
 
-@implementation DyyinLABoard
+@implementation DyyinLABoardV103
 - (instancetype)initWithRoom:(NSString *)room seed:(NSDictionary *)seed {
     if ((self=[super init])) {
         _room=[room copy]; _current=@{@"room":room,@"key":room}; _rankRows=[NSMutableArray new]; _status=@"";
@@ -271,7 +271,7 @@ static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e
     uint64_t hour=(uint64_t)NSDate.date.timeIntervalSince1970/3600;
     if (!self.busy) self.status=@"正在刷新精确人气…"; [self publish:NO]; __weak typeof(self) weak=self;
     read(@"hot",@{},^(NSDictionary *value,NSError *error) {
-        DyyinLABoard *b=weak; if (!b.hotPending || b.hotGeneration!=generation) return;
+        DyyinLABoardV103 *b=weak; if (!b.hotPending || b.hotGeneration!=generation) return;
         if (hour!=(uint64_t)NSDate.date.timeIntervalSince1970/3600 || error.code==409) {
             [b finishHot:generation message:error.localizedDescription ?: @"新一小时已开始，等待本小时人气"]; return;
         }
@@ -284,7 +284,7 @@ static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e
             [b finishHot:generation message:accepted ? @"已更新精确 TOP100，当前房间暂未上榜" : error.localizedDescription ?: @"精确人气暂未返回"]; return;
         }
         read(@"rank",@{@"room_id":b.room,@"anchor_id":b.current[@"uid"],@"sec_anchor_id":DyyinLAText(b.current[@"sec"]),@"ranklist_type":@"3"},^(NSDictionary *fallback,NSError *rankError) {
-            DyyinLABoard *target=weak; if (!target.hotPending || target.hotGeneration!=generation) return;
+            DyyinLABoardV103 *target=weak; if (!target.hotPending || target.hotGeneration!=generation) return;
             if (!rankError && hour==(uint64_t)NSDate.date.timeIntervalSince1970/3600) [target applyRanksPreservingHot:fallback];
             [target finishHot:generation message:rankError.localizedDescription ?: @"精确 TOP100 未覆盖当前房间，已读取房间人气"];
         });
@@ -297,7 +297,7 @@ static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e
     self.failures=0; self.streak=0; self.index=0; NSUInteger g=++self.generation;
     self.rankLoading=YES; self.status=@"正在读取精确人气榜"; [self publish:NO]; __weak typeof(self) weak=self;
     read(@"hot",@{},^(NSDictionary *value,NSError *error) {
-        DyyinLABoard *b=weak; if (![b accept:g]) return;
+        DyyinLABoardV103 *b=weak; if (![b accept:g]) return;
         if (error.code==409) { [b finish:error.localizedDescription]; return; }
         if (!error) [b applyHot:value];
         if (b.hotTimestamp && b.displayHour==(uint64_t)NSDate.date.timeIntervalSince1970/3600) b.hotAccepted=YES;
@@ -314,7 +314,7 @@ static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e
     }
     self.loadingSec=sec; self.status=@"正在读取当前主播"; [self publish:NO]; __weak typeof(self) weak=self;
     self.reader(@"room",@{@"sec_user_id":sec},^(NSDictionary *v,NSError *e){
-        DyyinLABoard *b=weak; if (![b accept:g]) return;
+        DyyinLABoardV103 *b=weak; if (![b accept:g]) return;
         [b applyRoom:e ? nil : DyyinLARoom(v) error:e sec:sec]; b.loadingSec=nil;
         if (LAPresent(b.current[@"uid"])) [b loadRank:g skip:e ? nil : sec];
         else if (b.hotAccepted && b.rows.count) { b.rankLoading=NO; [b loadRooms:g skip:sec]; }
@@ -325,7 +325,7 @@ static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e
     self.rankLoading=YES; self.status=@"正在更新人气榜"; [self publish:NO];
     __weak typeof(self) weak=self;
     self.reader(@"rank",@{@"room_id":self.room,@"anchor_id":self.current[@"uid"],@"sec_anchor_id":DyyinLAText(self.current[@"sec"]),@"ranklist_type":@"3"},^(NSDictionary *v,NSError *e){
-        DyyinLABoard *b=weak; if (![b accept:g]) return; b.rankLoading=NO; b.rankError=LALoginRequired(e) ? nil : e.localizedDescription;
+        DyyinLABoardV103 *b=weak; if (![b accept:g]) return; b.rankLoading=NO; b.rankError=LALoginRequired(e) ? nil : e.localizedDescription;
         if (b.refreshHour!=(uint64_t)NSDate.date.timeIntervalSince1970/3600) { [b finish:@"新一小时已开始，等待本小时人气"]; return; }
         if (LALoginRequired(e) && !b.hotAccepted) {
             NSMutableDictionary *current=[b.current mutableCopy]; current[@"rankNeedsLogin"]=@YES; b.current=current;
@@ -368,7 +368,7 @@ static BOOL LARefused(NSError *e) { return e && (e.code==401 || e.code==403 || e
         if ([row[@"sec"] length]) params[@"sec_anchor_id"]=row[@"sec"];
     } else params[@"sec_user_id"]=sec;
     self.reader(route,params,^(NSDictionary *v,NSError *e){
-        DyyinLABoard *b=weak; if (![b accept:g]) return;
+        DyyinLABoardV103 *b=weak; if (![b accept:g]) return;
         [b applyRoom:e ? nil : DyyinLARoom(v) error:e sec:sec]; b.index++;
         if (e) {
             b.failures++; b.streak++;

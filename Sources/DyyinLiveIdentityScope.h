@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
 
-@interface DyyinLiveIdentityScope : NSObject {
+@interface DyyinLiveIdentityScopeV103 : NSObject {
     NSDictionary *_playbackOverride;
     NSString *_roomID;
     id _token;

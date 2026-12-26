@@ -6,6 +6,6 @@ BOOL DyyinIsLiveEntryAsset(NSString *token);
 void DyyinLoadLiveEntryAsset(NSString *token, void (^completion)(UIImage *poster));
 void DyyinDiscardLiveEntryAsset(NSString *token);
 
-@interface DyyinLiveEntryImageView : UIImageView
+@interface DyyinLiveEntryImageViewV103 : UIImageView
 - (void)refreshPlayback;
 @end

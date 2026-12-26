@@ -14,8 +14,8 @@ CGRect DyyinLiveOverlayAvoidOverlap(UIView *entry, CGRect proposed) {
     DyyinOverlayRect occupied[16]; unsigned count=0;
     for (UIView *other in parent.subviews) {
         if (other==entry || other.hidden || other.alpha<.01 || CGRectIsEmpty(other.frame)) continue;
-        if (![other isKindOfClass:NSClassFromString(@"DyyinLiveFloatingButton")] &&
-            ![other isKindOfClass:NSClassFromString(@"DyyinLuckyCard")]) continue;
+        if (![other isKindOfClass:NSClassFromString(@"DyyinLiveFloatingButtonV103")] &&
+            ![other isKindOfClass:NSClassFromString(@"DyyinLuckyCardV103")]) continue;
         if (count==16) return CGRectZero;
         CGRect f=DyyinLiveEntryRestingFrame(other); occupied[count++]=(DyyinOverlayRect){f.origin.x,f.origin.y,f.size.width,f.size.height};
     }
@@ -71,13 +71,13 @@ CGRect DyyinLiveOverlayDefaultFrame(DyyinLiveOverlayRole role, UIView *parent, C
     return CGRectMake(f.x, f.y, f.width, f.height);
 }
 
-@interface DyyinOverlayDoubleTap : UIGestureRecognizer {
+@interface DyyinOverlayDoubleTapV103 : UIGestureRecognizer {
     DyyinOverlayTouchState _touchState;
     NSUInteger _timeoutGeneration;
 }
 @property(nonatomic,strong) NSMapTable<UITouch *, NSValue *> *origins;
 @end
-@implementation DyyinOverlayDoubleTap
+@implementation DyyinOverlayDoubleTapV103
 - (instancetype)initWithTarget:(id)target action:(SEL)action {
     if ((self = [super initWithTarget:target action:action])) {
         _origins = [NSMapTable strongToStrongObjectsMapTable];
@@ -100,7 +100,7 @@ CGRect DyyinLiveOverlayDefaultFrame(DyyinLiveOverlayRole role, UIView *parent, C
 - (void)armTimeout:(NSTimeInterval)delay {
     NSUInteger ticket = ++_timeoutGeneration; __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        DyyinOverlayDoubleTap *gesture = weakSelf;
+        DyyinOverlayDoubleTapV103 *gesture = weakSelf;
         if (gesture && gesture->_timeoutGeneration == ticket) [gesture step:DyyinOverlayTouchTimeout travel:0];
     });
 }
@@ -133,11 +133,11 @@ CGRect DyyinLiveOverlayDefaultFrame(DyyinLiveOverlayRole role, UIView *parent, C
 }
 @end
 
-@interface DyyinOverlaySession : NSObject <UIGestureRecognizerDelegate>
+@interface DyyinOverlaySessionV103 : NSObject <UIGestureRecognizerDelegate>
 @property(nonatomic,weak) UIViewController *host;
 @property(nonatomic,weak) UIView *root;
 @property(nonatomic,copy) NSString *roomID;
-@property(nonatomic,strong) DyyinOverlayDoubleTap *gesture;
+@property(nonatomic,strong) DyyinOverlayDoubleTapV103 *gesture;
 @property(nonatomic) BOOL hidden;
 @property(nonatomic) CGRect bounds;
 @property(nonatomic) UIEdgeInsets insets;
@@ -173,7 +173,7 @@ BOOL DyyinLiveOverlayTouchAllowed(UIViewController *host, UITouch *touch) {
     return DyyinOverlayTouchAllowed(current, UIApplication.sharedApplication.applicationState == UIApplicationStateActive,
         DyyinOverlayModal(host), DyyinOverlayEditing(root), control);
 }
-@implementation DyyinOverlaySession
+@implementation DyyinOverlaySessionV103
 - (void)toggle:(UIGestureRecognizer *)gesture {
     if (gesture.state != UIGestureRecognizerStateRecognized ||
         !DyyinLiveToolsOwnerIsCurrent(self.host, self.roomID) || !DyyinLiveOverlayTouchAllowed(self.host, nil)) return;
@@ -195,21 +195,21 @@ BOOL DyyinLiveOverlaysHidden(id hostOrParent) {
     UIView *view = [hostOrParent isKindOfClass:UIViewController.class] ? [hostOrParent viewIfLoaded] :
         ([hostOrParent isKindOfClass:UIView.class] ? hostOrParent : nil);
     for (; view; view = view.superview) {
-        DyyinOverlaySession *session = objc_getAssociatedObject(view, &DyyinOverlaySessionKey);
+        DyyinOverlaySessionV103 *session = objc_getAssociatedObject(view, &DyyinOverlaySessionKey);
         if (session) return session.hidden;
     }
     return NO;
 }
 void DyyinLiveOverlaysRefresh(UIViewController *host, NSString *roomID) {
     UIView *root = host.viewIfLoaded; if (!root || !roomID.length) return;
-    DyyinOverlaySession *session = objc_getAssociatedObject(host, &DyyinOverlaySessionKey);
+    DyyinOverlaySessionV103 *session = objc_getAssociatedObject(host, &DyyinOverlaySessionKey);
     if (session && (![session.roomID isEqualToString:roomID] || session.root != root)) {
         DyyinLiveOverlaysDeactivate(host); session = nil;
     }
     BOOL changed = !session;
     if (!session) {
-        session = [DyyinOverlaySession new]; session.host = host; session.root = root; session.roomID = roomID;
-        session.gesture = [[DyyinOverlayDoubleTap alloc] initWithTarget:session action:@selector(toggle:)];
+        session = [DyyinOverlaySessionV103 new]; session.host = host; session.root = root; session.roomID = roomID;
+        session.gesture = [[DyyinOverlayDoubleTapV103 alloc] initWithTarget:session action:@selector(toggle:)];
         session.gesture.delegate = session;
         session.gesture.accessibilityLabel = @"双指双击显隐浮窗";
         [root addGestureRecognizer:session.gesture];
@@ -224,7 +224,7 @@ void DyyinLiveOverlaysRefresh(UIViewController *host, NSString *roomID) {
 }
 void DyyinLiveOverlaysDeactivate(UIViewController *host) {
     DyyinLiveEntriesDeactivate(host);
-    DyyinOverlaySession *session = objc_getAssociatedObject(host, &DyyinOverlaySessionKey);
+    DyyinOverlaySessionV103 *session = objc_getAssociatedObject(host, &DyyinOverlaySessionKey);
 
     session.hidden = YES;
     [session.gesture.view removeGestureRecognizer:session.gesture]; session.gesture = nil;

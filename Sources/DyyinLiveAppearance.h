@@ -2,16 +2,16 @@
 #import <UIKit/UIKit.h>
 #import "DyyinLiveAppearanceModel.h"
 
-@class DyyinLiveCapsule;
+@class DyyinLiveCapsuleV103;
 NS_ASSUME_NONNULL_BEGIN
 
 FOUNDATION_EXPORT DyyinLiveAppearance DyyinCurrentLiveAppearance(void);
 
 FOUNDATION_EXPORT DyyinLiveAppearanceLayout DyyinMeasureLiveCapsules(
-    DyyinLiveAppearance appearance, DyyinLiveCapsule * _Nullable viewers,
-    DyyinLiveCapsule * _Nullable duration, CGSize availableSize);
+    DyyinLiveAppearance appearance, DyyinLiveCapsuleV103 * _Nullable viewers,
+    DyyinLiveCapsuleV103 * _Nullable duration, CGSize availableSize);
 FOUNDATION_EXPORT void DyyinApplyLiveCapsuleLayout(
-    DyyinLiveAppearanceLayout layout, DyyinLiveCapsule * _Nullable viewers, DyyinLiveCapsule * _Nullable duration);
+    DyyinLiveAppearanceLayout layout, DyyinLiveCapsuleV103 * _Nullable viewers, DyyinLiveCapsuleV103 * _Nullable duration);
 
 FOUNDATION_EXPORT UIViewController *DyyinLiveAppearanceController(void);
 

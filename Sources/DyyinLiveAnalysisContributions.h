@@ -1,12 +1,12 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
-@class DyyinLAPush;
+@class DyyinLAPushV103;
 
 NSArray *DyyinLAMergeContributionRows(NSArray *exact, NSDictionary *roomScores, NSArray *giftRows);
 
-@interface DyyinLAPKContributions : NSObject
+@interface DyyinLAPKContributionsV103 : NSObject
 @property(nonatomic,copy) void (^changed)(void);
-- (instancetype)initWithPrimary:(DyyinLAPush *)primary;
+- (instancetype)initWithPrimary:(DyyinLAPushV103 *)primary;
 - (NSArray *)teamsForAnchor:(NSDictionary *)anchor profiles:(NSDictionary *)profiles;
 - (NSDictionary *)giftDetailsForAnchor:(NSString *)anchor user:(NSDictionary *)user;
 - (void)retry;

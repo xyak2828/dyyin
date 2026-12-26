@@ -2,7 +2,7 @@
 #import "DyyinCore.h"
 #import "DyyinLiveOverlays.h"
 
-@interface DyyinLiveFloatingButton : UIControl
+@interface DyyinLiveFloatingButtonV103 : UIControl
 @property(nonatomic,copy) NSString *positionKey;
 @property(nonatomic) CGPoint defaultPosition;
 

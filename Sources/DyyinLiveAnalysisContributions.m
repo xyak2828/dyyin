@@ -74,10 +74,10 @@ static NSDictionary *LAContributionTeam(NSDictionary *team,NSArray *rows) {
     return entry;
 }
 
-@interface DyyinLAPKContributions ()
-@property(nonatomic,strong) DyyinLAPush *primary;
-@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAPush *> *rooms;
-@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAClient *> *requests;
+@interface DyyinLAPKContributionsV103 ()
+@property(nonatomic,strong) DyyinLAPushV103 *primary;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAPushV103 *> *rooms;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAClientV103 *> *requests;
 @property(nonatomic,strong) NSMutableDictionary *retryAt,*failures,*metadata;
 @property(nonatomic,copy) NSSet *wanted;
 @property(nonatomic,copy) NSString *battle;
@@ -85,8 +85,8 @@ static NSDictionary *LAContributionTeam(NSDictionary *team,NSArray *rows) {
 @property(nonatomic) NSUInteger generation;
 @property(nonatomic) BOOL frozen;
 @end
-@implementation DyyinLAPKContributions
-- (instancetype)initWithPrimary:(DyyinLAPush *)primary {
+@implementation DyyinLAPKContributionsV103
+- (instancetype)initWithPrimary:(DyyinLAPushV103 *)primary {
     if ((self=[super init])) {
         _primary=primary; _rooms=[NSMutableDictionary new]; _requests=[NSMutableDictionary new];
         _retryAt=[NSMutableDictionary new]; _failures=[NSMutableDictionary new]; _metadata=[NSMutableDictionary new];
@@ -94,8 +94,8 @@ static NSDictionary *LAContributionTeam(NSDictionary *team,NSArray *rows) {
 }
 - (void)closeRemoteRooms {
     self.generation++;
-    for (DyyinLAPush *push in self.rooms.allValues) { push.changed=nil; [push close]; }
-    for (DyyinLAClient *client in self.requests.allValues) [client cancel];
+    for (DyyinLAPushV103 *push in self.rooms.allValues) { push.changed=nil; [push close]; }
+    for (DyyinLAClientV103 *client in self.requests.allValues) [client cancel];
     [self.rooms removeAllObjects]; [self.requests removeAllObjects];
 }
 - (void)stop {
@@ -111,9 +111,9 @@ static NSDictionary *LAContributionTeam(NSDictionary *team,NSArray *rows) {
 }
 - (void)subscribeAnchor:(NSString *)uid room:(NSString *)room {
     if (!uid || !room || ![self.wanted containsObject:uid] || self.rooms[uid] || self.frozen) return;
-    DyyinLAPush *push=[DyyinLAPush new]; self.rooms[uid]=push;
+    DyyinLAPushV103 *push=[DyyinLAPushV103 new]; self.rooms[uid]=push;
     NSMutableDictionary *meta=[self.metadata[uid] mutableCopy] ?: [NSMutableDictionary new]; meta[@"room"]=room; self.metadata[uid]=meta;
-    __weak typeof(self) weak=self; __weak DyyinLAPush *connection=push;
+    __weak typeof(self) weak=self; __weak DyyinLAPushV103 *connection=push;
     push.changed=^{ if (weak.rooms[uid]==connection && weak.changed) weak.changed(); };
     [push connectAudienceRoom:room anchor:uid];
 }
@@ -124,7 +124,7 @@ static NSDictionary *LAContributionTeam(NSDictionary *team,NSArray *rows) {
     if (room && [DyyinLAIdentifier(profile[@"uid"]) isEqual:uid] && [profile[@"roomVerified"] boolValue]) {
         [self subscribeAnchor:uid room:room]; return;
     }
-    DyyinLAClient *client=[DyyinLAClient new]; self.requests[uid]=client;
+    DyyinLAClientV103 *client=[DyyinLAClientV103 new]; self.requests[uid]=client;
     NSUInteger generation=self.generation; __weak typeof(self) weak=self;
     [client get:@"room" params:@{@"user_id":uid} completion:^(NSDictionary *value,NSError *error) {
         if (!weak || weak.generation!=generation || weak.requests[uid]!=client || ![weak.wanted containsObject:uid]) return;
@@ -174,7 +174,7 @@ static NSDictionary *LAContributionTeam(NSDictionary *team,NSArray *rows) {
     for (NSString *uid in owners) {
         BOOL own=[uid isEqual:home];
         if (!own && !self.primary.battleFinished) [self resolveAnchor:uid profile:profiles[uid]];
-        DyyinLAPush *push=own ? self.primary : self.rooms[uid];
+        DyyinLAPushV103 *push=own ? self.primary : self.rooms[uid];
         NSDictionary *team=nil; for (NSDictionary *candidate in teams) if ([candidate[@"id"] isEqual:uid]) { team=candidate; break; }
         NSMutableDictionary *entry=[team mutableCopy] ?: [@{@"id":uid} mutableCopy];
         NSArray *gifts=[push.giftLedger rowsForAnchor:uid];
@@ -197,10 +197,10 @@ static NSDictionary *LAContributionTeam(NSDictionary *team,NSArray *rows) {
         for (NSDictionary *row in team[@"members"]) if (key && [LAContributorKey(row) isEqual:key]) { current=row; break; }
     NSMutableDictionary *detail=[self.metadata[anchor] mutableCopy] ?: [NSMutableDictionary new];
     detail[@"user"]=current ?: user ?: @{};
-    DyyinLAGiftLedger *ledger=[detail[@"primary"] boolValue] ? self.primary.giftLedger : self.rooms[anchor].giftLedger;
+    DyyinLAGiftLedgerV103 *ledger=[detail[@"primary"] boolValue] ? self.primary.giftLedger : self.rooms[anchor].giftLedger;
     NSMutableDictionary *scope=[detail[@"user"] mutableCopy]; if (anchor.length) scope[@"recipientUID"]=anchor;
     detail[@"gifts"]=!self.frozen && ledger ? [ledger giftsForUser:scope] : DyyinLAArray((current ?: user)[@"gifts"]);
     detail[@"finished"]=@(self.frozen); return detail;
 }
-- (void)dealloc { for (DyyinLAPush *push in _rooms.allValues) { push.changed=nil; [push close]; } for (DyyinLAClient *client in _requests.allValues) [client cancel]; }
+- (void)dealloc { for (DyyinLAPushV103 *push in _rooms.allValues) { push.changed=nil; [push close]; } for (DyyinLAClientV103 *client in _requests.allValues) [client cancel]; }
 @end

@@ -2,11 +2,11 @@
 #import "DyyinLiveAnalysisDisplay.h"
 
 extern NSUserDefaults *DyyinPreferences(void);
-@interface DyyinLADisplayCatalogStorage : NSObject @end
-@implementation DyyinLADisplayCatalogStorage @end
+@interface DyyinLADisplayCatalogStorageV103 : NSObject @end
+@implementation DyyinLADisplayCatalogStorageV103 @end
 NSArray<NSDictionary<NSString *,NSString *> *> *DyyinLADisplayCatalog(void) {
     static NSArray *catalog;
-    @synchronized(DyyinLADisplayCatalogStorage.class) {
+    @synchronized(DyyinLADisplayCatalogStorageV103.class) {
     if (!catalog) catalog=@[
         @{ @"key":@"liveAnalysis.display.currentAnchor", @"title":@"当前主播卡片", @"detail":@"仅显示或隐藏当前房间的主播数据卡；不改变房间归属。", @"icon":@"person.crop.square", @"group":@"主播与榜单" },
         @{ @"key":@"liveAnalysis.display.top100", @"title":@"百强主播列表", @"detail":@"显示或隐藏百强列表；后台业务与进入直播间的校验保持不变。", @"icon":@"list.number", @"group":@"主播与榜单" },

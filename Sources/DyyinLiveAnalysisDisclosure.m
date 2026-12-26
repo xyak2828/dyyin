@@ -1,11 +1,11 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinLiveAnalysisDisclosure.h"
-@interface DyyinLAPKDisclosure ()
+@interface DyyinLAPKDisclosureV103 ()
 @property(nonatomic,copy) NSString *scope;
 @property(nonatomic,copy) NSSet<NSString *> *keys;
 @property(nonatomic,strong) NSMutableSet<NSString *> *expanded;
 @end
-@implementation DyyinLAPKDisclosure
+@implementation DyyinLAPKDisclosureV103
 - (instancetype)init { if ((self=[super init])) _expanded=[NSMutableSet new]; return self; }
 - (void)updateScope:(NSString *)scope teams:(NSArray<NSDictionary *> *)teams {
     if (![scope isEqual:self.scope]) { [self.expanded removeAllObjects]; self.scope=scope.copy; }

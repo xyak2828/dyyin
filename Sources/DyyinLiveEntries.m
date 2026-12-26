@@ -14,7 +14,7 @@ static NSHashTable *DyyinEntryCollections;
 static NSMutableDictionary *DyyinEntryIcons,*DyyinEntryIconSources;
 static NSHashTable<UIView *> *DyyinEntryViews;
 
-@interface DyyinLiveEntryRecord : NSObject
+@interface DyyinLiveEntryRecordV103 : NSObject
 @property(nonatomic, weak) UIControl *control;
 @property(nonatomic, copy) NSString *identifier;
 @property(nonatomic, copy) NSString *title;
@@ -23,16 +23,16 @@ static NSHashTable<UIView *> *DyyinEntryViews;
 @property(nonatomic) BOOL requestedHidden;
 @property(nonatomic) BOOL synthetic;
 @end
-@implementation DyyinLiveEntryRecord @end
+@implementation DyyinLiveEntryRecordV103 @end
 
-@interface DyyinLiveEntryTile : UIControl
-@property(nonatomic, strong) DyyinLiveEntryRecord *record;
+@interface DyyinLiveEntryTileV103 : UIControl
+@property(nonatomic, strong) DyyinLiveEntryRecordV103 *record;
 @property(nonatomic, strong) UIImageView *symbol;
 @property(nonatomic, strong) UILabel *nameLabel;
 @property(nonatomic, strong) UILabel *statusLabel;
 - (void)refresh;
 @end
-@implementation DyyinLiveEntryTile
+@implementation DyyinLiveEntryTileV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         self.backgroundColor=DyyinCardBackground(); self.layer.cornerRadius=14;
@@ -78,18 +78,18 @@ static NSHashTable<UIView *> *DyyinEntryViews;
 }
 @end
 
-@interface DyyinLiveEntryCollection : NSObject
+@interface DyyinLiveEntryCollectionV103 : NSObject
 @property(nonatomic, weak) UIViewController *host;
 @property(nonatomic, weak) UIView *root;
 @property(nonatomic, copy) NSString *roomID;
-@property(nonatomic, strong) DyyinLiveFloatingButton *button;
+@property(nonatomic, strong) DyyinLiveFloatingButtonV103 *button;
 @property(nonatomic, strong) UIView *menu;
 @property(nonatomic, strong) UIView *panel;
 @property(nonatomic, strong) UIScrollView *scroll;
-@property(nonatomic, strong) NSArray<DyyinLiveEntryTile *> *tiles;
-@property(nonatomic, strong) NSArray<DyyinLiveEntryRecord *> *visibleEntries;
-@property(nonatomic, strong) DyyinLiveEntryRecord *cardIdentityRecord;
-@property(nonatomic, strong) DyyinLiveEntryRecord *clockRecord;
+@property(nonatomic, strong) NSArray<DyyinLiveEntryTileV103 *> *tiles;
+@property(nonatomic, strong) NSArray<DyyinLiveEntryRecordV103 *> *visibleEntries;
+@property(nonatomic, strong) DyyinLiveEntryRecordV103 *cardIdentityRecord;
+@property(nonatomic, strong) DyyinLiveEntryRecordV103 *clockRecord;
 @property(nonatomic) BOOL queued;
 @property(nonatomic) CGRect menuBounds;
 - (void)refresh;
@@ -204,7 +204,7 @@ BOOL DyyinLiveEntryApplyAppearance(UIView *entry, NSString *identifier) {
     return transparent;
 }
 void DyyinLiveEntryRefreshPlayback(UIImageView *symbol) {
-    [(DyyinLiveEntryImageView *)objc_getAssociatedObject(symbol,&DyyinEntryCustomIconKey) refreshPlayback];
+    [(DyyinLiveEntryImageViewV103 *)objc_getAssociatedObject(symbol,&DyyinEntryCustomIconKey) refreshPlayback];
 }
 void DyyinLiveEntryLayoutIcon(UIImageView *symbol, UIImage *customIcon, CGRect frame, BOOL hidden) {
     UIImageView *customView=objc_getAssociatedObject(symbol,&DyyinEntryCustomIconKey);
@@ -218,7 +218,7 @@ void DyyinLiveEntryLayoutIcon(UIImageView *symbol, UIImage *customIcon, CGRect f
         return;
     }
     if (!customView) {
-        customView=[[DyyinLiveEntryImageView alloc] initWithFrame:CGRectZero];
+        customView=[[DyyinLiveEntryImageViewV103 alloc] initWithFrame:CGRectZero];
         customView.userInteractionEnabled=NO; customView.isAccessibilityElement=NO;
         [symbol.superview insertSubview:customView aboveSubview:symbol];
         objc_setAssociatedObject(symbol,&DyyinEntryCustomIconKey,customView,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -239,44 +239,44 @@ BOOL DyyinLiveEntryHidden(UIControl *entry, BOOL requestedHidden, NSString *iden
         NSString *cardStatus=DyyinBool(@"liveTools.cardIdentity") ? @"卡片入口开" : @"卡片入口关";
         detail=[NSString stringWithFormat:@"%@ · %@",detail.length ? detail : @"账号",cardStatus];
     }
-    DyyinLiveEntryRecord *record=objc_getAssociatedObject(entry,&DyyinEntryRecordKey);
+    DyyinLiveEntryRecordV103 *record=objc_getAssociatedObject(entry,&DyyinEntryRecordKey);
     if (!record) {
-        record=[DyyinLiveEntryRecord new]; record.control=entry; record.identifier=identifier; record.title=title;
+        record=[DyyinLiveEntryRecordV103 new]; record.control=entry; record.identifier=identifier; record.title=title;
         objc_setAssociatedObject(entry,&DyyinEntryRecordKey,record,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     BOOL changed=record.requestedHidden!=requestedHidden || record.icon!=icon || ![record.detail isEqualToString:detail ?: @""];
     record.requestedHidden=requestedHidden; record.icon=icon; record.detail=detail ?: @"";
-    DyyinLiveEntryCollection *collection=objc_getAssociatedObject(entry.superview,&DyyinEntryCollectionKey);
+    DyyinLiveEntryCollectionV103 *collection=objc_getAssociatedObject(entry.superview,&DyyinEntryCollectionKey);
     if (changed) [collection queueRefresh];
     return requestedHidden || DyyinBool(@"liveEntries.collect");
 }
 void DyyinLiveEntryRefresh(UIControl *entry) {
-    DyyinLiveEntryRecord *record=objc_getAssociatedObject(entry,&DyyinEntryRecordKey);
+    DyyinLiveEntryRecordV103 *record=objc_getAssociatedObject(entry,&DyyinEntryRecordKey);
     if (record) entry.hidden=record.requestedHidden;
     DyyinLiveEntryDockRefresh(entry);
 }
 
-@implementation DyyinLiveEntryCollection
+@implementation DyyinLiveEntryCollectionV103
 - (void)dealloc { [self.button removeFromSuperview]; [self.menu removeFromSuperview]; }
 - (void)queueRefresh {
     if (self.queued) return;
     self.queued=YES; __weak typeof(self) weakSelf=self;
     dispatch_async(dispatch_get_main_queue(), ^{
-        DyyinLiveEntryCollection *collection=weakSelf;
+        DyyinLiveEntryCollectionV103 *collection=weakSelf;
         @try { [collection refresh]; } @finally { collection.queued=NO; }
     });
 }
 - (NSArray *)availableEntries {
     NSMutableArray *records=[NSMutableArray new];
     for (UIView *view in self.root.subviews) {
-        DyyinLiveEntryRecord *record=objc_getAssociatedObject(view,&DyyinEntryRecordKey);
+        DyyinLiveEntryRecordV103 *record=objc_getAssociatedObject(view,&DyyinEntryRecordKey);
         if (record && !record.requestedHidden && (record.synthetic || record.control.window)) {
             [records addObject:record];
         }
     }
     if (DyyinBool(@"liveEntries.collect")) {
         if (!self.cardIdentityRecord) {
-            self.cardIdentityRecord=[DyyinLiveEntryRecord new];
+            self.cardIdentityRecord=[DyyinLiveEntryRecordV103 new];
             self.cardIdentityRecord.identifier=@"liveTools.cardIdentity";
             self.cardIdentityRecord.title=DyyinEntryTitles()[@"liveTools.cardIdentity"];
             self.cardIdentityRecord.icon=[UIImage systemImageNamed:@"person.crop.circle.badge.checkmark"];
@@ -287,7 +287,7 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
     }
     if (self.roomID.length && DyyinLiveClockIsCollected()) {
         if (!self.clockRecord) {
-            self.clockRecord=[DyyinLiveEntryRecord new];
+            self.clockRecord=[DyyinLiveEntryRecordV103 new];
             self.clockRecord.identifier=@"liveInfo.duration";
             self.clockRecord.title=DyyinEntryTitles()[@"liveInfo.duration"];
             self.clockRecord.icon=[UIImage systemImageNamed:@"clock.fill"];
@@ -297,7 +297,7 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
         [records addObject:self.clockRecord];
     } else self.clockRecord=nil;
     NSArray *order=@[@"liveTools.identityPosition",@"liveTools.cardIdentity",@"liveInfo.duration",@"liveAnalysis.entryPosition",@"redEnvelope.entryPosition",@"lucky.entry",@"superLucky.entryPosition",@"liveTools.schedulerPosition"];
-    [records sortUsingComparator:^NSComparisonResult(DyyinLiveEntryRecord *a,DyyinLiveEntryRecord *b) {
+    [records sortUsingComparator:^NSComparisonResult(DyyinLiveEntryRecordV103 *a,DyyinLiveEntryRecordV103 *b) {
         NSUInteger first=[order indexOfObject:a.identifier], second=[order indexOfObject:b.identifier];
         return first<second ? NSOrderedAscending : first>second ? NSOrderedDescending : NSOrderedSame;
     }];
@@ -313,8 +313,8 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
         if (!objc_getAssociatedObject(view,&DyyinEntryRecordKey)) continue;
         DyyinLiveEntryRefresh((UIControl *)view);
         [view setNeedsLayout];
-        if (!DyyinBool(@"liveEntries.collect") && [view isKindOfClass:DyyinLiveFloatingButton.class])
-            [(DyyinLiveFloatingButton *)view fitInParent];
+        if (!DyyinBool(@"liveEntries.collect") && [view isKindOfClass:DyyinLiveFloatingButtonV103.class])
+            [(DyyinLiveFloatingButtonV103 *)view fitInParent];
     }
 
     if (self.roomID.length && DyyinBool(@"liveInfo.duration")) DyyinLiveClockActivateIfNeeded(self.host,self.roomID);
@@ -323,7 +323,7 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
     self.visibleEntries=entries;
     if (![self active] || !entries.count) { [self close]; [self.button removeFromSuperview]; return; }
     if (!self.button) {
-        self.button=[[DyyinLiveFloatingButton alloc] initWithFrame:CGRectMake(0,0,44,44)];
+        self.button=[[DyyinLiveFloatingButtonV103 alloc] initWithFrame:CGRectMake(0,0,44,44)];
         self.button.positionKey=@"liveEntries.collectionPosition"; self.button.defaultPosition=CGPointMake(1,.4);
         self.button.symbol.image=[UIImage systemImageNamed:@"square.grid.2x2.fill"];
         self.button.detail.text=@"工具"; self.button.accessibilityLabel=@"直播悬浮入口";
@@ -343,13 +343,13 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
     }
     if (self.menu && (changed || !CGRectEqualToRect(self.menuBounds,self.root.bounds))) [self close];
     if (self.menu) [self layoutTiles];
-    for (DyyinLiveEntryTile *tile in self.tiles) [tile refresh];
+    for (DyyinLiveEntryTileV103 *tile in self.tiles) [tile refresh];
     [self.root bringSubviewToFront:self.button];
     if (self.menu) [self.root bringSubviewToFront:self.menu];
 }
 - (CGFloat)tileHeight {
     CGFloat scale=1;
-    for (DyyinLiveEntryRecord *record in self.visibleEntries)
+    for (DyyinLiveEntryRecordV103 *record in self.visibleEntries)
         scale=MAX(scale,DyyinLiveEntryIconScale(record.identifier));
     return ceil(72+60*(scale-1));
 }
@@ -396,7 +396,7 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
             if ([gesture isKindOfClass:UIPanGestureRecognizer.class]) [gesture requireGestureRecognizerToFail:scroll.panGestureRecognizer];
     [panel addSubview:scroll]; NSMutableArray *tiles=[NSMutableArray new];
     for (NSUInteger index=0;index<self.visibleEntries.count;index++) {
-        DyyinLiveEntryTile *tile=[[DyyinLiveEntryTile alloc] initWithFrame:CGRectZero];
+        DyyinLiveEntryTileV103 *tile=[[DyyinLiveEntryTileV103 alloc] initWithFrame:CGRectZero];
         tile.record=self.visibleEntries[index]; [tile refresh];
         [tile addTarget:self action:@selector(selectEntry:) forControlEvents:UIControlEventTouchUpInside]; [scroll addSubview:tile]; [tiles addObject:tile];
     }
@@ -408,8 +408,8 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
     }
     UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification,title);
 }
-- (void)selectEntry:(DyyinLiveEntryTile *)tile {
-    DyyinLiveEntryRecord *record=tile.record;
+- (void)selectEntry:(DyyinLiveEntryTileV103 *)tile {
+    DyyinLiveEntryRecordV103 *record=tile.record;
     if (record.synthetic && [record.identifier isEqualToString:@"liveInfo.duration"]) {
         if (record!=self.clockRecord || !DyyinLiveClockIsCollected() || ![self active]) { [self close]; return; }
         NSString *digits=DyyinLiveClockDigits(self.host,self.roomID);
@@ -438,15 +438,15 @@ void DyyinLiveEntriesRefresh(UIViewController *host, NSString *roomID) {
         for (NSString *name in @[DyyinPreferencesChangedNotification,DyyinLiveOverlaysVisibilityDidChangeNotification,
             UIApplicationWillResignActiveNotification,UIApplicationDidBecomeActiveNotification])
             [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-                for (DyyinLiveEntryCollection *collection in DyyinEntryCollections.allObjects) {
+                for (DyyinLiveEntryCollectionV103 *collection in DyyinEntryCollections.allObjects) {
                     if ([note.name isEqualToString:UIApplicationWillResignActiveNotification]) { [collection close]; collection.button.hidden=YES; }
                     else [collection queueRefresh];
                 }
             }];
     });
-    DyyinLiveEntryCollection *collection=objc_getAssociatedObject(root,&DyyinEntryCollectionKey);
+    DyyinLiveEntryCollectionV103 *collection=objc_getAssociatedObject(root,&DyyinEntryCollectionKey);
     if (!collection) {
-        collection=[DyyinLiveEntryCollection new]; collection.root=root;
+        collection=[DyyinLiveEntryCollectionV103 new]; collection.root=root;
         objc_setAssociatedObject(root,&DyyinEntryCollectionKey,collection,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [DyyinEntryCollections addObject:collection];
     }
@@ -460,17 +460,17 @@ void DyyinLiveEntriesRefresh(UIViewController *host, NSString *roomID) {
 
 void DyyinLiveEntriesClockReady(void) {
     if (!DyyinBool(@"liveInfo.duration")) return;
-    for (DyyinLiveEntryCollection *collection in DyyinEntryCollections.allObjects)
+    for (DyyinLiveEntryCollectionV103 *collection in DyyinEntryCollections.allObjects)
         if (collection.roomID.length) [collection queueRefresh];
 }
 
 void DyyinLiveEntriesUpdateClock(UIViewController *host, NSString *roomID, NSString *digits) {
-    DyyinLiveEntryCollection *collection=objc_getAssociatedObject(host.viewIfLoaded,&DyyinEntryCollectionKey);
+    DyyinLiveEntryCollectionV103 *collection=objc_getAssociatedObject(host.viewIfLoaded,&DyyinEntryCollectionKey);
     if (!collection.menu || !collection.clockRecord || collection.host!=host || ![collection.roomID isEqual:roomID] || !DyyinLiveClockIsCollected()) return;
     NSString *detail=digits.length ? digits : @"暂无开播时间";
     if ([collection.clockRecord.detail isEqual:detail]) return;
     collection.clockRecord.detail=detail;
-    for (DyyinLiveEntryTile *tile in collection.tiles) if (tile.record==collection.clockRecord) {
+    for (DyyinLiveEntryTileV103 *tile in collection.tiles) if (tile.record==collection.clockRecord) {
         tile.statusLabel.text=detail;
         tile.accessibilityLabel=[NSString stringWithFormat:@"%@ %@",tile.record.title,detail];
         break;
@@ -478,11 +478,11 @@ void DyyinLiveEntriesUpdateClock(UIViewController *host, NSString *roomID, NSStr
 }
 BOOL DyyinLiveEntriesMenuVisible(UIViewController *host) {
     UIView *root = host.viewIfLoaded;
-    DyyinLiveEntryCollection *collection = objc_getAssociatedObject(root,&DyyinEntryCollectionKey);
+    DyyinLiveEntryCollectionV103 *collection = objc_getAssociatedObject(root,&DyyinEntryCollectionKey);
     return collection.menu.window && collection.menu.superview == root && !collection.menu.hidden;
 }
 void DyyinLiveEntriesDeactivate(UIViewController *host) {
-    DyyinLiveEntryCollection *collection=objc_getAssociatedObject(host.viewIfLoaded,&DyyinEntryCollectionKey);
+    DyyinLiveEntryCollectionV103 *collection=objc_getAssociatedObject(host.viewIfLoaded,&DyyinEntryCollectionKey);
     collection.roomID=nil; collection.clockRecord=nil; [collection close]; [collection.button removeFromSuperview];
     for (UIView *entry in host.viewIfLoaded.subviews)
         if (objc_getAssociatedObject(entry,&DyyinEntryRecordKey)) entry.hidden=YES;

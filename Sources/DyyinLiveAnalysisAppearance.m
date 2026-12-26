@@ -25,7 +25,7 @@ CGFloat DyyinLAPanelContentScale(UIView *view) {
     }
     return 1;
 }
-@interface DyyinLAPanelCanvas () <UIGestureRecognizerDelegate>
+@interface DyyinLAPanelCanvasV103 () <UIGestureRecognizerDelegate>
 @property(nonatomic,strong) UIView *card,*content,*handle;
 @property(nonatomic,strong) UIButton *outside;
 @property(nonatomic,strong) UIPanGestureRecognizer *drag;
@@ -33,7 +33,7 @@ CGFloat DyyinLAPanelContentScale(UIView *view) {
 @property(nonatomic) CGRect dragSafe;
 @property(nonatomic) CGFloat lastScale;
 @end
-@implementation DyyinLAPanelCanvas
+@implementation DyyinLAPanelCanvasV103
 - (instancetype)initWithContent:(UIView *)content {
     if ((self=[super initWithFrame:CGRectZero])) {
         _style=DyyinLAPanelDefault(); _normalizedPosition=CGPointMake(.5,.5);
@@ -107,8 +107,8 @@ CGFloat DyyinLAPanelContentScale(UIView *view) {
 }
 @end
 
-@interface DyyinLAAppearanceSample : DyyinLAPage @end
-@implementation DyyinLAAppearanceSample
+@interface DyyinLAAppearanceSampleV103 : DyyinLAPageV103 @end
+@implementation DyyinLAAppearanceSampleV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.heading.text=@"直播数据分析"; self.subtitle.text=@"样式预览 · 示例数据";
     [self.actions addArrangedSubview:DyyinLAPill(@"全部刷新",@"arrow.clockwise",nil,nil,NULL)]; [self addCloseAction];
@@ -117,23 +117,23 @@ CGFloat DyyinLAPanelContentScale(UIView *view) {
 - (UIView *)tableView:(UITableView *)table viewForHeaderInSection:(NSInteger)section { return DyyinLASection(@"当前主播",@"antenna.radiowaves.left.and.right",nil); }
 - (CGFloat)tableView:(UITableView *)table heightForHeaderInSection:(NSInteger)section { return 44; }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    DyyinLAAnchorCell *cell=[[DyyinLAAnchorCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+    DyyinLAAnchorCellV103 *cell=[[DyyinLAAnchorCellV103 alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
     [cell bind:@{@"key":@"appearance-preview",@"name":path.row ? @"人气榜示例主播" : @"当前主播",@"rank":@"1",@"handle":@"preview",@"live":@YES,
         @"online":@"2399",@"newFollowers":@"117",@"help":@"6",@"total":@"10000",@"likes":@"11000",@"avatarURLs":@[]}
         current:path.row==0 rankLoading:NO roomLoading:NO]; return cell;
 }
 @end
-@interface DyyinLAAppearanceEditor : UITableViewController
+@interface DyyinLAAppearanceEditorV103 : UITableViewController
 @property(nonatomic) DyyinLAPanelStyle draft;
-@property(nonatomic,strong) DyyinLAAppearanceSample *sample;
-@property(nonatomic,strong) DyyinLAPanelCanvas *preview;
+@property(nonatomic,strong) DyyinLAAppearanceSampleV103 *sample;
+@property(nonatomic,strong) DyyinLAPanelCanvasV103 *preview;
 @property(nonatomic,strong) UIView *previewHost,*previewShade;
 @property(nonatomic,strong) NSArray<UISlider *> *sliders;
 @property(nonatomic,strong) NSArray<UILabel *> *labels;
 @property(nonatomic,strong) UISwitch *dragSwitch;
 @property(nonatomic) BOOL saved,resetPositions;
 @end
-@implementation DyyinLAAppearanceEditor
+@implementation DyyinLAAppearanceEditorV103
 - (instancetype)init {
     if ((self=[super initWithStyle:UITableViewStyleInsetGrouped])) {
         self.title=@"直播数据弹窗样式"; _draft=DyyinLAPanelReadStyle([DyyinPreferences() objectForKey:DyyinLAPanelPreferenceKey]);
@@ -143,8 +143,8 @@ CGFloat DyyinLAPanelContentScale(UIView *view) {
     [super viewDidLoad]; DyyinStyleController(self); self.tableView.backgroundColor=DyyinBackground();
     self.tableView.rowHeight=UITableViewAutomaticDimension; self.tableView.estimatedRowHeight=90;
     self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"保存" style:UIBarButtonItemStyleDone target:self action:@selector(save)];
-    self.sample=[DyyinLAAppearanceSample new]; [self addChildViewController:self.sample];
-    self.preview=[[DyyinLAPanelCanvas alloc] initWithContent:self.sample.view]; [self.sample didMoveToParentViewController:self];
+    self.sample=[DyyinLAAppearanceSampleV103 new]; [self addChildViewController:self.sample];
+    self.preview=[[DyyinLAPanelCanvasV103 alloc] initWithContent:self.sample.view]; [self.sample didMoveToParentViewController:self];
     self.sample.view.userInteractionEnabled=NO; self.preview.userInteractionEnabled=NO;
     self.previewHost=[UIView new]; self.previewHost.backgroundColor=UIColor.secondarySystemBackgroundColor; self.previewHost.clipsToBounds=YES; self.previewHost.layer.cornerRadius=16;
 
@@ -236,4 +236,4 @@ CGFloat DyyinLAPanelContentScale(UIView *view) {
     else [self.navigationController dismissViewControllerAnimated:YES completion:nil];
 }
 @end
-UIViewController *DyyinLiveAnalysisAppearanceController(void) { return [DyyinLAAppearanceEditor new]; }
+UIViewController *DyyinLiveAnalysisAppearanceController(void) { return [DyyinLAAppearanceEditorV103 new]; }

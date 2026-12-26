@@ -31,11 +31,11 @@ NSArray<NSDictionary *> *DyyinLiveEntryAppearanceItems(void) {
 
 typedef void (^DyyinEntryIconReply)(NSString *, NSString *);
 
-@interface DyyinEntryIconPicker : NSObject <PHPickerViewControllerDelegate, UIDocumentPickerDelegate>
+@interface DyyinEntryIconPickerV103 : NSObject <PHPickerViewControllerDelegate, UIDocumentPickerDelegate>
 @property(nonatomic,copy) DyyinEntryIconReply completion;
 @end
 
-@implementation DyyinEntryIconPicker
+@implementation DyyinEntryIconPickerV103
 - (void)picker:(PHPickerViewController *)picker didFinishPicking:(NSArray<PHPickerResult *> *)results {
     DyyinEntryIconReply completion=self.completion;
     self.completion=nil;
@@ -77,7 +77,7 @@ typedef void (^DyyinEntryIconReply)(NSString *, NSString *);
 
 BOOL DyyinPickLiveEntryIcon(UIViewController *source, BOOL fromFiles, DyyinEntryIconReply completion) {
     if (!source.viewIfLoaded.window || source.presentedViewController || !completion) return NO;
-    DyyinEntryIconPicker *delegate=[DyyinEntryIconPicker new];
+    DyyinEntryIconPickerV103 *delegate=[DyyinEntryIconPickerV103 new];
     delegate.completion=completion;
     static char delegateKey;
     if (fromFiles) {

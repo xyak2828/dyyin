@@ -6,17 +6,17 @@
 #import "DyyinLiveIdentity.h"
 #import "DyyinCore.h"
 
-@interface DyyinLAClubSession ()
+@interface DyyinLAClubSessionV103 ()
 @property(nonatomic,copy) NSString *room,*account;
 @property(nonatomic,strong) NSMutableDictionary<NSString *,NSDictionary *> *targets,*cache;
-@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAClient *> *active;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAClientV103 *> *active;
 @property(nonatomic,strong) NSMutableArray<NSString *> *queue;
 @property(nonatomic) NSUInteger revision,generation,failures;
 @property(nonatomic) BOOL stopped,pumping,guest;
 @property(nonatomic) NSTimeInterval retryAfter;
 @end
 
-@implementation DyyinLAClubSession
+@implementation DyyinLAClubSessionV103
 - (instancetype)initWithRoom:(NSString *)room {
     if ((self=[super init])) {
         _room=DyyinLAIdentifier(room); _account=DyyinCurrentAccountID() ?: @"";
@@ -48,7 +48,7 @@
 }
 - (void)cancelRequests {
     NSArray *clients=self.active.allValues; [self.active removeAllObjects]; [self.queue removeAllObjects];
-    for (DyyinLAClient *client in clients) [client cancel];
+    for (DyyinLAClientV103 *client in clients) [client cancel];
 }
 - (void)pauseRequests {
     NSMutableArray *pending=[self.queue mutableCopy]; [pending addObjectsFromArray:self.active.allKeys];
@@ -62,10 +62,10 @@
         NSString *key=self.queue.firstObject; [self.queue removeObjectAtIndex:0];
         NSDictionary *row=self.targets[key]; if (!row || self.active[key]) continue;
         NSString *room=row[@"room"], *uid=row[@"uid"];
-        DyyinLAClient *client=[DyyinLAClient new]; self.active[key]=client;
-        NSUInteger generation=self.generation; __weak typeof(self) weak=self; __weak DyyinLAClient *weakClient=client;
+        DyyinLAClientV103 *client=[DyyinLAClientV103 new]; self.active[key]=client;
+        NSUInteger generation=self.generation; __weak typeof(self) weak=self; __weak DyyinLAClientV103 *weakClient=client;
         [client get:@"club" params:@{@"room_id":room,@"anchor_id":uid,@"sec_anchor_id":DyyinLAText(row[@"sec"]),@"open":@1,@"source":@1} completion:^(NSDictionary *value,NSError *error) {
-            DyyinLAClubSession *s=weak;
+            DyyinLAClubSessionV103 *s=weak;
             if (!s || generation!=s.generation || !weakClient || s.active[key]!=weakClient) return;
             if (![s current]) { [s stop]; return; }
             if (DyyinLiveIdentityGuestForRoom(s.room)) { [s cancelRequests]; return; }
@@ -96,7 +96,7 @@
         self.generation++; [self cancelRequests]; [self.cache removeAllObjects]; self.retryAfter=0; self.failures=0;
     }
     self.guest=guest;
-    for (NSString *key in self.active.allKeys) if (!targets[key]) { DyyinLAClient *client=self.active[key]; [self.active removeObjectForKey:key]; [client cancel]; }
+    for (NSString *key in self.active.allKeys) if (!targets[key]) { DyyinLAClientV103 *client=self.active[key]; [self.active removeObjectForKey:key]; [client cancel]; }
     for (NSString *key in self.cache.allKeys) if (!targets[key]) [self.cache removeObjectForKey:key];
     [self.queue removeAllObjects];
     for (NSString *key in order) {
@@ -117,5 +117,5 @@
     [self pump];
 }
 - (void)stop { self.stopped=YES; self.generation++; [self cancelRequests]; [self.targets removeAllObjects]; [self.cache removeAllObjects]; }
-- (void)dealloc { for (DyyinLAClient *client in _active.allValues) [client cancel]; }
+- (void)dealloc { for (DyyinLAClientV103 *client in _active.allValues) [client cancel]; }
 @end

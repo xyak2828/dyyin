@@ -2,7 +2,7 @@
 #import "DyyinLiveAnalysisBattle.h"
 #import "DyyinLiveAnalysisModel.h"
 
-@protocol DyyinLAFieldNames <NSObject>
+@protocol DyyinLAFieldNamesV103 <NSObject>
 + (id)descriptor;
 - (id)fieldWithName:(NSString *)name;
 - (unsigned int)number;
@@ -11,9 +11,9 @@ static NSUInteger LAField(NSString *type, NSString *name) {
     static NSMutableDictionary *numbers; if (!numbers) numbers=[NSMutableDictionary new];
     NSString *key=[NSString stringWithFormat:@"%@.%@",type,name]; NSNumber *cached=numbers[key];
     if (cached) return cached.unsignedIntegerValue;
-    Class<DyyinLAFieldNames> cls=(id)NSClassFromString(type);
-    id<DyyinLAFieldNames> desc=[cls respondsToSelector:@selector(descriptor)] ? [cls descriptor] : nil;
-    id<DyyinLAFieldNames> field=[desc respondsToSelector:@selector(fieldWithName:)] ? [desc fieldWithName:name] : nil;
+    Class<DyyinLAFieldNamesV103> cls=(id)NSClassFromString(type);
+    id<DyyinLAFieldNamesV103> desc=[cls respondsToSelector:@selector(descriptor)] ? [cls descriptor] : nil;
+    id<DyyinLAFieldNamesV103> field=[desc respondsToSelector:@selector(fieldWithName:)] ? [desc fieldWithName:name] : nil;
     NSUInteger n=[field respondsToSelector:@selector(number)] ? field.number : 0;
     if (cls) numbers[key]=@(n);
     return n;
@@ -300,7 +300,7 @@ static NSArray *LAWebReferences(NSDictionary *fields,NSArray *numbers) {
     } return refs.array;
 }
 
-@interface DyyinLABattle ()
+@interface DyyinLABattleV103 ()
 @property(nonatomic,copy) NSString *battle,*status,*boundBattle;
 @property(nonatomic) uint64_t battleStartTime;
 @property(nonatomic,copy) NSArray *teams, *seats, *teamScores, *pendingFinalTeams, *pendingFinalSeats;
@@ -317,7 +317,7 @@ static NSArray *LAWebReferences(NSDictionary *fields,NSArray *numbers) {
 @property(nonatomic) uint64_t unboundTime;
 @property(nonatomic,strong) NSMutableOrderedSet *retired;
 @end
-@implementation DyyinLABattle
+@implementation DyyinLABattleV103
 - (BOOL)finished { return self.battle.length && !self.active; }
 - (void)retireBattle:(NSString *)battle {
     if (!battle.length) return;

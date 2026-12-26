@@ -15,7 +15,7 @@ static NSString *LAGiftText(NSDictionary *fields,NSUInteger field,NSUInteger lim
 static NSDictionary *LAGiftCatalog(NSString *giftID) {
 
     static NSDictionary *catalog;
-    @synchronized (DyyinLAGiftLedger.class) {
+    @synchronized (DyyinLAGiftLedgerV103.class) {
         if (!catalog) catalog=@{
             @"463":@[@"小心心",@"1"], @"2001":@[@"玫瑰",@"1"], @"6937":@[@"点亮粉丝团",@"1"],
             @"3992":@[@"人气票",@"1"], @"685":@[@"粉丝团灯牌",@"1"], @"2002":@[@"一杯大啤酒",@"2"],
@@ -40,14 +40,14 @@ static NSArray *LAGiftSorted(NSDictionary *gifts) {
     }];
 }
 
-@interface DyyinLAGiftLedger ()
+@interface DyyinLAGiftLedgerV103 ()
 @property(nonatomic,copy) NSString *room;
 @property(nonatomic,strong) NSDate *startedAt, *updated;
 @property(nonatomic) BOOL incomplete;
 @property(nonatomic,strong) NSMutableDictionary *users, *groups;
 @property(nonatomic,copy) NSArray *cachedRows,*cachedSenders;
 @end
-@implementation DyyinLAGiftLedger
+@implementation DyyinLAGiftLedgerV103
 - (instancetype)initWithRoom:(NSString *)room {
     if ((self=[super init])) {
         _room=DyyinLAIdentifier(room); _startedAt=NSDate.date;

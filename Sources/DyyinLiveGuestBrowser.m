@@ -5,8 +5,8 @@
 #import "DyyinLiveGuestTransport.h"
 #import "DyyinLiveTools.h"
 
-@interface DyyinGuestBrowserController : DyyinCredentialPage @end
-@implementation DyyinGuestBrowserController
+@interface DyyinGuestBrowserControllerV103 : DyyinCredentialPageV103 @end
+@implementation DyyinGuestBrowserControllerV103
 - (void)readCandidate:(void (^)(NSDictionary *,NSString *))reply {
     if (DyyinLiveToolsHasOpenRoom()) { reply(nil,@"请退出直播间后再更新游客 ttwid。"); return; }
     [self.web.configuration.websiteDataStore.httpCookieStore getAllCookies:^(NSArray *cookies) {
@@ -25,7 +25,7 @@
 @end
 void DyyinPresentGuestBrowser(UIViewController *source) {
     if (DyyinLiveToolsHasOpenRoom()) { DyyinToast(@"请退出直播间后再获取游客 ttwid"); return; }
-    DyyinGuestBrowserController *page=[DyyinGuestBrowserController new];
+    DyyinGuestBrowserControllerV103 *page=[DyyinGuestBrowserControllerV103 new];
     page.title=@"获取游客 ttwid"; page.startURL=[NSURL URLWithString:@"https://www.douyin.com/"];
     page.browserUserAgent=@"Mozilla/5.0 (iPhone; CPU iPhone OS 16_5 like Mac OS X) AppleWebKit/605.1.15 Version/16.5 Mobile/15E148 Safari/604.1";
     page.instructions=@"请保持游客状态。网页签发 ttwid 后会提示保存。";

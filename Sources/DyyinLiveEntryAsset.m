@@ -164,7 +164,7 @@ void DyyinDiscardLiveEntryAsset(NSString *token) {
     [NSFileManager.defaultManager removeItemAtURL:url error:NULL];
 }
 
-@implementation DyyinLiveEntryImageView
+@implementation DyyinLiveEntryImageViewV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         self.opaque=NO; self.backgroundColor=UIColor.clearColor; self.contentMode=UIViewContentModeScaleAspectFit;

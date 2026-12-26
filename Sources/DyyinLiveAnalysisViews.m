@@ -45,7 +45,7 @@ static void LAPulse(UIView *view, BOOL loading) {
     pulse.timingFunction=[CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
     [view.layer addAnimation:pulse forKey:key];
 }
-@interface DyyinLAStateView ()
+@interface DyyinLAStateViewV103 ()
 @property(nonatomic,strong) UILabel *titleLabel,*detailLabel;
 @property(nonatomic,strong) UIActivityIndicatorView *spinner;
 @property(nonatomic,strong) UIImageView *icon;
@@ -53,7 +53,7 @@ static void LAPulse(UIView *view, BOOL loading) {
 @property(nonatomic) BOOL loading;
 - (instancetype)initCompact:(BOOL)compact;
 @end
-@implementation DyyinLAStateView
+@implementation DyyinLAStateViewV103
 - (instancetype)initWithFrame:(CGRect)frame { self=[self initCompact:NO]; if (self) self.frame=frame; return self; }
 - (instancetype)initCompact:(BOOL)compact {
     if ((self=[super initWithFrame:CGRectZero])) {
@@ -93,13 +93,13 @@ static void LAPulse(UIView *view, BOOL loading) {
 }
 @end
 
-@interface DyyinLAGroupSurface : UIView
+@interface DyyinLAGroupSurfaceV103 : UIView
 @property(nonatomic,strong) NSLayoutConstraint *topInset,*bottomInset;
 @property(nonatomic,strong) UIView *divider;
 - (instancetype)initIn:(UIView *)parent;
 - (void)setGrouped:(BOOL)grouped last:(BOOL)last;
 @end
-@implementation DyyinLAGroupSurface
+@implementation DyyinLAGroupSurfaceV103
 - (instancetype)initIn:(UIView *)parent {
     if ((self=[super initWithFrame:CGRectZero])) {
         self.translatesAutoresizingMaskIntoConstraints=NO; self.backgroundColor=DyyinCardBackground();
@@ -120,18 +120,18 @@ static void LAPulse(UIView *view, BOOL loading) {
 }
 @end
 
-@interface DyyinLAStateCell ()
-@property(nonatomic,strong) DyyinLAStateView *state;
-@property(nonatomic,strong) DyyinLAGroupSurface *card;
+@interface DyyinLAStateCellV103 ()
+@property(nonatomic,strong) DyyinLAStateViewV103 *state;
+@property(nonatomic,strong) DyyinLAGroupSurfaceV103 *card;
 @end
-@implementation DyyinLAStateCell
+@implementation DyyinLAStateCellV103
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuse {
     if ((self=[super initWithStyle:style reuseIdentifier:reuse])) {
         self.backgroundColor=UIColor.clearColor; self.contentView.backgroundColor=UIColor.clearColor; self.selectionStyle=UITableViewCellSelectionStyleNone;
         self.backgroundConfiguration=UIBackgroundConfiguration.clearConfiguration;
         self.backgroundView=[UIView new]; self.backgroundView.backgroundColor=UIColor.clearColor;
-        _card=[[DyyinLAGroupSurface alloc] initIn:self.contentView]; UIView *card=_card;
-        _state=[[DyyinLAStateView alloc] initCompact:YES]; LAPin(_state,card,12,4,4);
+        _card=[[DyyinLAGroupSurfaceV103 alloc] initIn:self.contentView]; UIView *card=_card;
+        _state=[[DyyinLAStateViewV103 alloc] initCompact:YES]; LAPin(_state,card,12,4,4);
         NSLayoutConstraint *height=[_state.heightAnchor constraintGreaterThanOrEqualToConstant:76]; height.priority=999; height.active=YES;
     } return self;
 }
@@ -140,10 +140,10 @@ static void LAPulse(UIView *view, BOOL loading) {
 - (void)prepareForReuse { [super prepareForReuse]; [self.state setTitle:nil detail:nil loading:NO]; }
 @end
 
-@interface DyyinLAStatusLabel : UILabel
+@interface DyyinLAStatusLabelV103 : UILabel
 @property(nonatomic) UIEdgeInsets textInsets;
 @end
-@implementation DyyinLAStatusLabel
+@implementation DyyinLAStatusLabelV103
 - (CGSize)intrinsicContentSize { CGSize size=[super intrinsicContentSize]; return CGSizeMake(size.width+self.textInsets.left+self.textInsets.right,size.height+self.textInsets.top+self.textInsets.bottom); }
 - (void)drawTextInRect:(CGRect)rect { [super drawTextInRect:UIEdgeInsetsInsetRect(rect,self.textInsets)]; }
 @end
@@ -153,12 +153,12 @@ void DyyinLAStyleStatus(UILabel *label, NSInteger state) {
     label.font=[UIFont systemFontOfSize:10.5 weight:UIFontWeightSemibold];
 }
 
-@interface DyyinLAPillButton : UIButton
+@interface DyyinLAPillButtonV103 : UIButton
 @property(nonatomic,strong) UIView *fill;
 @property(nonatomic) BOOL roundIcon;
 @property(nonatomic,strong) NSLayoutConstraint *hitWidth,*hitHeight;
 @end
-@implementation DyyinLAPillButton
+@implementation DyyinLAPillButtonV103
 - (void)layoutSubviews {
     CGFloat minimum=44/DyyinLAPanelContentScale(self);
     if (fabs(self.hitHeight.constant-minimum)>.01) { self.hitHeight.constant=minimum; self.hitWidth.constant=minimum; }
@@ -166,7 +166,7 @@ void DyyinLAStyleStatus(UILabel *label, NSInteger state) {
 - (void)setHighlighted:(BOOL)highlighted { [super setHighlighted:highlighted]; self.fill.alpha=highlighted ? .55 : 1; }
 @end
 UIButton *DyyinLAPill(NSString *title,NSString *symbol,NSString *accessibility,id target,SEL action) {
-    DyyinLAPillButton *b=[[DyyinLAPillButton alloc] initWithFrame:CGRectZero];
+    DyyinLAPillButtonV103 *b=[[DyyinLAPillButtonV103 alloc] initWithFrame:CGRectZero];
     b.roundIcon=!title.length;
     b.hitWidth=b.roundIcon ? [b.widthAnchor constraintEqualToConstant:44] : [b.widthAnchor constraintGreaterThanOrEqualToConstant:44];
     b.hitHeight=[b.heightAnchor constraintGreaterThanOrEqualToConstant:44];
@@ -182,22 +182,22 @@ UIButton *DyyinLAPill(NSString *title,NSString *symbol,NSString *accessibility,i
     [b setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal]; return b;
 }
 
-@interface DyyinLAOverlay () <UINavigationControllerDelegate>
+@interface DyyinLAOverlayV103 () <UINavigationControllerDelegate>
 @property(nonatomic,strong) UINavigationController *pages;
 @property(nonatomic,strong) UIWindow *assistantWindow;
-@property(nonatomic,strong) DyyinLAPanelCanvas *canvas;
+@property(nonatomic,strong) DyyinLAPanelCanvasV103 *canvas;
 @property(nonatomic,copy) NSString *panelPositionKey;
 @property(nonatomic) BOOL closing,notified,dismissalRequested;
 @property(nonatomic,copy) dispatch_block_t closeCompletion;
 @end
-@implementation DyyinLAOverlay
+@implementation DyyinLAOverlayV103
 - (instancetype)initWithPage:(UIViewController *)page {
     if ((self=[super init])) { _pages=[[UINavigationController alloc] initWithRootViewController:page]; _pages.navigationBarHidden=YES; _pages.delegate=self;
         self.modalPresentationStyle=UIModalPresentationOverFullScreen; self.modalTransitionStyle=UIModalTransitionStyleCrossDissolve; self.overrideUserInterfaceStyle=DyyinInterfaceStyle(); }
     return self;
 }
 - (void)navigationController:(UINavigationController *)navigation willShowViewController:(UIViewController *)page animated:(BOOL)animated {
-    [navigation setNavigationBarHidden:[page isKindOfClass:DyyinLAPage.class] animated:animated];
+    [navigation setNavigationBarHidden:[page isKindOfClass:DyyinLAPageV103.class] animated:animated];
     navigation.navigationBar.tintColor=DyyinAccent();
 }
 - (BOOL)showFromController:(UIViewController *)source {
@@ -216,7 +216,7 @@ UIButton *DyyinLAPill(NSString *title,NSString *symbol,NSString *accessibility,i
 - (void)viewDidLoad {
     [super viewDidLoad]; self.view.backgroundColor=UIColor.clearColor; self.view.accessibilityViewIsModal=YES;
     [self addChildViewController:self.pages];
-    self.canvas=[[DyyinLAPanelCanvas alloc] initWithContent:self.pages.view];
+    self.canvas=[[DyyinLAPanelCanvasV103 alloc] initWithContent:self.pages.view];
     LAPin(self.canvas,self.view,0,0,0); [self.pages didMoveToParentViewController:self];
     __weak typeof(self) weak=self;
     self.canvas.outsideAction=^{ [weak exitCard]; };
@@ -252,7 +252,7 @@ UIButton *DyyinLAPill(NSString *title,NSString *symbol,NSString *accessibility,i
 }
 - (void)exitCard { [self closeAnimated:!UIAccessibilityIsReduceMotionEnabled()]; }
 - (BOOL)accessibilityPerformEscape {
-    if ([self.view.subviews.lastObject isKindOfClass:DyyinLAJumpPrompt.class]) return [self.view.subviews.lastObject accessibilityPerformEscape];
+    if ([self.view.subviews.lastObject isKindOfClass:DyyinLAJumpPromptV103.class]) return [self.view.subviews.lastObject accessibilityPerformEscape];
     if (self.pages.viewControllers.count>1) [self.pages popViewControllerAnimated:!UIAccessibilityIsReduceMotionEnabled()]; else [self exitCard]; return YES;
 }
 - (void)endWork { if (!self.closing) { self.closing=YES; if (self.willClose) self.willClose(); } }
@@ -291,25 +291,25 @@ UIButton *DyyinLAPill(NSString *title,NSString *symbol,NSString *accessibility,i
 - (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; if (self.closing && !self.presentingViewController) [self finishClose]; }
 @end
 
-@interface DyyinLAPage ()
+@interface DyyinLAPageV103 ()
 @property(nonatomic,strong) UITableView *table;
 @property(nonatomic,strong) UILabel *heading,*subtitle;
 @property(nonatomic,strong) UIStackView *actions,*titleLine,*topBar;
 @property(nonatomic,strong) UIActivityIndicatorView *subtitleSpinner;
 @end
-@implementation DyyinLAPage
+@implementation DyyinLAPageV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.view.backgroundColor=DyyinCardBackground(); self.view.tintColor=DyyinAccent();
     _heading=LALabel(19,UIFontWeightBold,UIColor.labelColor,NO); _heading.accessibilityTraits|=UIAccessibilityTraitHeader;
     _actions=LAStack(@[],NO,4); _titleLine=LAStack(@[_heading,_actions],NO,5);
-    _subtitle=[[DyyinLAStatusLabel alloc] initWithFrame:CGRectZero]; _subtitle.font=[UIFont systemFontOfSize:10.5 weight:UIFontWeightSemibold]; _subtitle.textColor=DyyinAccent(); _subtitle.numberOfLines=2;
-    ((DyyinLAStatusLabel *)_subtitle).textInsets=UIEdgeInsetsMake(4,7,4,7);
+    _subtitle=[[DyyinLAStatusLabelV103 alloc] initWithFrame:CGRectZero]; _subtitle.font=[UIFont systemFontOfSize:10.5 weight:UIFontWeightSemibold]; _subtitle.textColor=DyyinAccent(); _subtitle.numberOfLines=2;
+    ((DyyinLAStatusLabelV103 *)_subtitle).textInsets=UIEdgeInsetsMake(4,7,4,7);
     [_heading setContentHuggingPriority:UILayoutPriorityDefaultLow-1 forAxis:UILayoutConstraintAxisHorizontal];
     [_actions setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisHorizontal];
     _topBar=LAStack(@[_titleLine],NO,2); _topBar.alignment=UIStackViewAlignmentTop;
     UIStackView *header=LAStack(@[_topBar,_subtitle],YES,5); header.alignment=UIStackViewAlignmentLeading; header.translatesAutoresizingMaskIntoConstraints=NO; [self.view addSubview:header];
     _table=[[UITableView alloc] initWithFrame:CGRectZero style:[self analysisTableStyle]];
-    if (@available(iOS 15.0,*)) _table.sectionHeaderTopPadding=0; _table.backgroundColor=DyyinBackground();
+    if (DyyinOSAtLeast(15)) _table.sectionHeaderTopPadding=0; _table.backgroundColor=DyyinBackground();
     _table.dataSource=self; _table.delegate=self; _table.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
     _table.separatorStyle=UITableViewCellSeparatorStyleNone; _table.rowHeight=UITableViewAutomaticDimension; _table.estimatedRowHeight=140;
     _table.tableHeaderView=[[UIView alloc] initWithFrame:CGRectMake(0,0,1,.01)]; _table.tableFooterView=[[UIView alloc] initWithFrame:CGRectMake(0,0,1,6)];
@@ -328,7 +328,7 @@ UIButton *DyyinLAPill(NSString *title,NSString *symbol,NSString *accessibility,i
     if (self.titleLine.alignment!=alignment) self.titleLine.alignment=alignment;
 }
 - (void)setSubtitleSpinning:(BOOL)spinning {
-    DyyinLAStatusLabel *label=(DyyinLAStatusLabel *)self.subtitle;
+    DyyinLAStatusLabelV103 *label=(DyyinLAStatusLabelV103 *)self.subtitle;
     if (spinning && !self.subtitleSpinner) {
         UIActivityIndicatorView *indicator=[[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium];
         indicator.transform=CGAffineTransformMakeScale(.65,.65);
@@ -350,28 +350,28 @@ UIButton *DyyinLAPill(NSString *title,NSString *symbol,NSString *accessibility,i
 
     UIViewController *controller=self;
     for (NSUInteger depth=0;controller && depth<16;depth++,controller=controller.parentViewController) {
-        if ([controller isKindOfClass:DyyinLAOverlay.class]) { [(DyyinLAOverlay *)controller closeAnimated:NO]; return; }
+        if ([controller isKindOfClass:DyyinLAOverlayV103.class]) { [(DyyinLAOverlayV103 *)controller closeAnimated:NO]; return; }
     }
 }
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 0; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return [UITableViewCell new]; }
 @end
 
-@interface DyyinLABand : UITableViewHeaderFooterView
+@interface DyyinLABandV103 : UITableViewHeaderFooterView
 @property(nonatomic,strong) UILabel *title,*badge;
 @property(nonatomic,copy) dispatch_block_t toggle;
 @end
-@implementation DyyinLABand
+@implementation DyyinLABandV103
 - (void)togglePressed { if (self.toggle) self.toggle(); }
 - (BOOL)accessibilityActivate { if (!self.toggle) return NO; self.toggle(); return YES; }
 @end
 void DyyinLASetSectionBadge(UITableViewHeaderFooterView *view,NSString *badge) {
-    if (![view isKindOfClass:DyyinLABand.class]) return;
-    DyyinLABand *band=(id)view; band.badge.text=badge; band.badge.hidden=!badge.length;
+    if (![view isKindOfClass:DyyinLABandV103.class]) return;
+    DyyinLABandV103 *band=(id)view; band.badge.text=badge; band.badge.hidden=!badge.length;
     band.accessibilityLabel=badge.length ? [NSString stringWithFormat:@"%@，%@",band.title.text,badge] : band.title.text;
 }
 static UIView *LAHeader(NSString *title,NSString *symbol,NSString *badge,NSArray *urls,NSString *uid) {
-    DyyinLABand *band=[[DyyinLABand alloc] initWithReuseIdentifier:nil]; band.contentView.backgroundColor=DyyinBackground();
+    DyyinLABandV103 *band=[[DyyinLABandV103 alloc] initWithReuseIdentifier:nil]; band.contentView.backgroundColor=DyyinBackground();
     band.backgroundConfiguration=UIBackgroundConfiguration.clearConfiguration;
     UIImageView *icon=[[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol]]; icon.tintColor=DyyinAccent(); icon.contentMode=UIViewContentModeScaleAspectFit;
     CGFloat size=urls ? 34 : 15; [icon.widthAnchor constraintEqualToConstant:size].active=YES;
@@ -397,7 +397,7 @@ static UIView *LAHeader(NSString *title,NSString *symbol,NSString *badge,NSArray
 UIView *DyyinLASection(NSString *title,NSString *symbol,NSString *badge) { return LAHeader(title,symbol,badge,nil,nil); }
 UIView *DyyinLATeamHeader(NSString *title,NSString *badge,NSArray *urls,NSString *uid) { return LAHeader(title,@"person.crop.circle",badge,urls ?: @[],uid); }
 UIView *DyyinLACollapsibleTeamHeader(NSString *title,NSString *badge,NSArray *urls,NSString *uid,BOOL expanded,dispatch_block_t toggle) {
-    DyyinLABand *band=(id)DyyinLATeamHeader(title,badge,urls,uid);
+    DyyinLABandV103 *band=(id)DyyinLATeamHeader(title,badge,urls,uid);
     band.toggle=toggle; band.userInteractionEnabled=YES;
     band.accessibilityTraits=UIAccessibilityTraitHeader|UIAccessibilityTraitButton;
     band.accessibilityValue=expanded ? @"已展开" : @"已收起";
@@ -425,15 +425,15 @@ static UIView *LACard(UIView *parent) {
     UIView *card=[UIView new]; card.backgroundColor=DyyinCardBackground(); card.layer.cornerRadius=20; card.layer.cornerCurve=kCACornerCurveContinuous;
     LAPin(card,parent,8,4,5); return card;
 }
-@interface DyyinLATag : UILabel @end
-@implementation DyyinLATag
+@interface DyyinLATagV103 : UILabel @end
+@implementation DyyinLATagV103
 - (CGSize)intrinsicContentSize { CGSize size=[super intrinsicContentSize]; size.width+=12; size.height+=6; return size; }
 - (void)drawTextInRect:(CGRect)rect { [super drawTextInRect:CGRectInset(rect,6,3)]; }
 - (void)layoutSubviews { [super layoutSubviews]; self.layer.cornerRadius=CGRectGetHeight(self.bounds)/2; }
 @end
-static DyyinLATag *LATag(CGFloat size) {
+static DyyinLATagV103 *LATag(CGFloat size) {
     size=MAX(10,size*.95);
-    DyyinLATag *label=[DyyinLATag new]; label.textAlignment=NSTextAlignmentCenter; label.clipsToBounds=YES;
+    DyyinLATagV103 *label=[DyyinLATagV103 new]; label.textAlignment=NSTextAlignmentCenter; label.clipsToBounds=YES;
     label.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleCaption1] scaledFontForFont:[UIFont monospacedDigitSystemFontOfSize:size weight:UIFontWeightBold] maximumPointSize:21];
     label.adjustsFontForContentSizeCategory=YES; label.adjustsFontSizeToFitWidth=YES; label.minimumScaleFactor=.8;
     [label setContentHuggingPriority:UILayoutPriorityDefaultHigh forAxis:UILayoutConstraintAxisHorizontal]; return label;
@@ -443,14 +443,14 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
     label.text=n>0 ? [@"#" stringByAppendingString:rank] : current ? @"本场" : @"—";
     label.textColor=n>3 || n<=0 ? UIColor.labelColor : tint; label.backgroundColor=[tint colorWithAlphaComponent:.15];
 }
-@interface DyyinLAMetric : UIStackView
+@interface DyyinLAMetricV103 : UIStackView
 @property(nonatomic,strong) UILabel *caption,*value;
 @property(nonatomic,strong) UIActivityIndicatorView *spinner;
 @property(nonatomic) BOOL loading;
 - (instancetype)initWithTitle:(NSString *)title tint:(UIColor *)tint;
 - (void)setDisplay:(NSString *)text loading:(BOOL)loading;
 @end
-@implementation DyyinLAMetric
+@implementation DyyinLAMetricV103
 - (instancetype)initWithTitle:(NSString *)title tint:(UIColor *)tint {
     if ((self=[super initWithFrame:CGRectZero])) {
         self.axis=UILayoutConstraintAxisVertical; self.spacing=2;
@@ -481,13 +481,13 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
     LAPulse(self.value,self.loading && [self.value.text isEqual:@"获取中"]);
 }
 @end
-@interface DyyinLAIdentity : UIStackView
+@interface DyyinLAIdentityV103 : UIStackView
 @property(nonatomic,copy) dispatch_block_t activate;
 @end
-@implementation DyyinLAIdentity
+@implementation DyyinLAIdentityV103
 - (BOOL)accessibilityActivate { if (!self.activate) return NO; self.activate(); return YES; }
 @end
-@interface DyyinLAAnchorCell () <UIGestureRecognizerDelegate>
+@interface DyyinLAAnchorCellV103 () <UIGestureRecognizerDelegate>
 @property(nonatomic,copy) NSString *rowKey;
 @property(nonatomic,strong) NSDictionary *boundRow;
 @property(nonatomic,copy) NSDictionary *boundDisplayPreferences;
@@ -495,17 +495,17 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
 @property(nonatomic,strong) UILabel *rank,*name,*detail;
 @property(nonatomic,strong) UIImageView *avatar;
 @property(nonatomic,strong) UIButton *pk;
-@property(nonatomic,strong) NSArray<DyyinLAMetric *> *metrics;
+@property(nonatomic,strong) NSArray<DyyinLAMetricV103 *> *metrics;
 @property(nonatomic,strong) UIStackView *metricTop,*metricBottom,*metricClub;
-@property(nonatomic,strong) DyyinLAIdentity *identity;
+@property(nonatomic,strong) DyyinLAIdentityV103 *identity;
 @end
-@implementation DyyinLAAnchorCell
+@implementation DyyinLAAnchorCellV103
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuse {
     if ((self=[super initWithStyle:style reuseIdentifier:reuse])) {
         self.backgroundColor=UIColor.clearColor; self.selectionStyle=UITableViewCellSelectionStyleNone; self.isAccessibilityElement=NO;
         UIView *card=LACard(self.contentView); UITapGestureRecognizer *tap=[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(tapRoom)]; tap.delegate=self; [card addGestureRecognizer:tap];
         _rank=LATag(11); _avatar=LAAvatar(34); _name=LALabel(15,UIFontWeightSemibold,UIColor.labelColor,NO); _detail=LALabel(11,UIFontWeightRegular,UIColor.secondaryLabelColor,NO);
-        UIStackView *names=LAStack(@[_name,_detail],YES,2); _identity=[[DyyinLAIdentity alloc] initWithArrangedSubviews:@[_rank,_avatar,names]];
+        UIStackView *names=LAStack(@[_name,_detail],YES,2); _identity=[[DyyinLAIdentityV103 alloc] initWithArrangedSubviews:@[_rank,_avatar,names]];
         _identity.spacing=7; _identity.alignment=UIStackViewAlignmentCenter; _identity.isAccessibilityElement=YES; _identity.accessibilityTraits=UIAccessibilityTraitButton;
         __weak typeof(self) weak=self; _identity.activate=^{ [weak tapRoom]; };
         [_rank setContentCompressionResistancePriority:UILayoutPriorityRequired-1 forAxis:UILayoutConstraintAxisHorizontal];
@@ -513,7 +513,7 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
         _pk=DyyinLAPill(@"PK",@"bolt.fill",nil,self,@selector(tapPK)); NSLayoutConstraint *pkWidth=[_pk.widthAnchor constraintEqualToConstant:54]; pkWidth.priority=UILayoutPriorityRequired-1; pkWidth.active=YES;
         UIStackView *line=LAStack(@[_identity,_pk],NO,6);
         NSMutableArray *values=[NSMutableArray new]; NSArray *tints=@[UIColor.systemIndigoColor, UIColor.systemTealColor, UIColor.systemPinkColor, UIColor.systemOrangeColor, UIColor.systemBlueColor, UIColor.systemPurpleColor,UIColor.systemPinkColor];
-        for (NSUInteger i=0;i<tints.count;i++) [values addObject:[[DyyinLAMetric alloc] initWithTitle:LAMetricTitles()[i] tint:tints[i]]];
+        for (NSUInteger i=0;i<tints.count;i++) [values addObject:[[DyyinLAMetricV103 alloc] initWithTitle:LAMetricTitles()[i] tint:tints[i]]];
         _metrics=values; _metricTop=LAStack(@[_metrics[0],_metrics[1],_metrics[2]],NO,6); _metricBottom=LAStack(@[_metrics[3],_metrics[4],_metrics[5]],NO,6);
         _metricClub=LAStack(@[_metrics[6]],NO,6);
         UIStackView *all=LAStack(@[line,_metricTop,_metricBottom,_metricClub],YES,6); [all setCustomSpacing:8 afterView:line]; LAPin(all,card,10,8,10);
@@ -542,7 +542,7 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
     self.boundDisplayPreferences=display;
     self.boundRow=row; self.boundCurrent=current; self.boundRankLoading=rankLoading; self.boundRoomLoading=roomLoading;
     NSString *nextKey=DyyinLAText(row[@"key"]);
-    if (![nextKey isEqual:self.rowKey]) for (DyyinLAMetric *metric in self.metrics) { metric.value.text=nil; LAPulse(metric.value,NO); }
+    if (![nextKey isEqual:self.rowKey]) for (DyyinLAMetricV103 *metric in self.metrics) { metric.value.text=nil; LAPulse(metric.value,NO); }
     self.rowKey=nextKey; LASetRank(self.rank,row[@"rank"],current);
     self.rank.hidden=!DyyinLADisplayEnabled(@"anchorRank"); self.avatar.hidden=!DyyinLADisplayEnabled(@"anchorAvatar");
     self.name.text=LAStringOrNil(row[@"name"]) ?: (current ? @"当前主播" : @"昵称未公开");
@@ -598,35 +598,35 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
 }
 @end
 
-@interface DyyinLAValuePill : UIView @end
-@implementation DyyinLAValuePill
+@interface DyyinLAValuePillV103 : UIView @end
+@implementation DyyinLAValuePillV103
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.layer.cornerRadius = CGRectGetHeight(self.bounds) / 2;
 }
 @end
 
-@interface DyyinLAContributorCell ()
-@property(nonatomic,strong) DyyinLATag *rank;
+@interface DyyinLAContributorCellV103 ()
+@property(nonatomic,strong) DyyinLATagV103 *rank;
 @property(nonatomic,strong) UILabel *score,*sourceLabel,*groupLabel;
-@property(nonatomic,strong) DyyinLAGroupSurface *card;
+@property(nonatomic,strong) DyyinLAGroupSurfaceV103 *card;
 @property(nonatomic,strong) UIActivityIndicatorView *spinner;
-@property(nonatomic,strong) DyyinLAValuePill *scorePill;
+@property(nonatomic,strong) DyyinLAValuePillV103 *scorePill;
 @property(nonatomic,copy) NSString *boundUID;
 @property(nonatomic) BOOL pending;
 @property(nonatomic,strong) UIImageView *avatar;
 @property(nonatomic,strong) UILabel *name;
 @end
-@implementation DyyinLAContributorCell
+@implementation DyyinLAContributorCellV103
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuse {
     if ((self=[super initWithStyle:style reuseIdentifier:reuse])) {
         self.selectionStyle=UITableViewCellSelectionStyleNone; self.backgroundColor=UIColor.clearColor; self.isAccessibilityElement=YES;
         self.backgroundView=[UIView new]; self.backgroundView.backgroundColor=UIColor.clearColor;
         self.backgroundConfiguration=UIBackgroundConfiguration.clearConfiguration;
-        _card=[[DyyinLAGroupSurface alloc] initIn:self.contentView]; UIView *card=_card; _rank=LATag(11); _avatar=LAAvatar(32); _name=LALabel(14,UIFontWeightSemibold,UIColor.labelColor,NO);
+        _card=[[DyyinLAGroupSurfaceV103 alloc] initIn:self.contentView]; UIView *card=_card; _rank=LATag(11); _avatar=LAAvatar(32); _name=LALabel(14,UIFontWeightSemibold,UIColor.labelColor,NO);
         _name.numberOfLines=2; [_name setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
         [_name setContentHuggingPriority:UILayoutPriorityDefaultLow-1 forAxis:UILayoutConstraintAxisHorizontal];
-        _scorePill = [DyyinLAValuePill new];
+        _scorePill = [DyyinLAValuePillV103 new];
         _score = LALabel(12, UIFontWeightBold, UIColor.labelColor, YES);
         _score.numberOfLines = 0;
         _score.lineBreakMode = NSLineBreakByCharWrapping;
@@ -676,14 +676,14 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
 }
 @end
 
-@interface DyyinLAPKScoreRow : UIView
+@interface DyyinLAPKScoreRowV103 : UIView
 @property(nonatomic,strong) UILabel *rank,*name,*value;
 @property(nonatomic,strong) UIImageView *avatar;
 @property(nonatomic,strong) UIView *valuePill;
 @property(nonatomic,copy) NSString *uid;
 - (instancetype)initWithTeam:(BOOL)team;
 @end
-@implementation DyyinLAPKScoreRow
+@implementation DyyinLAPKScoreRowV103
 - (instancetype)initWithTeam:(BOOL)team {
     if ((self=[super initWithFrame:CGRectZero])) {
         self.isAccessibilityElement=YES; _rank=LATag(11); _avatar=LAAvatar(26);
@@ -707,22 +707,22 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
 }
 - (void)layoutSubviews { [super layoutSubviews]; self.valuePill.layer.cornerRadius=MIN(20,CGRectGetHeight(self.valuePill.bounds)/2); }
 @end
-@interface DyyinLAPKScoreView ()
+@interface DyyinLAPKScoreViewV103 ()
 @property(nonatomic,strong) UIStackView *stack;
 @property(nonatomic,strong) UILabel *titleLabel,*gapLabel;
-@property(nonatomic,strong) DyyinLAValuePill *gapPill;
+@property(nonatomic,strong) DyyinLAValuePillV103 *gapPill;
 @property(nonatomic,strong) UIStackView *titleLine;
-@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAPKScoreRow *> *rowViews;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAPKScoreRowV103 *> *rowViews;
 @property(nonatomic,copy) NSArray *shape,*seatOrder;
 @end
-@implementation DyyinLAPKScoreView
+@implementation DyyinLAPKScoreViewV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         self.backgroundColor=UIColor.clearColor; UIView *card=LACard(self);
         _titleLabel=LALabel(13,UIFontWeightBold,DyyinAccent(),NO); _titleLabel.accessibilityTraits|=UIAccessibilityTraitHeader;
         _titleLabel.numberOfLines=2;
         _gapLabel=LALabel(12,UIFontWeightBold,UIColor.labelColor,YES); _gapLabel.numberOfLines=0; _gapLabel.textAlignment=NSTextAlignmentCenter;
-        _gapPill=[DyyinLAValuePill new]; _gapPill.backgroundColor=[UIColor.systemOrangeColor colorWithAlphaComponent:.22]; _gapPill.hidden=YES;
+        _gapPill=[DyyinLAValuePillV103 new]; _gapPill.backgroundColor=[UIColor.systemOrangeColor colorWithAlphaComponent:.22]; _gapPill.hidden=YES;
         LAPin(_gapLabel,_gapPill,8,5,5); _gapPill.isAccessibilityElement=YES;
         _titleLine=LAStack(@[_titleLabel,_gapPill],NO,8);
         [_titleLabel setContentHuggingPriority:UILayoutPriorityDefaultLow-1 forAxis:UILayoutConstraintAxisHorizontal];
@@ -756,7 +756,7 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
     if (![shape isEqual:self.shape]) {
         self.shape=shape;
         for (NSString *key in self.rowViews.allKeys) if (![shape containsObject:key]) { [self.rowViews[key] removeFromSuperview]; [self.rowViews removeObjectForKey:key]; }
-        for (NSDictionary *row in rows) if (!self.rowViews[row[@"key"]]) self.rowViews[row[@"key"]]=[[DyyinLAPKScoreRow alloc] initWithTeam:[row[@"team"] boolValue]];
+        for (NSDictionary *row in rows) if (!self.rowViews[row[@"key"]]) self.rowViews[row[@"key"]]=[[DyyinLAPKScoreRowV103 alloc] initWithTeam:[row[@"team"] boolValue]];
 
         NSUInteger index=1;
         for (NSString *key in shape) {
@@ -769,7 +769,7 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
     }
     LASetAnimatedText(self.titleLabel,settled ? @"本场 PK · 结算排名" : finished ? @"PK 已结束 · 最后排名" : @"本场 PK · 实时排名");
     for (NSDictionary *row in rows) {
-        DyyinLAPKScoreRow *view=self.rowViews[row[@"key"]]; view.name.text=row[@"name"];
+        DyyinLAPKScoreRowV103 *view=self.rowViews[row[@"key"]]; view.name.text=row[@"name"];
         if (![row[@"team"] boolValue]) {
             LASetRank(view.rank,row[@"rank"],NO);
             if (![view.uid isEqual:row[@"uid"]]) view.value.text=nil;
@@ -783,13 +783,13 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
 }
 @end
 
-@interface DyyinLAJumpPrompt ()
+@interface DyyinLAJumpPromptV103 ()
 @property(nonatomic,strong) UILabel *message;
 @property(nonatomic,strong) UIButton *jump;
 @property(nonatomic,strong) UIView *card;
 @property(nonatomic,strong) UIActivityIndicatorView *spinner;
 @end
-@implementation DyyinLAJumpPrompt
+@implementation DyyinLAJumpPromptV103
 - (instancetype)initWithAnchor:(NSDictionary *)anchor {
     if ((self=[super initWithFrame:CGRectZero])) {
         self.accessibilityViewIsModal=YES; self.backgroundColor=[UIColor colorWithWhite:0 alpha:.45];
@@ -801,7 +801,7 @@ static void LASetRank(UILabel *label,NSString *rank,BOOL current) {
         UILabel *name=LALabel(19,UIFontWeightBold,UIColor.labelColor,NO); name.text=LAStringOrNil(anchor[@"name"]) ?: @"这位主播"; name.numberOfLines=2; name.textAlignment=NSTextAlignmentCenter;
         _message=LALabel(14,UIFontWeightRegular,UIColor.secondaryLabelColor,NO); _message.numberOfLines=0; _message.textAlignment=NSTextAlignmentCenter;
         UIButton *back=DyyinLAPill(@"取消",nil,nil,self,@selector(tapCancel)); _jump=DyyinLAPill(@"一键跳转",nil,nil,self,@selector(tapJump));
-        ((DyyinLAPillButton *)_jump).fill.backgroundColor=DyyinAccent(); [_jump setTitleColor:DyyinAccentForeground() forState:UIControlStateNormal];
+        ((DyyinLAPillButtonV103 *)_jump).fill.backgroundColor=DyyinAccent(); [_jump setTitleColor:DyyinAccentForeground() forState:UIControlStateNormal];
         UIStackView *buttons=LAStack(@[back,_jump],NO,10); buttons.distribution=UIStackViewDistributionFillEqually;
         _spinner=[[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; _spinner.color=DyyinAccent(); _spinner.hidesWhenStopped=YES;
         UIStackView *stack=LAStack(@[avatar,name,_message,_spinner,buttons],YES,11); stack.translatesAutoresizingMaskIntoConstraints=NO; stack.alignment=UIStackViewAlignmentCenter; [card addSubview:stack];

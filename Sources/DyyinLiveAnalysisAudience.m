@@ -421,14 +421,14 @@ static NSArray *LAAudienceListRows(UIView *list) {
     }
     return rows;
 }
-@interface DyyinLAAudiencePill : UIView
+@interface DyyinLAAudiencePillV103 : UIView
 @property(nonatomic,strong) UILabel *label,*sourceLabel;
 @property(nonatomic,strong) UIActivityIndicatorView *spinner;
 @property(nonatomic,copy) NSString *uid,*source;
 @property(nonatomic) BOOL waiting;
 - (void)updateScore:(NSString *)score source:(NSString *)source waiting:(BOOL)waiting;
 @end
-@implementation DyyinLAAudiencePill
+@implementation DyyinLAAudiencePillV103
 - (instancetype)initWithFrame:(CGRect)rect {
     if ((self=[super initWithFrame:rect])) {
         self.userInteractionEnabled=NO; self.isAccessibilityElement=YES;
@@ -478,7 +478,7 @@ static CGRect LAGutter(UIView *row,CGFloat width,CGFloat height) {
     NSMutableArray *occupied=[NSMutableArray new], *views=[NSMutableArray arrayWithArray:row.subviews]; NSUInteger budget=160;
     while (views.count && budget--) {
         UIView *v=views.lastObject; [views removeLastObject];
-        if (v.hidden || v.alpha<.02 || [v isKindOfClass:DyyinLAAudiencePill.class]) continue;
+        if (v.hidden || v.alpha<.02 || [v isKindOfClass:DyyinLAAudiencePillV103.class]) continue;
         CGRect frame=[v convertRect:v.bounds toView:row];
         BOOL text=[v isKindOfClass:UILabel.class] || [v isKindOfClass:UITextView.class] || LAProperty(v,@"textRenderer")!=nil;
         BOOL image=[v isKindOfClass:UIImageView.class] && [(UIImageView *)v image]!=nil;
@@ -533,18 +533,18 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
     return rows;
 }
 
-@interface DyyinLAAudienceCell : DyyinLAContributorCell
+@interface DyyinLAAudienceCellV103 : DyyinLAContributorCellV103
 @property(nonatomic,copy) NSDictionary *audienceRow;
 @end
-@implementation DyyinLAAudienceCell
+@implementation DyyinLAAudienceCellV103
 - (void)prepareForReuse { [super prepareForReuse]; self.audienceRow=nil; }
 @end
 
-@interface DyyinLARoomGiftList : UIView <UITableViewDelegate,UITableViewDataSource>
+@interface DyyinLARoomGiftListV103 : UIView <UITableViewDelegate,UITableViewDataSource>
 @property(nonatomic,strong) UITableView *table;
 @property(nonatomic,strong) UILabel *info,*empty;
 @property(nonatomic,strong) UIButton *back;
-@property(nonatomic,weak) DyyinLAGiftLedger *ledger;
+@property(nonatomic,weak) DyyinLAGiftLedgerV103 *ledger;
 @property(nonatomic,copy) NSArray *rows;
 @property(nonatomic,copy) NSString *senderKey;
 @property(nonatomic,strong) NSDate *stamp;
@@ -552,7 +552,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 @property(nonatomic) BOOL incomplete;
 @property(nonatomic) CGFloat savedOffset;
 @end
-@implementation DyyinLARoomGiftList
+@implementation DyyinLARoomGiftListV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         _info=[UILabel new]; _info.font=[UIFont systemFontOfSize:12 weight:UIFontWeightMedium];
@@ -566,7 +566,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
         _table.delegate=self; _table.dataSource=self; _table.backgroundColor=UIColor.clearColor;
         _table.rowHeight=UITableViewAutomaticDimension; _table.estimatedRowHeight=70;
         _table.separatorStyle=UITableViewCellSeparatorStyleNone;
-        [_table registerClass:DyyinLAContributorCell.class forCellReuseIdentifier:@"localSender"];
+        [_table registerClass:DyyinLAContributorCellV103.class forCellReuseIdentifier:@"localSender"];
         _table.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
         _table.refreshControl=[UIRefreshControl new];
         [_table.refreshControl addTarget:self action:@selector(refreshNow) forControlEvents:UIControlEventValueChanged];
@@ -585,7 +585,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
     CGFloat maxY=MAX(0,self.table.contentSize.height-self.table.bounds.size.height);
     self.table.contentOffset=CGPointMake(0,MIN(maxY,self.savedOffset));
 }
-- (void)showLedger:(DyyinLAGiftLedger *)ledger {
+- (void)showLedger:(DyyinLAGiftLedgerV103 *)ledger {
     NSTimeInterval now=NSProcessInfo.processInfo.systemUptime;
     BOOL changed=self.ledger!=ledger || (!ledger && self.rows.count);
     if (!changed && self.nextUpdate>0 && (now<self.nextUpdate || self.table.dragging || self.table.decelerating)) return;
@@ -613,7 +613,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
     NSDictionary *row=self.rows[path.row];
     if (!self.senderKey.length) {
-        DyyinLAContributorCell *sender=[table dequeueReusableCellWithIdentifier:@"localSender" forIndexPath:path];
+        DyyinLAContributorCellV103 *sender=[table dequeueReusableCellWithIdentifier:@"localSender" forIndexPath:path];
         NSMutableDictionary *display=[row mutableCopy];
         display[@"groupLabel"]=[NSString stringWithFormat:@"%lu 种礼物",(unsigned long)[row[@"gifts"] count]];
         display[@"sourceLabel"]=@"查看明细 ›";
@@ -653,21 +653,21 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 }
 @end
 
-@interface DyyinLAAudienceFallback : UIView <UITableViewDataSource,UITableViewDelegate,UIGestureRecognizerDelegate>
+@interface DyyinLAAudienceFallbackV103 : UIView <UITableViewDataSource,UITableViewDelegate,UIGestureRecognizerDelegate>
 @property(nonatomic,strong) UITableView *table;
 @property(nonatomic,strong) UITapGestureRecognizer *profileTap;
-@property(nonatomic,weak) DyyinLAAudienceCell *touchedCell;
+@property(nonatomic,weak) DyyinLAAudienceCellV103 *touchedCell;
 @property(nonatomic,copy) NSDictionary *touchedRow;
 @property(nonatomic,copy) NSString *profileMessage;
 @property(nonatomic,copy) NSString *diagText;
 @property(nonatomic,copy) NSString *probeStatus;
 @property(nonatomic) NSTimeInterval profileMessageUntil;
-@property(nonatomic,strong) DyyinLAStateView *state;
+@property(nonatomic,strong) DyyinLAStateViewV103 *state;
 @property(nonatomic,strong) UILabel *caption;
 @property(nonatomic,copy) NSDictionary *displayPreferences;
 @property(nonatomic) BOOL displayOnlyUpdate;
 @property(nonatomic,strong) UIButton *original,*retry,*alternate,*diag;
-@property(nonatomic,strong) DyyinLARoomGiftList *giftList;
+@property(nonatomic,strong) DyyinLARoomGiftListV103 *giftList;
 @property(nonatomic) BOOL localMode;
 @property(nonatomic,copy) dispatch_block_t switchRank;
 - (void)updateRoomGifts:(UIView *)sheet room:(NSString *)room;
@@ -683,7 +683,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 - (void)adoptHostStyle:(UIView *)view;
 - (void)showProfileMessage:(NSString *)message;
 @end
-@implementation DyyinLAAudienceFallback
+@implementation DyyinLAAudienceFallbackV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         objc_setAssociatedObject(self,LAAudienceOverlayMarker,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -708,10 +708,10 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
         _table.backgroundColor=UIColor.clearColor; _table.separatorStyle=UITableViewCellSeparatorStyleNone; _table.rowHeight=UITableViewAutomaticDimension; _table.estimatedRowHeight=70;
         _table.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
         [self installProfileTap];
-        if (@available(iOS 15.0,*)) _table.sectionHeaderTopPadding=0;
-        [_table registerClass:DyyinLAAudienceCell.class forCellReuseIdentifier:@"audience"];
+        if (DyyinOSAtLeast(15)) _table.sectionHeaderTopPadding=0;
+        [_table registerClass:DyyinLAAudienceCellV103.class forCellReuseIdentifier:@"audience"];
         _table.refreshControl=[UIRefreshControl new]; [_table.refreshControl addTarget:self action:@selector(refreshPressed) forControlEvents:UIControlEventValueChanged];
-        _state=[DyyinLAStateView new];
+        _state=[DyyinLAStateViewV103 new];
         [self addSubview:_caption]; [self addSubview:_original]; [self addSubview:_retry]; [self addSubview:_table];
         _displayPreferences=DyyinLADisplaySnapshot();
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(displayChanged:) name:DyyinPreferencesChangedNotification object:nil];
@@ -746,8 +746,8 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
     if (![touch.view isDescendantOfView:self.table]) return NO;
     NSIndexPath *path=[self.table indexPathForRowAtPoint:[touch locationInView:self.table]];
     if (!path || path.section!=0 || path.row<0 || (NSUInteger)path.row>=self.rows.count) return NO;
-    DyyinLAAudienceCell *cell=(id)[self.table cellForRowAtIndexPath:path];
-    if (![cell isKindOfClass:DyyinLAAudienceCell.class] || !cell.audienceRow) return NO;
+    DyyinLAAudienceCellV103 *cell=(id)[self.table cellForRowAtIndexPath:path];
+    if (![cell isKindOfClass:DyyinLAAudienceCellV103.class] || !cell.audienceRow) return NO;
     self.touchedCell=cell; self.touchedRow=cell.audienceRow;
      return YES;
 }
@@ -756,7 +756,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 }
 - (void)profileTapped:(UITapGestureRecognizer *)tap {
     if (tap!=self.profileTap || tap.state!=UIGestureRecognizerStateRecognized) return;
-    DyyinLAAudienceCell *cell=self.touchedCell; NSDictionary *rendered=self.touchedRow;
+    DyyinLAAudienceCellV103 *cell=self.touchedCell; NSDictionary *rendered=self.touchedRow;
     self.touchedCell=nil; self.touchedRow=nil;
     if (self.originalMode || !self.window || self.table.dragging || self.table.decelerating || !rendered) return;
     NSIndexPath *path=[self.table indexPathForRowAtPoint:[tap locationInView:self.table]];
@@ -785,7 +785,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
     if (self.originalMode) self.backgroundColor=UIColor.clearColor;
 }
 - (void)updateRoomGifts:(UIView *)sheet room:(NSString *)room {
-    if (!self.giftList) { self.giftList=[DyyinLARoomGiftList new]; [self addSubview:self.giftList]; [self setNeedsLayout]; }
+    if (!self.giftList) { self.giftList=[DyyinLARoomGiftListV103 new]; [self addSubview:self.giftList]; [self setNeedsLayout]; }
     self.caption.text=@"本地礼物榜";
     [self.giftList showLedger:DyyinLARoomGifts(sheet,room)];
 }
@@ -828,7 +828,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return self.rows.count; }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    DyyinLAAudienceCell *cell=[table dequeueReusableCellWithIdentifier:@"audience" forIndexPath:path];
+    DyyinLAAudienceCellV103 *cell=[table dequeueReusableCellWithIdentifier:@"audience" forIndexPath:path];
     NSDictionary *row=self.rows[path.row];
     cell.audienceRow=row;
     cell.accessibilityTraits|=UIAccessibilityTraitButton; cell.accessibilityHint=[row[@"profileUnavailable"] boolValue] ? @"暂无可打开的主页资料" : @"点按查看该用户主页";
@@ -838,8 +838,8 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 - (void)tableView:(UITableView *)table didSelectRowAtIndexPath:(NSIndexPath *)path {
     [table deselectRowAtIndexPath:path animated:YES];
     if (self.originalMode || table!=self.table || path.section!=0 || path.row<0 || (NSUInteger)path.row>=self.rows.count) return;
-    DyyinLAAudienceCell *cell=(id)[table cellForRowAtIndexPath:path];
-    NSDictionary *row=[cell isKindOfClass:DyyinLAAudienceCell.class] ? cell.audienceRow : nil;
+    DyyinLAAudienceCellV103 *cell=(id)[table cellForRowAtIndexPath:path];
+    NSDictionary *row=[cell isKindOfClass:DyyinLAAudienceCellV103.class] ? cell.audienceRow : nil;
 
     if (self.profileTap.state==UIGestureRecognizerStateRecognized) return;
 
@@ -872,7 +872,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
         } else {
             self.rows=next;
             for (NSIndexPath *path in self.table.indexPathsForVisibleRows) if (path.row>=0 && (NSUInteger)path.row<next.count) {
-                DyyinLAAudienceCell *cell=(id)[self.table cellForRowAtIndexPath:path]; NSDictionary *row=next[path.row];
+                DyyinLAAudienceCellV103 *cell=(id)[self.table cellForRowAtIndexPath:path]; NSDictionary *row=next[path.row];
                 cell.audienceRow=row;
                 [cell bind:row avatarURLs:DyyinLAArray(row[@"avatarURLs"]) rank:DyyinLAText(row[@"rank"]) pk:[row[@"source"] isEqual:@"pk_contribution"]];
             }
@@ -896,7 +896,7 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 }
 @end
 
-@interface DyyinLAAudienceSheet : NSObject
+@interface DyyinLAAudienceSheetV103 : NSObject
 @property(nonatomic,weak) UIView *sheet,*page;
 @property(nonatomic,weak) id container;
 @property(nonatomic,weak) id fragment;
@@ -904,14 +904,14 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 @property(nonatomic) NSUInteger revision, ticket;
 @property(nonatomic,strong) NSHashTable<UIView *> *decorated;
 @property(nonatomic,strong) NSTimer *timer;
-@property(nonatomic,strong) DyyinLAClient *client;
-@property(nonatomic,strong) DyyinLAPush *push;
+@property(nonatomic,strong) DyyinLAClientV103 *client;
+@property(nonatomic,strong) DyyinLAPushV103 *push;
 @property(nonatomic,copy) NSDictionary *scores;
 @property(nonatomic,copy) NSArray *snapshot,*pendingRows;
 @property(nonatomic) NSUInteger nextOffset,pageOffset,refreshTarget,pageFailures;
 @property(nonatomic) BOOL hasMore,loadingMore,inFlight;
 @property(nonatomic) NSTimeInterval retryAt,requestDeadline;
-@property(nonatomic,strong) DyyinLAAudienceFallback *fallback;
+@property(nonatomic,strong) DyyinLAAudienceFallbackV103 *fallback;
 @property(nonatomic,weak) UIView *fallbackSlot;
 @property(nonatomic) BOOL slotInteraction,slotAccessibility,prefersOriginal,prefersLocal;
 @property(nonatomic) BOOL openingProfile;
@@ -919,14 +919,14 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
 @property(nonatomic,copy) NSString *diagText;
 @property(nonatomic,copy) NSDictionary *diagResponse,*diagParams;
 @property(nonatomic,copy) NSString *diagError;
-@property(nonatomic,strong) DyyinLAClient *probeClient;
+@property(nonatomic,strong) DyyinLAClientV103 *probeClient;
 @property(nonatomic,copy) NSString *probeText,*probeStatus;
 @property(nonatomic) BOOL probing;
 @property(nonatomic) NSUInteger probeGeneration,probeDone;
 @property(nonatomic) NSTimeInterval created,lastVisible,lastRequest;
 @property(nonatomic) NSTimeInterval loadingDeadline,contextDeadline;
 @end
-@implementation DyyinLAAudienceSheet
+@implementation DyyinLAAudienceSheetV103
 - (void)clearRows { for (UIView *v in self.decorated.allObjects) LAClearWrapper(v); [self.decorated removeAllObjects]; }
 - (void)cancelProbe { self.probeGeneration++; self.probing=NO; [self.probeClient cancel]; self.probeClient=nil; }
 - (void)leaveTab {
@@ -949,15 +949,15 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
     self.contextDeadline=self.created+8;
     if (!LAActiveAudienceSheets) LAActiveAudienceSheets=[NSHashTable weakObjectsHashTable]; [LAActiveAudienceSheets addObject:self];
     DyyinLANativeCaptureInstall();
-    self.decorated=[NSHashTable weakObjectsHashTable]; self.client=[DyyinLAClient new]; __weak typeof(self) weak=self;
+    self.decorated=[NSHashTable weakObjectsHashTable]; self.client=[DyyinLAClientV103 new]; __weak typeof(self) weak=self;
     self.timer=[NSTimer timerWithTimeInterval:.4 repeats:YES block:^(NSTimer *timer){ if (weak) [weak tick]; else [timer invalidate]; }];
     [[NSRunLoop mainRunLoop] addTimer:self.timer forMode:NSRunLoopCommonModes]; [self tick];
 }
 - (void)connectPush {
     if (!self.room.length || (self.push && [self.pushAnchor ?: @"" isEqual:self.anchor ?: @""])) return;
     [self.push close]; self.pushAnchor=self.anchor;
-    self.push=[DyyinLAPush new];
-    __weak typeof(self) weak=self; __weak DyyinLAPush *connection=self.push;
+    self.push=[DyyinLAPushV103 new];
+    __weak typeof(self) weak=self; __weak DyyinLAPushV103 *connection=self.push;
     self.push.changed=^{
         if (!weak.opened || weak.push!=connection) return;
         [weak tick];
@@ -970,8 +970,8 @@ static NSArray *LAAudienceFallbackRows(NSArray *snapshot,NSDictionary *rank,NSDi
     // 此前只读 push 账本，进房到开面板之间的礼物全漏。每人取较大值避免同一礼物双计。
     // 1.1-24 持久化：按 anchor_id 存 NSUserDefaults，跨场次保留；与本场账本每人取较大值。
     NSMutableDictionary *index=[NSMutableDictionary new];
-    DyyinLAGiftLedger *roomLedger=DyyinLARoomGifts(self.sheet,self.room);
-    for (DyyinLAGiftLedger *ledger in @[roomLedger ?: (id)NSNull.null,self.push.giftLedger ?: (id)NSNull.null]) {
+    DyyinLAGiftLedgerV103 *roomLedger=DyyinLARoomGifts(self.sheet,self.room);
+    for (DyyinLAGiftLedgerV103 *ledger in @[roomLedger ?: (id)NSNull.null,self.push.giftLedger ?: (id)NSNull.null]) {
         if ((id)ledger==NSNull.null) continue;
         for (NSDictionary *row in [ledger rowsForAnchor:self.anchor]) {
             NSString *uid=DyyinLAIdentifier(row[@"uid"]);
@@ -1086,7 +1086,7 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
     [lines addObject:[NSString stringWithFormat:@"榜单行=%lu ranklist分值行=%lu 本地累计行=%lu diagText=%@",
         (unsigned long)self.snapshot.count,(unsigned long)scored,(unsigned long)[self localScoreIndex].count,self.diagText ?: @"无"]];
     [lines addObject:self.push.diagnosticSummary ?: @"push未连接"];
-    DyyinLAGiftLedger *roomLedger=DyyinLARoomGifts(self.sheet,self.room);
+    DyyinLAGiftLedgerV103 *roomLedger=DyyinLARoomGifts(self.sheet,self.room);
     [lines addObject:[NSString stringWithFormat:@"进房账本行=%lu 起始=%@ push账本行=%lu",
         (unsigned long)roomLedger.rows.count,roomLedger.startedAt ?: @"无",(unsigned long)self.push.giftLedger.rows.count]];
     NSUInteger capturedApplied=[self applyCapturedScores];
@@ -1179,9 +1179,9 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
     __block void (^launch)(void);
     __block void (^launchCard)(void);
     finish=^(NSString *note){
-        DyyinLAAudienceSheet *sheet=weak;
+        DyyinLAAudienceSheetV103 *sheet=weak;
         if (finished) return; finished=YES;
-        for (DyyinLAClient *client in clients) [client cancel];
+        for (DyyinLAClientV103 *client in clients) [client cancel];
         NSMutableArray *lines=[NSMutableArray arrayWithObject:@"【接口探针】rank_type组合+千钻候选+前20资料卡contributor/礼物展馆 并行3路原生登录态试探（单组≤3秒，总≤30秒）"];
         for (NSUInteger i=0;i<combos.count;i++) {
             if ([results[i] length]) [lines addObject:results[i]];
@@ -1216,7 +1216,7 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Warc-retain-cycles" // launch 自持有防释放，finish 置 nil 断开
     launch=^{
-        DyyinLAAudienceSheet *sheet=weak;
+        DyyinLAAudienceSheetV103 *sheet=weak;
         if (finished) return;
         if (!sheet || sheet.probeGeneration!=generation) { finish(@"探针已取消，以上为已完成部分"); return; }
         if (sheet.stopped) { finish(@"面板已关闭，探针提前结束，以上为已完成部分"); return; }
@@ -1237,13 +1237,13 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
                 @"rank_type":combo[0],@"sec_anchor_id":anchorSec,
                 @"count":combo[2],@"offset":@"0"} mutableCopy];
             if ([combo[1] length]) params[@"req_from"]=combo[1];
-            DyyinLAClient *client=[DyyinLAClient new]; client.probeMode=YES; client.probeRawResponse=YES;
+            DyyinLAClientV103 *client=[DyyinLAClientV103 new]; client.probeMode=YES; client.probeRawResponse=YES;
             [clients addObject:client];
             NSTimeInterval started=NSProcessInfo.processInfo.systemUptime;
             __block BOOL settled=NO;
             void (^settle)(NSDictionary *, NSError *) = ^(NSDictionary *response, NSError *error){
                 if (settled || finished) return; settled=YES;
-                DyyinLAAudienceSheet *inner=weak;
+                DyyinLAAudienceSheetV103 *inner=weak;
                 if (!inner || inner.probeGeneration!=generation) { finish(@"探针已取消，以上为已完成部分"); return; }
                 inFlight--; doneCount++; comboDone++; inner.probeDone=doneCount;
                 NSInteger elapsed=(NSInteger)llround((NSProcessInfo.processInfo.systemUptime-started)*1000);
@@ -1309,7 +1309,7 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
     };
     // 资料卡阶段：前20逐位查 contributor/giftExhibitionHomeStats，并行3路，单组3秒必结算。
     launchCard=^{
-        DyyinLAAudienceSheet *sheet=weak;
+        DyyinLAAudienceSheetV103 *sheet=weak;
         if (finished) return;
         if (!sheet || sheet.probeGeneration!=generation) { finish(@"探针已取消，以上为已完成部分"); return; }
         if (sheet.stopped) { finish(@"面板已关闭，探针提前结束，以上为已完成部分"); return; }
@@ -1327,7 +1327,7 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
             __block BOOL settled=NO;
             void (^settleCard)(id,NSError *)=^(id response,NSError *error){
                 if (settled || finished) return; settled=YES;
-                DyyinLAAudienceSheet *inner=weak;
+                DyyinLAAudienceSheetV103 *inner=weak;
                 if (!inner || inner.probeGeneration!=generation) { finish(@"探针已取消，以上为已完成部分"); return; }
                 cardInFlight--; doneCount++; inner.probeDone=doneCount;
                 NSInteger elapsed=(NSInteger)llround((NSProcessInfo.processInfo.systemUptime-started)*1000);
@@ -1534,7 +1534,7 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
         metric=@{@"source":@"gift_observed",@"sourceLabel":@"本地累计",@"score":score};
     }
     BOOL waiting=!score.length && [self waitingForScore];
-    DyyinLAAudiencePill *pill=objc_getAssociatedObject(wrapper,&LADecorationKey) ?: [DyyinLAAudiencePill new];
+    DyyinLAAudiencePillV103 *pill=objc_getAssociatedObject(wrapper,&LADecorationKey) ?: [DyyinLAAudiencePillV103 new];
     if (![pill.uid isEqual:uid]) { pill.uid=uid; pill.label.text=nil; }
     NSString *text=score.length ? [DyyinLAGroupedNumber(score) stringByAppendingString:[metric[@"source"] isEqual:@"gift_observed"] ? @" 钻" : @" 分"] : waiting ? @"获取中" : @"官方未开放分值";
     CGFloat natural=ceil([text sizeWithAttributes:@{NSFontAttributeName:pill.label.font}].width)+(waiting ? 32 : 18);
@@ -1566,7 +1566,7 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
         [self.push connectAudienceRoom:self.room anchor:self.anchor];
     [self tick];
 }
-- (void)openProfileRow:(NSDictionary *)rendered from:(DyyinLAAudienceFallback *)fallback {
+- (void)openProfileRow:(NSDictionary *)rendered from:(DyyinLAAudienceFallbackV103 *)fallback {
     if (!NSThread.isMainThread) return;
     UIView *sheet=self.sheet; NSString *issue=nil;
     if (self.stopped || fallback!=self.fallback || !fallback.window) issue=@"观众榜已变化，请重新打开后再试";
@@ -1598,7 +1598,7 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
     UIWindow *window=sheet.window; __weak typeof(self) weak=self; __weak id fragment=self.fragment;
     [fallback showProfileMessage:@"正在打开用户主页…"];
     self.openingProfile=YES;
-    __weak DyyinLAAudienceFallback *weakFallback=fallback;
+    __weak DyyinLAAudienceFallbackV103 *weakFallback=fallback;
     DyyinLAAudienceOpenProfile(target,sheet,^BOOL{
         id active=objc_getAssociatedObject(fragment,&LASheetKey);
         NSString *rejected=nil;
@@ -1623,9 +1623,9 @@ static void LADiagWalk(id value,NSString *path,NSUInteger depth,NSMutableArray *
 
     if (self.fallbackSlot!=slot || self.fallback.superview!=host) {
         [self removeFallback]; self.fallbackSlot=slot; self.slotInteraction=slot.userInteractionEnabled; self.slotAccessibility=slot.accessibilityElementsHidden;
-        self.fallback=[[DyyinLAAudienceFallback alloc] initWithFrame:viewport];
+        self.fallback=[[DyyinLAAudienceFallbackV103 alloc] initWithFrame:viewport];
         __weak typeof(self) weak=self;
-        __weak DyyinLAAudienceFallback *mounted=self.fallback;
+        __weak DyyinLAAudienceFallbackV103 *mounted=self.fallback;
         self.fallback.openProfile=^(NSDictionary *row){ [weak openProfileRow:row from:mounted]; };
         self.fallback.refresh=^{ weak.loadingDeadline=NSProcessInfo.processInfo.systemUptime+15; [weak refreshScores]; };
         self.fallback.loadMore=^{ [weak loadMoreScores]; };
@@ -1747,15 +1747,15 @@ static void LABeginSheet(id fragment, id container) {
 
     if (!NSThread.isMainThread || (!LAAudienceEnabled())) return;
     UIView *sheet=LASheetView(container);
-    DyyinLAAudienceSheet *old=objc_getAssociatedObject(fragment,&LASheetKey);
+    DyyinLAAudienceSheetV103 *old=objc_getAssociatedObject(fragment,&LASheetKey);
     if (old && !old.stopped && (old.sheet==sheet || (container && old.container==container))) { if (sheet) old.sheet=sheet; return; }
-    for (DyyinLAAudienceSheet *active in LAActiveAudienceSheets.allObjects) {
+    for (DyyinLAAudienceSheetV103 *active in LAActiveAudienceSheets.allObjects) {
         if (active.stopped || !sheet || !active.sheet) continue;
         if (active.sheet==sheet || [active.sheet isDescendantOfView:sheet] || [sheet isDescendantOfView:active.sheet]) {
             if ([sheet isDescendantOfView:active.sheet]) active.sheet=sheet; return;
         }
     }
-    LAEndSheet(fragment); DyyinLAAudienceSheet *session=[DyyinLAAudienceSheet new]; session.fragment=fragment; session.sheet=sheet; session.container=container;
+    LAEndSheet(fragment); DyyinLAAudienceSheetV103 *session=[DyyinLAAudienceSheetV103 new]; session.fragment=fragment; session.sheet=sheet; session.container=container;
     session.room=DyyinLiveContextRoomID(LAProperty(fragment,@"room"));
     objc_setAssociatedObject(fragment,&LASheetKey,session,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [session start];
 }
@@ -1763,7 +1763,7 @@ static void LABeginSheet(id fragment, id container) {
 static void LAObserveAudiencePopup(UIViewController *controller) {
 
     if (!NSThread.isMainThread || (!LAAudienceEnabled()) || !controller.viewIfLoaded.window || controller.isBeingDismissed) return;
-    DyyinLAAudienceSheet *existing=objc_getAssociatedObject(controller,&LASheetKey);
+    DyyinLAAudienceSheetV103 *existing=objc_getAssociatedObject(controller,&LASheetKey);
     if (existing && !existing.stopped) return;
     id config=LAProperty(controller,@"config");
     NSArray *urls=@[LAProperty(controller,@"originURL") ?: NSNull.null,
@@ -1787,7 +1787,7 @@ static void LAObserveAudienceView(UIView *view) {
     for (UIView *parent=view;parent && ![parent isKindOfClass:UIWindow.class];parent=parent.superview)
         if ([parent isKindOfClass:lynxClass]) { root=parent; break; }
     if (!root) return;
-    DyyinLAAudienceSheet *existing=objc_getAssociatedObject(root,&LASheetKey);
+    DyyinLAAudienceSheetV103 *existing=objc_getAssociatedObject(root,&LASheetKey);
     if (existing && !existing.stopped) return;
     BOOL identified=NO;
     for (NSString *key in @[@"url",@"bdx_URL"]) {
@@ -1832,8 +1832,8 @@ static void LAInstallAudienceWindowHooks(void) {
 
         UIView *ui=((UIView *(*)(id,SEL,CGPoint,id))uiHit)(window,selector,point,event);
         if (!ui || ui==native) return native;
-        for (DyyinLAAudienceSheet *session in LAActiveAudienceSheets.allObjects) {
-            DyyinLAAudienceFallback *fallback=session.fallback;
+        for (DyyinLAAudienceSheetV103 *session in LAActiveAudienceSheets.allObjects) {
+            DyyinLAAudienceFallbackV103 *fallback=session.fallback;
             if (session.stopped || !fallback || fallback.window!=window || !LAOnScreen(fallback,window) ||
                 session.revision!=DyyinLACredentialRevision() || ![session.owner isEqual:DyyinCurrentAccountID() ?: @""] ||
                 ![ui isDescendantOfView:fallback]) continue;
@@ -1854,7 +1854,7 @@ static void LAInstallAudiencePopupHooks(void) {
         BOOL enter=[name isEqual:@"viewDidAppear:"]; __block IMP previous=NULL;
         IMP replacement=imp_implementationWithBlock(^(UIViewController *controller,BOOL animated) {
             if (!enter) {
-                for (DyyinLAAudienceSheet *session in LAActiveAudienceSheets.allObjects)
+                for (DyyinLAAudienceSheetV103 *session in LAActiveAudienceSheets.allObjects)
                     if ([session.page isDescendantOfView:controller.viewIfLoaded] || [session.sheet isDescendantOfView:controller.viewIfLoaded]) [session stop];
                 LAEndSheet(controller);
             }
@@ -1915,7 +1915,7 @@ static void LAInstallAudienceHooksPass(void) {
         if (offsetMethod) method_getArgumentType(offsetMethod,2,pointType,sizeof(pointType));
         if (LAInstanceMethod(pager,offset,"v",3) && !strcmp(pointType,@encode(CGPoint))) {
             __block IMP previous=NULL; IMP replacement=imp_implementationWithBlock(^(UICollectionView *view,CGPoint point) {
-                if (NSThread.isMainThread && fabs(view.contentOffset.x-point.x)>.1) for (DyyinLAAudienceSheet *session in LAActiveAudienceSheets.allObjects)
+                if (NSThread.isMainThread && fabs(view.contentOffset.x-point.x)>.1) for (DyyinLAAudienceSheetV103 *session in LAActiveAudienceSheets.allObjects)
                     if (session.fallback && [view isDescendantOfView:session.sheet]) { [session removeFallback]; [session clearRows]; }
                 ((void (*)(id,SEL,CGPoint))previous)(view,offset,point);
             }); if (!LAInstallAudienceHook(pager,offset,replacement,&previous)) imp_removeBlock(replacement);
@@ -1964,7 +1964,7 @@ static void LAInstallAudienceHooksPass(void) {
             IMP replacement=imp_implementationWithBlock(^(id fragment) {
                 if (!entering) LAEndSheet(fragment);
                 ((void (*)(id,SEL))previous)(fragment,sel);
-                DyyinLAAudienceSheet *existing=objc_getAssociatedObject(fragment,&LASheetKey);
+                DyyinLAAudienceSheetV103 *existing=objc_getAssociatedObject(fragment,&LASheetKey);
                 if (entering && (!existing || existing.stopped)) LABeginSheet(fragment,nil);
             }); if (!LAInstallAudienceHook(cls,sel,replacement,&previous)) imp_removeBlock(replacement);
         }

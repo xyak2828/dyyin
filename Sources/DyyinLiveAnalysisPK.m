@@ -12,19 +12,19 @@
 #import "DyyinLiveAnalysisDisclosure.h"
 #import "DyyinLiveAnalysisDisplay.h"
 
-@interface DyyinLAPKPage ()
-@property(nonatomic,strong) DyyinLAPush *push;
-@property(nonatomic,strong) DyyinLAPKDisclosure *disclosure;
+@interface DyyinLAPKPageV103 ()
+@property(nonatomic,strong) DyyinLAPushV103 *push;
+@property(nonatomic,strong) DyyinLAPKDisclosureV103 *disclosure;
 @property(nonatomic,copy) NSDictionary *displayPreferences;
-@property(nonatomic,strong) DyyinLAPKContributions *contributions;
-@property(nonatomic,strong) DyyinLAGiftDetailView *giftDetail;
+@property(nonatomic,strong) DyyinLAPKContributionsV103 *contributions;
+@property(nonatomic,strong) DyyinLAGiftDetailViewV103 *giftDetail;
 @property(nonatomic,copy) NSDictionary *giftUser;
 @property(nonatomic,copy) NSString *giftAnchor;
 @property(nonatomic,strong) NSTimer *contributionTimer;
-@property(nonatomic,strong) DyyinLAClient *client;
-@property(nonatomic,strong) DyyinLAClient *audienceClient;
-@property(nonatomic,strong) DyyinLAStateView *stateView;
-@property(nonatomic,strong) DyyinLAPKScoreView *scoreCard;
+@property(nonatomic,strong) DyyinLAClientV103 *client;
+@property(nonatomic,strong) DyyinLAClientV103 *audienceClient;
+@property(nonatomic,strong) DyyinLAStateViewV103 *stateView;
+@property(nonatomic,strong) DyyinLAPKScoreViewV103 *scoreCard;
 @property(nonatomic) BOOL renderQueued;
 @property(nonatomic) BOOL showAudience,showingRows,displayFinished;
 @property(nonatomic) NSTimeInterval initialDeadline;
@@ -37,7 +37,7 @@
 @property(nonatomic,strong) UIButton *reconnect;
 @property(nonatomic,strong) NSMutableDictionary *localProfiles;
 @property(nonatomic,strong) NSMutableSet *lookedUp;
-@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAClient *> *profileRequests;
+@property(nonatomic,strong) NSMutableDictionary<NSString *,DyyinLAClientV103 *> *profileRequests;
 @property(nonatomic,strong) NSMutableDictionary *scoreDeadlines;
 @property(nonatomic,strong) NSTimer *waitTimer;
 @property(nonatomic) NSTimeInterval rosterDeadline;
@@ -45,22 +45,22 @@
 @property(nonatomic) NSUInteger generation;
 @property(nonatomic) NSUInteger audienceGeneration;
 @end
-@implementation DyyinLAPKPage
+@implementation DyyinLAPKPageV103
 - (UITableViewStyle)analysisTableStyle { return UITableViewStylePlain; }
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.push=[DyyinLAPush new]; self.client=[DyyinLAClient new]; self.audienceClient=[DyyinLAClient new];
+    [super viewDidLoad]; self.push=[DyyinLAPushV103 new]; self.client=[DyyinLAClientV103 new]; self.audienceClient=[DyyinLAClientV103 new];
     self.heading.text=@"本场 PK 贡献"; self.localProfiles=[NSMutableDictionary new]; self.lookedUp=[NSMutableSet new]; self.profileRequests=[NSMutableDictionary new];
     [self.actions addArrangedSubview:DyyinLAPill(nil,@"chevron.backward",@"返回主播榜单",self,@selector(back))];
     self.reconnect=DyyinLAPill(@"重连",nil,@"重连这位主播的 PK",self,@selector(connect));
     [self.actions addArrangedSubview:self.reconnect]; [self addCloseAction];
-    self.scoreDeadlines=[NSMutableDictionary new]; self.disclosure=[DyyinLAPKDisclosure new]; self.displayPreferences=DyyinLADisplaySnapshot();
+    self.scoreDeadlines=[NSMutableDictionary new]; self.disclosure=[DyyinLAPKDisclosureV103 new]; self.displayPreferences=DyyinLADisplaySnapshot();
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(displayChanged:) name:DyyinPreferencesChangedNotification object:nil];
-    [self.table registerClass:DyyinLAContributorCell.class forCellReuseIdentifier:@"contributor"];
-    [self.table registerClass:DyyinLAStateCell.class forCellReuseIdentifier:@"status"];
-    self.stateView=[DyyinLAStateView new]; self.table.backgroundView=self.stateView;
-    self.scoreCard=[DyyinLAPKScoreView new];
+    [self.table registerClass:DyyinLAContributorCellV103.class forCellReuseIdentifier:@"contributor"];
+    [self.table registerClass:DyyinLAStateCellV103.class forCellReuseIdentifier:@"status"];
+    self.stateView=[DyyinLAStateViewV103 new]; self.table.backgroundView=self.stateView;
+    self.scoreCard=[DyyinLAPKScoreViewV103 new];
     self.table.estimatedRowHeight=60;
-    self.contributions=[[DyyinLAPKContributions alloc] initWithPrimary:self.push];
+    self.contributions=[[DyyinLAPKContributionsV103 alloc] initWithPrimary:self.push];
     __weak typeof(self) weak=self; self.push.changed=^{ [weak scheduleRender]; };
     self.contributions.changed=^{ [weak scheduleRender]; };
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(stop) name:UIApplicationWillResignActiveNotification object:nil];
@@ -104,7 +104,7 @@
     [self closeGiftDetails];
     self.active=NO; self.renderQueued=NO; self.generation++; self.resolveTicket++; self.resolving=NO; self.resolved=NO;
     [self.push close]; [self.client cancel]; [self.audienceClient cancel];
-    for (DyyinLAClient *request in self.profileRequests.allValues) [request cancel];
+    for (DyyinLAClientV103 *request in self.profileRequests.allValues) [request cancel];
     [self.profileRequests removeAllObjects]; [self.lookedUp removeAllObjects];
 }
 - (void)scheduleRender {
@@ -183,7 +183,7 @@
     self.audienceRequested=YES; self.audienceLoading=YES; self.audienceStatus=@"正在读取在线观众…";
     NSUInteger ticket=++self.audienceGeneration; __weak typeof(self) weak=self;
     [self.audienceClient get:@"audience" params:@{@"room_id":DyyinLAText(self.anchor[@"room"]),@"anchor_id":DyyinLAText(self.anchor[@"uid"]),@"sec_anchor_id":DyyinLAText(self.anchor[@"sec"]),@"rank_type":@"30",@"count":@"100",@"req_from":@"2"} completion:^(NSDictionary *value,NSError *error) {
-        DyyinLAPKPage *page=weak; if (![page valid] || page.audienceGeneration!=ticket) return;
+        DyyinLAPKPageV103 *page=weak; if (![page valid] || page.audienceGeneration!=ticket) return;
         page.audienceLoading=NO; page.audienceUpdated=NSDate.date;
         if (error) page.audienceStatus=(error.code==401 && [error.domain isEqual:@"dyyin.LiveAnalysis"]) ? @"当前账号登录状态未就绪" : error.localizedDescription ?: @"在线观众贡献榜暂不可用";
         else if (!DyyinLAAudienceResponseMatches(value,page.anchor[@"room"])) page.audienceStatus=@"房间数据已变化，请重新进入榜单";
@@ -205,7 +205,7 @@
         for (NSDictionary *team in weak.push.teams) if ([team[@"id"] isEqual:uid]) { stillListed=YES; break; }
         if (!stillListed) for (NSDictionary *seat in weak.push.seats) if ([seat[@"uid"] isEqual:uid]) { stillListed=YES; break; }
         if (!stillListed) return;
-        DyyinLAClient *request=[DyyinLAClient new]; weak.profileRequests[uid]=request;
+        DyyinLAClientV103 *request=[DyyinLAClientV103 new]; weak.profileRequests[uid]=request;
         [request get:@"room" params:@{@"user_id":uid} completion:^(NSDictionary *value,NSError *error) {
             if (weak.generation!=ticket || ![weak valid]) return;
             [weak.profileRequests removeObjectForKey:uid]; NSDictionary *room=error ? nil : DyyinLARoom(value);
@@ -388,7 +388,7 @@
     NSDictionary *team=self.displayTeams[path.section]; NSArray *members=team[@"members"];
     if ((NSUInteger)path.row>=members.count) return;
     self.giftUser=members[path.row]; self.giftAnchor=team[@"id"];
-    self.giftDetail=[[DyyinLAGiftDetailView alloc] initWithFrame:self.view.bounds];
+    self.giftDetail=[[DyyinLAGiftDetailViewV103 alloc] initWithFrame:self.view.bounds];
     self.giftDetail.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     __weak typeof(self) weak=self;
     self.giftDetail.close=^{ [weak closeGiftDetails]; };
@@ -401,7 +401,7 @@
     BOOL noBattle=self.showAudience;
     BOOL receiving=self.push.receiving && !noBattle && !self.push.battleFinished;
     NSTimeInterval now=NSProcessInfo.processInfo.systemUptime;
-    if ([cell isKindOfClass:DyyinLAContributorCell.class] && (NSUInteger)path.row<members.count) {
+    if ([cell isKindOfClass:DyyinLAContributorCellV103.class] && (NSUInteger)path.row<members.count) {
         NSMutableDictionary *row=[members[path.row] mutableCopy];
         NSDictionary *group=self.displayTeams[path.section];
         NSString *owner=DyyinLAText(group[@"name"]);
@@ -412,15 +412,15 @@
         if (DyyinLAPKContributionPending(row[@"contribution"],receiving,[self.scoreDeadlines[key] doubleValue],now)) {
             NSMutableDictionary *copy=[row mutableCopy]; copy[@"pending"]=@YES; row=copy;
         }
-        [(DyyinLAContributorCell *)cell setGrouped:YES last:(NSUInteger)path.row+1==members.count];
-        [(DyyinLAContributorCell *)cell bind:row avatarURLs:row[@"avatarURLs"] rank:DyyinLAIdentifier(row[@"rank"]) ?: [@(path.row+1) stringValue] pk:[row[@"source"] isEqual:@"pk_contribution"]];
+        [(DyyinLAContributorCellV103 *)cell setGrouped:YES last:(NSUInteger)path.row+1==members.count];
+        [(DyyinLAContributorCellV103 *)cell bind:row avatarURLs:row[@"avatarURLs"] rank:DyyinLAIdentifier(row[@"rank"]) ?: [@(path.row+1) stringValue] pk:[row[@"source"] isEqual:@"pk_contribution"]];
         cell.accessibilityHint=@"点按查看该观众已记录的礼物明细"; return;
     }
     BOOL waiting=now<self.rosterDeadline;
     BOOL loading=(noBattle ? self.audienceLoading : receiving && waiting);
     NSString *message=self.roomStatus ?: (noBattle ? self.audienceStatus : receiving ?
         (loading ? @"正在等待本场名单，收到后自动显示" : @"尚未收到该主播的本场名单；新数据到达后自动显示") : self.push.status);
-    [(DyyinLAStateCell *)cell setGrouped:YES last:YES];
-    [(DyyinLAStateCell *)cell setTitle:loading ? @"正在加载贡献名单" : self.push.battleFinished ? @"本场未收到贡献名单" : @"暂无可显示的成员" detail:message ?: @"收到名单后会自动显示" loading:loading];
+    [(DyyinLAStateCellV103 *)cell setGrouped:YES last:YES];
+    [(DyyinLAStateCellV103 *)cell setTitle:loading ? @"正在加载贡献名单" : self.push.battleFinished ? @"本场未收到贡献名单" : @"暂无可显示的成员" detail:message ?: @"收到名单后会自动显示" loading:loading];
 }
 @end

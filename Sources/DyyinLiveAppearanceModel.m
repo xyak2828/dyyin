@@ -90,7 +90,7 @@ DyyinLiveAppearanceLayout DyyinLiveAppearanceComputeLayout(
     return layout;
 }
 
-@implementation DyyinLiveAppearanceDraft
+@implementation DyyinLiveAppearanceDraftV103
 - (instancetype)init { return [self initWithStoredValue:nil]; }
 - (instancetype)initWithStoredValue:(id)value {
     if ((self = [super init])) _appearance = DyyinLiveAppearanceFromStoredValue(value);

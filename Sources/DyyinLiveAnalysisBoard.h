@@ -4,7 +4,7 @@
 typedef void (^DyyinLABoardReply)(NSDictionary *value, NSError *error);
 typedef void (^DyyinLABoardRead)(NSString *route, NSDictionary *params, DyyinLABoardReply reply);
 
-@interface DyyinLABoard : NSObject
+@interface DyyinLABoardV103 : NSObject
 - (instancetype)initWithRoom:(NSString *)room seed:(NSDictionary *)seed;
 @property(nonatomic,readonly,copy) NSString *room, *status, *loadingSec;
 @property(nonatomic,readonly) BOOL busy, rankLoading, awaitingIdentity, hotLoading;

@@ -10,7 +10,7 @@
 #import <objc/runtime.h>
 #include <string.h>
 
-@interface DyyinIdentityPresentationEpoch : NSObject
+@interface DyyinIdentityPresentationEpochV103 : NSObject
 @property(nonatomic,copy) NSString *roomID, *accountID;
 @property(nonatomic) NSUInteger accountGeneration;
 @property(nonatomic,weak) id owner, service, roomDI;
@@ -21,9 +21,9 @@
 @property(nonatomic) NSUInteger refreshAttempts;
 @property(nonatomic) NSTimeInterval refreshDeadline, nextRefreshAttempt;
 @end
-@implementation DyyinIdentityPresentationEpoch @end
+@implementation DyyinIdentityPresentationEpochV103 @end
 
-static NSMutableDictionary<NSString *,DyyinIdentityPresentationEpoch *> *DyyinPresentationRooms;
+static NSMutableDictionary<NSString *,DyyinIdentityPresentationEpochV103 *> *DyyinPresentationRooms;
 static char DyyinPresentationOwnerKey, DyyinPresentationCallbackKey, DyyinPresentationPendingKey;
 static NSMutableSet *DyyinPresentationInstalled;
 static NSObject *DyyinPresentationLock(void) {
@@ -78,7 +78,7 @@ static id DyyinPresentationService(id di, NSString *name) {
     } @catch (__unused NSException *error) { }
     return nil;
 }
-static BOOL DyyinPresentationOwnerMatches(DyyinIdentityPresentationEpoch *epoch) {
+static BOOL DyyinPresentationOwnerMatches(DyyinIdentityPresentationEpochV103 *epoch) {
     if (!epoch.bound) return YES;
     id owner=epoch.owner, service=epoch.service, di=epoch.roomDI;
     return owner && service && di &&
@@ -87,7 +87,7 @@ static BOOL DyyinPresentationOwnerMatches(DyyinIdentityPresentationEpoch *epoch)
         DyyinPresentationService(di,@"IESLiveRoomService")==service &&
         [DyyinLiveContextRoomID(service) isEqual:epoch.roomID];
 }
-static BOOL DyyinPresentationValid(DyyinIdentityPresentationEpoch *epoch) {
+static BOOL DyyinPresentationValid(DyyinIdentityPresentationEpochV103 *epoch) {
     if (!epoch) return NO;
     @synchronized (DyyinPresentationLock()) {
         if (epoch.retired || DyyinPresentationRooms[epoch.roomID]!=epoch) return NO;
@@ -99,12 +99,12 @@ static BOOL DyyinPresentationValid(DyyinIdentityPresentationEpoch *epoch) {
         DyyinLiveIdentityHasRoom(epoch.roomID) &&
         DyyinLiveIdentityGuestForRoom(epoch.roomID)==epoch.guest && DyyinPresentationOwnerMatches(epoch);
 }
-static DyyinIdentityPresentationEpoch *DyyinPresentationRoomEpoch(NSString *roomID, BOOL create) {
+static DyyinIdentityPresentationEpochV103 *DyyinPresentationRoomEpoch(NSString *roomID, BOOL create) {
     if (!roomID.length || !DyyinLiveIdentityHasRoom(roomID)) return nil;
     @synchronized (DyyinPresentationLock()) {
-        DyyinIdentityPresentationEpoch *epoch=DyyinPresentationRooms[roomID];
+        DyyinIdentityPresentationEpochV103 *epoch=DyyinPresentationRooms[roomID];
         if (!epoch && create) {
-            epoch=[DyyinIdentityPresentationEpoch new]; epoch.roomID=roomID;
+            epoch=[DyyinIdentityPresentationEpochV103 new]; epoch.roomID=roomID;
             NSUInteger generation=0;
             epoch.accountID=DyyinAccountScopeCaptureKnownID(&generation); epoch.accountGeneration=generation;
             epoch.guest=DyyinLiveIdentityGuestForRoom(roomID);
@@ -120,7 +120,7 @@ static DyyinIdentityPresentationEpoch *DyyinPresentationRoomEpoch(NSString *room
         return epoch;
     }
 }
-static NSArray *DyyinPresentationProfileContainers(DyyinIdentityPresentationEpoch *epoch) {
+static NSArray *DyyinPresentationProfileContainers(DyyinIdentityPresentationEpochV103 *epoch) {
     NSMutableArray *containers=[NSMutableArray new];
     id entrance=DyyinPresentationService(epoch.roomDI,@"IESLivePrivilegeModulePrivilegeEntranceInterface");
     id container=DyyinPresentationGet(DyyinPresentationGet(entrance,@"profileInterface"),@"profileContainer");
@@ -137,7 +137,7 @@ static NSArray *DyyinPresentationProfileContainers(DyyinIdentityPresentationEpoc
     }
     return containers;
 }
-static BOOL DyyinPresentationReloadProfile(DyyinIdentityPresentationEpoch *epoch) {
+static BOOL DyyinPresentationReloadProfile(DyyinIdentityPresentationEpochV103 *epoch) {
     if (!DyyinPresentationValid(epoch) || !epoch.bound) return NO;
     BOOL reloaded=NO;
     @try {
@@ -153,8 +153,8 @@ static BOOL DyyinPresentationReloadProfile(DyyinIdentityPresentationEpoch *epoch
     } @catch (__unused NSException *error) { }
     return reloaded;
 }
-static void DyyinPresentationRefreshPending(DyyinIdentityPresentationEpoch *epoch);
-static void DyyinPresentationRequestOwner(DyyinIdentityPresentationEpoch *epoch) {
+static void DyyinPresentationRefreshPending(DyyinIdentityPresentationEpochV103 *epoch);
+static void DyyinPresentationRequestOwner(DyyinIdentityPresentationEpochV103 *epoch) {
     if (epoch.ownerRequested) return;
 
     if (epoch.guest) { epoch.ownerRequested=YES; return; }
@@ -165,12 +165,12 @@ static void DyyinPresentationRequestOwner(DyyinIdentityPresentationEpoch *epoch)
     if (!DyyinPresentationCan(api,@"fetchUserInfoWithParams:tintTags:finished:","v",@[@"@",@"@",@"@?"])) return;
     epoch.ownerRequested=YES; epoch.ownerAPI=api;
     NSDictionary *params=@{@"target_uid":uid,@"sec_target_uid":secUID ?: @"",@"anchor_id":uid,@"sec_anchor_id":secUID ?: @"",@"room_id":epoch.roomID,@"current_room_id":epoch.roomID,@"packed_level":@2,@"with_host_info":@1,@"source":@0,@"request_from":@"",@"target_display_role":@0};
-    __weak DyyinIdentityPresentationEpoch *weakEpoch=epoch;
+    __weak DyyinIdentityPresentationEpochV103 *weakEpoch=epoch;
     NSObject *deliveryLock=[NSObject new]; __block BOOL delivered=NO;
     void (^callback)(id,id)=^(id response,id error) {
         @synchronized (deliveryLock) { if (delivered) return; delivered=YES; }
         dispatch_block_t apply=^{
-            DyyinIdentityPresentationEpoch *current=weakEpoch;
+            DyyinIdentityPresentationEpochV103 *current=weakEpoch;
             if (!DyyinPresentationValid(current)) return;
             current.ownerAPI=nil;
             id user=DyyinPresentationGet(response,@"user") ?: response;
@@ -192,7 +192,7 @@ static void DyyinPresentationRequestOwner(DyyinIdentityPresentationEpoch *epoch)
     @try { ((void (*)(id,SEL,id,id,id))objc_msgSend)(api,NSSelectorFromString(@"fetchUserInfoWithParams:tintTags:finished:"),params,@{},callback); }
     @catch (__unused NSException *error) { epoch.ownerAPI=nil; }
 }
-static void DyyinPresentationRefreshPending(DyyinIdentityPresentationEpoch *epoch) {
+static void DyyinPresentationRefreshPending(DyyinIdentityPresentationEpochV103 *epoch) {
     if (!epoch.needsRefresh || !DyyinPresentationValid(epoch) || !epoch.bound) return;
     if (epoch.profileReloaded && epoch.fansRequested && epoch.vipRequested && epoch.ownerRequested) return;
     NSTimeInterval now=NSDate.date.timeIntervalSince1970;
@@ -220,7 +220,7 @@ static void DyyinPresentationRefreshPending(DyyinIdentityPresentationEpoch *epoc
 void DyyinLiveIdentityPresentationSuspend(id owner) {
     if (!owner) return;
     objc_setAssociatedObject(owner,&DyyinPresentationPendingKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    DyyinIdentityPresentationEpoch *epoch=objc_getAssociatedObject(owner,&DyyinPresentationOwnerKey);
+    DyyinIdentityPresentationEpochV103 *epoch=objc_getAssociatedObject(owner,&DyyinPresentationOwnerKey);
     if (!epoch) return;
     @synchronized (DyyinPresentationLock()) { epoch.retired=YES; }
 }
@@ -229,14 +229,14 @@ void DyyinLiveIdentityPresentationBind(id owner, NSString *roomID, id session, B
     id service=DyyinPresentationGet(owner,@"roomModel"), di=DyyinPresentationGet(owner,@"roomDI");
     if (!service || !di || ![DyyinLiveContextRoomID(service) isEqual:roomID] ||
         DyyinPresentationService(di,@"IESLiveRoomService")!=service) return;
-    DyyinIdentityPresentationEpoch *old=objc_getAssociatedObject(owner,&DyyinPresentationOwnerKey);
+    DyyinIdentityPresentationEpochV103 *old=objc_getAssociatedObject(owner,&DyyinPresentationOwnerKey);
     if (old && old.session==session && [old.roomID isEqual:roomID] && old.guest==guest &&
         old.service==service && old.roomDI==di) {
 
         DyyinPresentationRefreshPending(old); return;
     }
     (void)DyyinAccountScopeCurrentID();
-    DyyinIdentityPresentationEpoch *epoch=DyyinPresentationRoomEpoch(roomID,YES);
+    DyyinIdentityPresentationEpochV103 *epoch=DyyinPresentationRoomEpoch(roomID,YES);
     @synchronized (DyyinPresentationLock()) {
         if (!epoch || epoch.bound || epoch.retired || epoch.guest!=guest) {
             if (epoch) epoch.retired=YES;
@@ -328,7 +328,7 @@ static void DyyinPresentationGuardRequest(id request) {
     if (![path isKindOfClass:NSString.class] || !DyyinGuestRelationEndpoint([path UTF8String])) return;
     NSString *room=DyyinGuestRequestRoomID(nil,DyyinPresentationGet(request,@"parameters"));
     (void)DyyinAccountScopeCurrentID();
-    DyyinIdentityPresentationEpoch *epoch=DyyinPresentationRoomEpoch(room,YES);
+    DyyinIdentityPresentationEpochV103 *epoch=DyyinPresentationRoomEpoch(room,YES);
     if (!epoch) return;
     id callback=DyyinPresentationBlockGet(request,@"callback");
     if (callback==objc_getAssociatedObject(request,&DyyinPresentationCallbackKey) ||
@@ -355,7 +355,7 @@ static void DyyinPresentationGuardRequest(id request) {
 static BOOL DyyinPresentationGuestFollowStatus(id viewModel, long long *status) {
     id service=DyyinPresentationGet(viewModel,@"room");
     NSString *room=DyyinLiveContextRoomID(service);
-    DyyinIdentityPresentationEpoch *epoch=DyyinPresentationRoomEpoch(room,NO);
+    DyyinIdentityPresentationEpochV103 *epoch=DyyinPresentationRoomEpoch(room,NO);
     if (!epoch.bound || (!epoch.guest && !epoch.ownerLoaded) || epoch.service!=service || !DyyinPresentationValid(epoch)) return NO;
     if (epoch.guest) { *status=0; return YES; }
     id info=DyyinPresentationGet(DyyinPresentationGet(service,@"owner"),@"followInfo");

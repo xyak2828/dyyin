@@ -11,12 +11,12 @@ FOUNDATION_EXPORT void DyyinInstallPreviewHooks(void);
 FOUNDATION_EXPORT void DyyinPrepareLiveCardIdentity(NSString *roomID);
 
 typedef void (^DyyinRoomInfoCompletion)(id room, id serverTime, id error);
-@protocol DyyinNativeRoomAPI <NSObject>
+@protocol DyyinNativeRoomAPIV103 <NSObject>
 - (instancetype)initWithRoomID:(NSNumber *)roomID;
 - (void)fetchRoomInfoWithRoomID:(NSNumber *)roomID completion:(DyyinRoomInfoCompletion)completion;
 @end
 FOUNDATION_EXPORT BOOL DyyinLiveRoomAPIAvailable(Class cls);
-@interface DyyinLiveCapsule : UIView
+@interface DyyinLiveCapsuleV103 : UIView
 @property(nonatomic, strong) UILabel *label;
 @property(nonatomic, strong) UIImageView *symbol;
 @property(nonatomic) BOOL clock;

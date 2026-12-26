@@ -31,11 +31,11 @@ static void LAGiftPin(UIView *child,UIView *parent,CGFloat side,CGFloat vertical
         [child.bottomAnchor constraintEqualToAnchor:parent.bottomAnchor constant:-vertical]]];
 }
 
-@interface DyyinLAGiftPill : UIView
+@interface DyyinLAGiftPillV103 : UIView
 @property(nonatomic,strong) UILabel *label;
 - (instancetype)initWithColor:(UIColor *)color;
 @end
-@implementation DyyinLAGiftPill
+@implementation DyyinLAGiftPillV103
 - (instancetype)initWithColor:(UIColor *)color {
     if ((self=[super initWithFrame:CGRectZero])) {
         self.backgroundColor=[color colorWithAlphaComponent:.14]; self.layer.cornerCurve=kCACornerCurveContinuous;
@@ -48,23 +48,23 @@ static void LAGiftPin(UIView *child,UIView *parent,CGFloat side,CGFloat vertical
 - (void)layoutSubviews { [super layoutSubviews]; self.layer.cornerRadius=MIN(18,CGRectGetHeight(self.bounds)/2); }
 @end
 
-@interface DyyinLAGiftCell : UITableViewCell
+@interface DyyinLAGiftCellV103 : UITableViewCell
 @property(nonatomic,strong) UILabel *nameLabel,*unitLabel,*totalLabel;
 @property(nonatomic,strong) UIImageView *giftImage;
-@property(nonatomic,strong) DyyinLAGiftPill *ordinal,*quantity;
+@property(nonatomic,strong) DyyinLAGiftPillV103 *ordinal,*quantity;
 @property(nonatomic,strong) UIStackView *values;
 @property(nonatomic,copy) NSString *imageBinding;
 - (void)bind:(NSDictionary *)gift rank:(NSUInteger)rank;
 @end
-@implementation DyyinLAGiftCell
+@implementation DyyinLAGiftCellV103
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if ((self=[super initWithStyle:style reuseIdentifier:identifier])) {
         self.backgroundColor=UIColor.clearColor; self.contentView.backgroundColor=UIColor.clearColor;
         self.backgroundConfiguration=UIBackgroundConfiguration.clearConfiguration; self.selectionStyle=UITableViewCellSelectionStyleNone;
         UIView *card=[UIView new]; card.backgroundColor=DyyinCardBackground(); card.layer.cornerRadius=18;
         card.layer.cornerCurve=kCACornerCurveContinuous; LAGiftPin(card,self.contentView,8,4);
-        _ordinal=[[DyyinLAGiftPill alloc] initWithColor:DyyinAccent()];
-        _quantity=[[DyyinLAGiftPill alloc] initWithColor:UIColor.systemTealColor];
+        _ordinal=[[DyyinLAGiftPillV103 alloc] initWithColor:DyyinAccent()];
+        _quantity=[[DyyinLAGiftPillV103 alloc] initWithColor:UIColor.systemTealColor];
         _giftImage=[UIImageView new]; _giftImage.tintColor=DyyinAccent(); _giftImage.contentMode=UIViewContentModeScaleAspectFit;
         _giftImage.backgroundColor=[DyyinAccent() colorWithAlphaComponent:.06]; _giftImage.layer.cornerRadius=12; _giftImage.clipsToBounds=YES;
         [_giftImage.widthAnchor constraintEqualToConstant:38].active=YES;
@@ -130,14 +130,14 @@ static void LAGiftPin(UIView *child,UIView *parent,CGFloat side,CGFloat vertical
 }
 @end
 
-@interface DyyinLAGiftDetailView () <UITableViewDataSource,UITableViewDelegate>
+@interface DyyinLAGiftDetailViewV103 () <UITableViewDataSource,UITableViewDelegate>
 @property(nonatomic,strong) UILabel *userLabel,*periodLabel,*coverageLabel;
 @property(nonatomic,strong) UITableView *table;
-@property(nonatomic,strong) DyyinLAStateView *empty;
+@property(nonatomic,strong) DyyinLAStateViewV103 *empty;
 @property(nonatomic,copy) NSArray *rows,*pendingRows;
 @property(nonatomic,copy) NSDictionary *displayPreferences;
 @end
-@implementation DyyinLAGiftDetailView
+@implementation DyyinLAGiftDetailViewV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         self.backgroundColor=DyyinBackground(); self.accessibilityViewIsModal=YES;
@@ -158,7 +158,7 @@ static void LAGiftPin(UIView *child,UIView *parent,CGFloat side,CGFloat vertical
         _table.rowHeight=UITableViewAutomaticDimension; _table.estimatedRowHeight=116;
         _table.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
         _table.contentInset=UIEdgeInsetsMake(4,0,12,0);
-        [_table registerClass:DyyinLAGiftCell.class forCellReuseIdentifier:@"gift"];
+        [_table registerClass:DyyinLAGiftCellV103.class forCellReuseIdentifier:@"gift"];
         [self addSubview:_table];
         [NSLayoutConstraint activateConstraints:@[
             [header.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
@@ -168,7 +168,7 @@ static void LAGiftPin(UIView *child,UIView *parent,CGFloat side,CGFloat vertical
             [_table.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
             [_table.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
             [_table.bottomAnchor constraintEqualToAnchor:self.bottomAnchor]]];
-        _empty=[DyyinLAStateView new];
+        _empty=[DyyinLAStateViewV103 new];
         [_empty setTitle:@"尚未收到该用户的礼物" detail:@"这里显示接收到的礼物明细，开始记录前的礼物无法从总分还原。" loading:NO];
         _table.backgroundView=_empty; _rows=@[]; _displayPreferences=DyyinLADisplaySnapshot();
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(displayChanged:) name:DyyinPreferencesChangedNotification object:nil];
@@ -222,7 +222,7 @@ static void LAGiftPin(UIView *child,UIView *parent,CGFloat side,CGFloat vertical
 - (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView { [self applyPendingRows]; }
 - (NSInteger)tableView:(UITableView *)table numberOfRowsInSection:(NSInteger)section { return self.rows.count; }
 - (UITableViewCell *)tableView:(UITableView *)table cellForRowAtIndexPath:(NSIndexPath *)path {
-    DyyinLAGiftCell *cell=[table dequeueReusableCellWithIdentifier:@"gift" forIndexPath:path];
+    DyyinLAGiftCellV103 *cell=[table dequeueReusableCellWithIdentifier:@"gift" forIndexPath:path];
     if ((NSUInteger)path.row<self.rows.count) [cell bind:self.rows[path.row] rank:path.row+1];
     return cell;
 }

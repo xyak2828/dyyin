@@ -8,7 +8,7 @@ DyyinLiveAppearance DyyinCurrentLiveAppearance(void) {
     return DyyinLiveAppearanceFromStoredValue([DyyinPreferences() objectForKey:DyyinLiveAppearancePreferencesKey]);
 }
 DyyinLiveAppearanceLayout DyyinMeasureLiveCapsules(
-    DyyinLiveAppearance appearance, DyyinLiveCapsule *viewers, DyyinLiveCapsule *duration, CGSize availableSize) {
+    DyyinLiveAppearance appearance, DyyinLiveCapsuleV103 *viewers, DyyinLiveCapsuleV103 *duration, CGSize availableSize) {
     appearance = DyyinLiveAppearanceNormalize(appearance);
     viewers.appearanceScale = appearance.scale;
     duration.appearanceScale = appearance.scale;
@@ -19,12 +19,12 @@ DyyinLiveAppearanceLayout DyyinMeasureLiveCapsules(
         (DyyinLiveAppearanceSize){durationSize.width, durationSize.height}, viewers != nil, duration != nil,
         (DyyinLiveAppearanceSize){availableSize.width, availableSize.height});
 }
-static void DyyinApplyLiveCapsuleFrame(DyyinLiveCapsule *capsule, DyyinLiveAppearanceRect frame, BOOL visible) {
+static void DyyinApplyLiveCapsuleFrame(DyyinLiveCapsuleV103 *capsule, DyyinLiveAppearanceRect frame, BOOL visible) {
     capsule.hidden = !visible;
     capsule.frame = visible ? CGRectMake(frame.x, frame.y, frame.width, frame.height) : CGRectZero;
     if (visible) [capsule layoutIfNeeded];
 }
-void DyyinApplyLiveCapsuleLayout(DyyinLiveAppearanceLayout layout, DyyinLiveCapsule *viewers, DyyinLiveCapsule *duration) {
+void DyyinApplyLiveCapsuleLayout(DyyinLiveAppearanceLayout layout, DyyinLiveCapsuleV103 *viewers, DyyinLiveCapsuleV103 *duration) {
     DyyinApplyLiveCapsuleFrame(viewers, layout.viewers, layout.fits && layout.showsViewers);
     DyyinApplyLiveCapsuleFrame(duration, layout.duration, layout.fits && layout.showsDuration);
     UIView *group = viewers.superview ?: duration.superview;
@@ -40,13 +40,13 @@ void DyyinApplyLiveCapsuleLayout(DyyinLiveAppearanceLayout layout, DyyinLiveCaps
     }
 }
 
-@interface DyyinLiveAppearancePreview : UIView
+@interface DyyinLiveAppearancePreviewV103 : UIView
 @property(nonatomic) DyyinLiveAppearance appearance;
 @property(nonatomic, strong) UIView *group;
-@property(nonatomic, strong) DyyinLiveCapsule *viewers;
-@property(nonatomic, strong) DyyinLiveCapsule *duration;
+@property(nonatomic, strong) DyyinLiveCapsuleV103 *viewers;
+@property(nonatomic, strong) DyyinLiveCapsuleV103 *duration;
 @end
-@implementation DyyinLiveAppearancePreview
+@implementation DyyinLiveAppearancePreviewV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _appearance = DyyinLiveAppearanceDefault();
@@ -58,8 +58,8 @@ void DyyinApplyLiveCapsuleLayout(DyyinLiveAppearanceLayout layout, DyyinLiveCaps
         self.clipsToBounds = YES;
         self.accessibilityIdentifier = @"liveAppearance.preview";
         _group = [UIView new];
-        _viewers = [[DyyinLiveCapsule alloc] initWithFrame:CGRectZero];
-        _duration = [[DyyinLiveCapsule alloc] initWithFrame:CGRectZero];
+        _viewers = [[DyyinLiveCapsuleV103 alloc] initWithFrame:CGRectZero];
+        _duration = [[DyyinLiveCapsuleV103 alloc] initWithFrame:CGRectZero];
         [_viewers setViewerCountString:@"12.8万"];
         [_duration setElapsedString:@"01:23:45"];
         [_group addSubview:_viewers];
@@ -83,17 +83,17 @@ void DyyinApplyLiveCapsuleLayout(DyyinLiveAppearanceLayout layout, DyyinLiveCaps
 }
 @end
 
-@interface DyyinLiveAppearanceEditor : UITableViewController
-@property(nonatomic,strong) DyyinLiveAppearanceDraft *draft;
-@property(nonatomic,strong) DyyinLiveAppearancePreview *preview;
+@interface DyyinLiveAppearanceEditorV103 : UITableViewController
+@property(nonatomic,strong) DyyinLiveAppearanceDraftV103 *draft;
+@property(nonatomic,strong) DyyinLiveAppearancePreviewV103 *preview;
 @property(nonatomic,strong) UISegmentedControl *alignmentControl, *orderControl;
 @property(nonatomic,strong) UISlider *scaleControl;
 @property(nonatomic,strong) UILabel *scaleLabel;
 @end
-@implementation DyyinLiveAppearanceEditor
+@implementation DyyinLiveAppearanceEditorV103
 - (instancetype)init {
     if ((self=[super initWithStyle:UITableViewStyleInsetGrouped])) {
-        _draft=[[DyyinLiveAppearanceDraft alloc] initWithStoredValue:[DyyinPreferences() objectForKey:DyyinLiveAppearancePreferencesKey]];
+        _draft=[[DyyinLiveAppearanceDraftV103 alloc] initWithStoredValue:[DyyinPreferences() objectForKey:DyyinLiveAppearancePreferencesKey]];
         self.title=@"直播卡片样式";
     }
     return self;
@@ -103,7 +103,7 @@ void DyyinApplyLiveCapsuleLayout(DyyinLiveAppearanceLayout layout, DyyinLiveCaps
     self.tableView.estimatedRowHeight=92;
     self.tableView.backgroundColor=DyyinBackground(); self.tableView.separatorColor=UIColor.separatorColor;
     self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"保存" style:UIBarButtonItemStyleDone target:self action:@selector(saveEditing)];
-    self.preview=[[DyyinLiveAppearancePreview alloc] initWithFrame:CGRectZero];
+    self.preview=[[DyyinLiveAppearancePreviewV103 alloc] initWithFrame:CGRectZero];
     self.alignmentControl=[[UISegmentedControl alloc] initWithItems:@[@"左对齐",@"居中",@"右对齐"]];
     self.orderControl=[[UISegmentedControl alloc] initWithItems:@[@"人数在上",@"时长在上"]];
     self.scaleControl=[UISlider new]; self.scaleControl.minimumValue=DyyinLiveAppearanceMinimumScale;
@@ -194,7 +194,7 @@ void DyyinApplyLiveCapsuleLayout(DyyinLiveAppearanceLayout layout, DyyinLiveCaps
     if (self.isMovingFromParentViewController || self.isBeingDismissed || self.navigationController.isBeingDismissed) [self.draft cancel];
 }
 @end
-UIViewController *DyyinLiveAppearanceController(void) { return [DyyinLiveAppearanceEditor new]; }
+UIViewController *DyyinLiveAppearanceController(void) { return [DyyinLiveAppearanceEditorV103 new]; }
 void DyyinPresentLiveAppearanceEditor(UIViewController *source) {
     DyyinPresentController(source,DyyinLiveAppearanceController());
 }
