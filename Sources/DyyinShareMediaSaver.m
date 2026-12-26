@@ -20,7 +20,7 @@ static BOOL DyyinMediaURLValid(NSString *value) {
     return url.host.length && [@[@"http",@"https"] containsObject:url.scheme.lowercaseString];
 }
 
-@interface DyyinShareMediaSaver ()
+@interface DyyinShareMediaSaverV103 ()
     @property(nonatomic) dispatch_queue_t queue;
 @property(nonatomic) dispatch_queue_t downloadQueue;
 @property(nonatomic,strong) NSURLSession *session;
@@ -45,10 +45,10 @@ static BOOL DyyinMediaURLValid(NSString *value) {
 @property(nonatomic) BOOL finished;
 @end
 
-@implementation DyyinShareMediaSaver
+@implementation DyyinShareMediaSaverV103
 
 + (instancetype)saveResult:(NSDictionary *)result indexes:(NSIndexSet *)indexes progress:(DyyinShareMediaProgress)progress completion:(DyyinShareMediaCompletion)completion {
-    DyyinShareMediaSaver *task=[self new];
+    DyyinShareMediaSaverV103 *task=[self new];
     task.queue=dispatch_queue_create("com.dyyin.share-media.save",DISPATCH_QUEUE_SERIAL);
     task.downloadQueue=dispatch_queue_create("com.dyyin.share-media.download",DISPATCH_QUEUE_SERIAL);
     task.progress=[progress copy]; task.completion=[completion copy]; task.errors=[NSMutableArray new];

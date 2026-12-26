@@ -5,7 +5,7 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
-@interface NSObject (DyyinLegacyShareItemInit)
+@interface NSObject (DyyinLegacyShareItemInitV103)
 - (instancetype)initWithType:(id)type;
 @end
 

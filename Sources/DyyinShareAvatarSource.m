@@ -14,7 +14,7 @@ static BOOL ASCan(id object,SEL selector,const char *result,NSArray *args) {
     return YES;
 }
 static NSString *ASText(id value) { return [value isKindOfClass:NSString.class] ? value : @""; }
-@interface DyyinAvatarSourceJob : NSObject
+@interface DyyinAvatarSourceJobV103 : NSObject
 @property(nonatomic,copy) NSString *key,*account;
 @property(nonatomic,strong) NSDictionary *result;
 @property(nonatomic,strong) NSMutableDictionary *listeners;
@@ -23,7 +23,7 @@ static NSString *ASText(id value) { return [value isKindOfClass:NSString.class] 
 @property(nonatomic) BOOL done;
 - (void)finish:(id)response;
 @end
-@implementation DyyinAvatarSourceJob
+@implementation DyyinAvatarSourceJobV103
 - (void)finish:(id)response {
     if (self.done) return; self.done=YES;
     id task=self.task; self.task=nil;
@@ -55,14 +55,14 @@ dispatch_block_t DyyinShareAvatarResolve(NSDictionary *result,void (^reply)(NSDi
         for (NSString *field in @[@"avatar",@"avatarURLs",@"avatarOriginalURLs",@"avatarSource"]) updated[field]=cached[@"result"][field];
         dispatch_async(dispatch_get_main_queue(),^{ if (!cancelled) reply(updated); }); return [^{cancelled=YES;} copy];
     }
-    DyyinAvatarSourceJob *job=ASJobs[key]; BOOL fresh=!job;
+    DyyinAvatarSourceJobV103 *job=ASJobs[key]; BOOL fresh=!job;
     if (fresh && ASJobs.count>=8) { dispatch_async(dispatch_get_main_queue(),^{if(!cancelled)reply(result);});return [^{cancelled=YES;} copy]; }
-    if (fresh) { job=[DyyinAvatarSourceJob new]; job.key=key;job.account=account;job.generation=generation;job.result=result;job.listeners=[NSMutableDictionary new];ASJobs[key]=job; }
+    if (fresh) { job=[DyyinAvatarSourceJobV103 new]; job.key=key;job.account=account;job.generation=generation;job.result=result;job.listeners=[NSMutableDictionary new];ASJobs[key]=job; }
     NSString *listener=NSUUID.UUID.UUIDString; job.listeners[listener]=[reply copy];
     if (fresh) {
         NSMutableDictionary *params=[@{@"source":@"other_profile"} mutableCopy];
         if (uidValid) params[@"user_id"]=uid; if (secValid) params[@"sec_user_id"]=sec;
-        __weak DyyinAvatarSourceJob *weak=job;
+        __weak DyyinAvatarSourceJobV103 *weak=job;
         void (^callback)(id,id)=[^(id first,id second) {
             id response=[first isKindOfClass:NSDictionary.class] ? first : [second isKindOfClass:NSDictionary.class] ? second : nil;
             BOOL error=[first isKindOfClass:NSError.class] || [second isKindOfClass:NSError.class];
@@ -72,6 +72,6 @@ dispatch_block_t DyyinShareAvatarResolve(NSDictionary *result,void (^reply)(NSDi
         @try { job.task=((id(*)(id,SEL,id,id,double,id))objc_msgSend)(cls,sel,@"https://aweme.snssdk.com/aweme/v1/user/profile/other/",params,6.0,callback); }
         @catch (__unused NSException *e) { dispatch_async(dispatch_get_main_queue(),^{[weak finish:nil];}); }
     }
-    __weak DyyinAvatarSourceJob *weak=job;
-    return [^{ DyyinAvatarSourceJob *current=weak;[current.listeners removeObjectForKey:listener];if(!current.listeners.count)[current finish:nil]; } copy];
+    __weak DyyinAvatarSourceJobV103 *weak=job;
+    return [^{ DyyinAvatarSourceJobV103 *current=weak;[current.listeners removeObjectForKey:listener];if(!current.listeners.count)[current finish:nil]; } copy];
 }

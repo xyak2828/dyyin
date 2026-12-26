@@ -6,7 +6,7 @@
 #import "DyyinPlaybackPolicy.h"
 #import <QuartzCore/QuartzCore.h>
 
-@interface DyyinToastCapsule : UIView
+@interface DyyinToastCapsuleV103 : UIView
 @property(nonatomic, strong) UILabel *label;
 @property(nonatomic, strong) UIActivityIndicatorView *spinner;
 @property(nonatomic, strong) UIView *statusView;
@@ -26,7 +26,7 @@
 - (void)setSpeedActivity:(BOOL)active;
 - (void)stopProgress;
 @end
-@implementation DyyinToastCapsule
+@implementation DyyinToastCapsuleV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.translatesAutoresizingMaskIntoConstraints = NO; self.userInteractionEnabled = NO;
@@ -132,11 +132,11 @@
 
 // 所有通道（含播放）共用这个相对安全区的位置。
 // 只有进行中的进度胶囊接收触摸；窗口其余部分穿透。
-@interface DyyinToastOverlay : UIView
+@interface DyyinToastOverlayV103 : UIView
 @property(nonatomic, strong) UIStackView *stack;
 @property(nonatomic, strong) NSLayoutConstraint *topConstraint;
 @end
-@implementation DyyinToastOverlay
+@implementation DyyinToastOverlayV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -156,8 +156,8 @@
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
     for (UIView *view = hit; view && view != self; view = view.superview) {
-        if ([view isKindOfClass:DyyinToastCapsule.class]) {
-            DyyinToastCapsule *card = (DyyinToastCapsule *)view;
+        if ([view isKindOfClass:DyyinToastCapsuleV103.class]) {
+            DyyinToastCapsuleV103 *card = (DyyinToastCapsuleV103 *)view;
             return card.stopAction && !card.progressFinished ? hit : nil;
         }
     }
@@ -175,28 +175,28 @@
 }
 @end
 
-@interface DyyinLiveToastRequest : NSObject
+@interface DyyinLiveToastRequestV103 : NSObject
 @property(nonatomic, weak) UIWindow *window;
 @property(nonatomic, copy) NSString *message;
 @property(nonatomic, copy) BOOL (^isCurrent)(void);
 @property(nonatomic, copy) dispatch_block_t didShow;
 @property(nonatomic) BOOL success;
 @end
-@implementation DyyinLiveToastRequest
+@implementation DyyinLiveToastRequestV103
 @end
-static DyyinToastQueue *DyyinLiveToastQueue;
+static DyyinToastQueueV103 *DyyinLiveToastQueue;
 static void DyyinPumpLiveToasts(void);
 static void DyyinEnsureToastState(void);
-static BOOL DyyinLiveToastValid(DyyinLiveToastRequest *request) {
+static BOOL DyyinLiveToastValid(DyyinLiveToastRequestV103 *request) {
     UIWindow *window=request.window;
     return UIApplication.sharedApplication.applicationState==UIApplicationStateActive &&
         window && !window.hidden && window.alpha>=.01 && (!request.isCurrent || request.isCurrent());
 }
-static NSMutableDictionary<NSString *, DyyinToastCapsule *> *DyyinToasts;
+static NSMutableDictionary<NSString *, DyyinToastCapsuleV103 *> *DyyinToasts;
 static NSMutableDictionary<NSString *, NSString *> *DyyinProgressTokens;
 static UIStackView *DyyinToastStack;
-static DyyinToastOverlay *DyyinToastHost;
-static void DyyinRemoveToast(NSString *channel, DyyinToastCapsule *card) {
+static DyyinToastOverlayV103 *DyyinToastHost;
+static void DyyinRemoveToast(NSString *channel, DyyinToastCapsuleV103 *card) {
     if (!card || DyyinToasts[channel] != card) return;
     ++card.generation;
     [card setSpeedActivity:NO]; [card.spinner stopAnimating]; [card.layer removeAllAnimations];
@@ -213,7 +213,7 @@ void DyyinRefreshToastVisibility(void) {
     }
     DyyinEnsureToastState();
     for (NSString *channel in DyyinToasts.allKeys) {
-        DyyinToastCapsule *card = DyyinToasts[channel];
+        DyyinToastCapsuleV103 *card = DyyinToasts[channel];
         if (!DyyinToastEnabledForChannel(card.preferenceChannel ?: channel, card.preferenceMessage))
             DyyinRemoveToast(channel, card);
     }
@@ -258,7 +258,7 @@ static void DyyinPresentToast(NSString *channel, NSString *preferenceChannel, NS
         if (isCurrent && !isCurrent()) {
             if (finishProgress && progressToken.length) {
                 if ([DyyinProgressTokens[channel] isEqual:progressToken]) [DyyinProgressTokens removeObjectForKey:channel];
-                DyyinToastCapsule *stale=DyyinToasts[channel];
+                DyyinToastCapsuleV103 *stale=DyyinToasts[channel];
                 if ([stale.progressToken isEqual:progressToken]) DyyinRemoveToast(channel,stale);
             }
             if (didDismiss) didDismiss(); return;
@@ -268,7 +268,7 @@ static void DyyinPresentToast(NSString *channel, NSString *preferenceChannel, NS
         if (progressToken.length && (!visibleWindow || UIApplication.sharedApplication.applicationState != UIApplicationStateActive)) {
             if (finishProgress && [DyyinProgressTokens[channel] isEqual:progressToken]) {
                 [DyyinProgressTokens removeObjectForKey:channel];
-                DyyinToastCapsule *card = DyyinToasts[channel];
+                DyyinToastCapsuleV103 *card = DyyinToasts[channel];
                 if ([card.progressToken isEqual:progressToken]) DyyinRemoveToast(channel,card);
             }
             return;
@@ -279,7 +279,7 @@ static void DyyinPresentToast(NSString *channel, NSString *preferenceChannel, NS
             else if (![DyyinProgressTokens[channel] isEqual:progressToken]) return;
             if (finishProgress) {
                 [DyyinProgressTokens removeObjectForKey:channel];
-                DyyinToastCapsule *current = DyyinToasts[channel];
+                DyyinToastCapsuleV103 *current = DyyinToasts[channel];
                 if (current && (![current.progressToken isEqual:progressToken] || current.progressFinished)) return;
             }
         } else [DyyinProgressTokens removeObjectForKey:channel];
@@ -292,14 +292,14 @@ static void DyyinPresentToast(NSString *channel, NSString *preferenceChannel, NS
         }
         if (DyyinToastHost.superview != window) {
             for (NSString *key in DyyinToasts.allKeys) DyyinRemoveToast(key, DyyinToasts[key]);
-            DyyinToastHost = [[DyyinToastOverlay alloc] initWithFrame:window.bounds];
+            DyyinToastHost = [[DyyinToastOverlayV103 alloc] initWithFrame:window.bounds];
             DyyinToastStack = DyyinToastHost.stack;
             [window addSubview:DyyinToastHost];
         }
-        DyyinToastCapsule *card = DyyinToasts[channel]; BOOL fresh = card == nil;
+        DyyinToastCapsuleV103 *card = DyyinToasts[channel]; BOOL fresh = card == nil;
         if (progressToken.length && [card.progressToken isEqual:progressToken] && card.progressFinished) return;
         if (!card) {
-            card = [DyyinToastCapsule new]; DyyinToasts[channel] = card;
+            card = [DyyinToastCapsuleV103 new]; DyyinToasts[channel] = card;
             [DyyinToastStack addArrangedSubview:card];
             [card.widthAnchor constraintLessThanOrEqualToAnchor:DyyinToastStack.widthAnchor].active = YES;
             [card.widthAnchor constraintLessThanOrEqualToConstant:320].active = YES;
@@ -390,7 +390,7 @@ static void DyyinWatchLiveToast(NSDictionary *ticket) {
 static void DyyinPumpLiveToasts(void) {
     NSDictionary *ticket;
     while ((ticket=[DyyinLiveToastQueue takeNext])) {
-        DyyinLiveToastRequest *request=ticket[@"request"];
+        DyyinLiveToastRequestV103 *request=ticket[@"request"];
         if (!DyyinLiveToastValid(request)) { [DyyinLiveToastQueue finish:ticket]; continue; }
         DyyinPresentToast(@"liveAssistant",ticket[@"channel"],request.message,NO,request.success,nil,
             UIAccessibilityIsVoiceOverRunning() ? 6 : 3.2,nil,nil,NO,NO,request.window,^BOOL {
@@ -409,11 +409,11 @@ static void DyyinPumpLiveToasts(void) {
 void DyyinEnqueueLiveToast(NSString *key, NSString *channel, NSString *message, BOOL success,
                             UIWindow *window, BOOL (^isCurrent)(void), dispatch_block_t didShow) {
     if (!key.length || !channel.length || !message.length || !window) return;
-    DyyinLiveToastRequest *request=[DyyinLiveToastRequest new]; request.window=window;
+    DyyinLiveToastRequestV103 *request=[DyyinLiveToastRequestV103 new]; request.window=window;
     request.message=message; request.success=success; request.isCurrent=isCurrent; request.didShow=didShow;
     dispatch_block_t enqueue=^{
         if (!DyyinLiveToastValid(request)) return;
-        if (!DyyinLiveToastQueue) DyyinLiveToastQueue=[DyyinToastQueue new];
+        if (!DyyinLiveToastQueue) DyyinLiveToastQueue=[DyyinToastQueueV103 new];
         if ([DyyinLiveToastQueue enqueue:@{@"key":[channel stringByAppendingFormat:@"/%@",key],@"channel":channel,@"request":request}])
             DyyinPumpLiveToasts();
     };
@@ -441,7 +441,7 @@ void DyyinShowProgressToast(NSString *channel, NSString *token, NSString *messag
 void DyyinUpdateProgressToast(NSString *channel, NSString *token, NSString *message, double fraction) {
     if (!channel.length || !token.length || !message.length) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        DyyinToastCapsule *card=DyyinToasts[channel];
+        DyyinToastCapsuleV103 *card=DyyinToasts[channel];
         if (!card || ![DyyinProgressTokens[channel] isEqual:token] || ![card.progressToken isEqual:token] || card.progressFinished) return;
         if (!DyyinToastEnabledForChannel(card.preferenceChannel ?: channel, message)) {
             DyyinRemoveToast(channel, card); return;
@@ -470,7 +470,7 @@ void DyyinDismissProgressToast(NSString *channel, NSString *token) {
     if (!channel.length || !token.length) return;
     dispatch_async(dispatch_get_main_queue(), ^{
         if ([DyyinProgressTokens[channel] isEqual:token]) [DyyinProgressTokens removeObjectForKey:channel];
-        DyyinToastCapsule *card = DyyinToasts[channel];
+        DyyinToastCapsuleV103 *card = DyyinToasts[channel];
         if ([card.progressToken isEqual:token]) DyyinRemoveToast(channel,card);
     });
 }
@@ -486,7 +486,7 @@ void DyyinShowSpeedResultToast(BOOL locked, double rate) {
 void DyyinDismissSpeedToast(NSString *token) {
     if (!token.length) return;
     dispatch_async(dispatch_get_main_queue(), ^{
-        DyyinToastCapsule *card = DyyinToasts[@"playback"];
+        DyyinToastCapsuleV103 *card = DyyinToasts[@"playback"];
         if (![card.activityToken isEqual:token]) return;
         NSUInteger generation = ++card.generation;
         [UIView animateWithDuration:UIAccessibilityIsReduceMotionEnabled() ? 0 : .15 animations:^{

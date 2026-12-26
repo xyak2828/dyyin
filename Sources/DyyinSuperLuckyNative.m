@@ -432,7 +432,7 @@ static id SLNService(UIViewController *host,NSString *room,NSString *protocolNam
     }
     return nil;
 }
-@interface DyyinSLNativeCall : NSObject
+@interface DyyinSLNativeCallV103 : NSObject
 @property(nonatomic,weak) UIViewController *host;
 @property(nonatomic,copy) NSString *room;
 @property(nonatomic,copy) NSString *account;
@@ -442,7 +442,7 @@ static id SLNService(UIViewController *host,NSString *room,NSString *protocolNam
 @property(nonatomic) BOOL started;
 - (void)finish:(NSDictionary *)response error:(NSError *)error;
 @end
-@implementation DyyinSLNativeCall
+@implementation DyyinSLNativeCallV103
 - (void)finish:(NSDictionary *)response error:(NSError *)error {
     if(!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ [self finish:response error:error]; }); return; }
     if(self.finished) return; self.finished=YES;
@@ -451,8 +451,8 @@ static id SLNService(UIViewController *host,NSString *room,NSString *protocolNam
     if(callback) callback(response,SLNStartedError(error,self.started));
 }
 @end
-static DyyinSLNativeCall *SLNCall(UIViewController *host,NSString *room,DyyinSLNativeResponse completion) {
-    DyyinSLNativeCall *call=[DyyinSLNativeCall new]; call.host=host; call.room=room; call.account=DyyinCurrentAccountID(); call.response=completion;
+static DyyinSLNativeCallV103 *SLNCall(UIViewController *host,NSString *room,DyyinSLNativeResponse completion) {
+    DyyinSLNativeCallV103 *call=[DyyinSLNativeCallV103 new]; call.host=host; call.room=room; call.account=DyyinCurrentAccountID(); call.response=completion;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,20*NSEC_PER_SEC),dispatch_get_main_queue(),^{
         [call finish:nil error:SLNError(3,@"请求超时，等待核对参与结果")];
     });
@@ -471,7 +471,7 @@ NSDictionary *DyyinSLNativeTaskContext(UIViewController *host,NSString *room,NSS
 }
 BOOL DyyinSLNativeRequest(UIViewController *host,NSString *room,NSDictionary *seed,NSString *operation,NSDictionary *body,DyyinSLNativeResponse completion) {
     if(!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ if(completion) completion(nil,SLNStartedError(SLNError(1,@"原生调用必须在主线程开始"),NO)); }); return NO; }
-    DyyinSLNativeCall *call=SLNCall(host,room,completion);
+    DyyinSLNativeCallV103 *call=SLNCall(host,room,completion);
     if(!SLNCurrent(host,room,call.account)) { [call finish:nil error:SLNError(2,@"当前直播间暂不可参与")]; return NO; }
     NSDictionary *plan=SLNRequestPlan(room,seed,operation,body);
     if(!plan) { [call finish:nil error:SLNError(4,@"活动或任务参数不完整")]; return NO; }
@@ -527,7 +527,7 @@ static BOOL SLNEditing(UIView *view,NSUInteger *budget) {
 }
 BOOL DyyinSLNativeComment(UIViewController *host,NSString *room,NSString *text,DyyinSLNativeActionResponse completion) {
     if(!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ if(completion) completion(NO,SLNStartedError(SLNError(1,@"原生调用必须在主线程开始"),NO)); }); return NO; }
-    DyyinSLNativeCall *call=SLNCall(host,room,^(NSDictionary *result,NSError *error) { if(completion) completion([result[@"success"] boolValue] && !error,error); });
+    DyyinSLNativeCallV103 *call=SLNCall(host,room,^(NSDictionary *result,NSError *error) { if(completion) completion([result[@"success"] boolValue] && !error,error); });
     if(!SLNCurrent(host,room,call.account) || ![text isKindOfClass:NSString.class] || !text.length || text.length>500) {
         [call finish:nil error:SLNError(7,@"当前直播间或评论口令不可用")]; return NO;
     }

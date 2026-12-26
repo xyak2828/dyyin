@@ -15,7 +15,7 @@ BOOL DyyinUsageNoticeAccepted(void) {
     return accepted;
 }
 
-@interface DyyinUsageNoticeController : UIViewController {
+@interface DyyinUsageNoticeControllerV103 : UIViewController {
     DyyinUsageReadingClock _readingClock;
 }
 @property(nonatomic) BOOL requiresAcknowledgement;
@@ -28,7 +28,7 @@ BOOL DyyinUsageNoticeAccepted(void) {
 @property(nonatomic, strong) NSLayoutConstraint *bodyHeight;
 @end
 
-@implementation DyyinUsageNoticeController
+@implementation DyyinUsageNoticeControllerV103
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = DyyinInterfaceStyle();
@@ -224,7 +224,7 @@ BOOL DyyinUsageNoticeAccepted(void) {
 
 BOOL DyyinPresentUsageNotice(UIViewController *source, void (^completion)(BOOL accepted)) {
     if (!NSThread.isMainThread || !source.view.window || source.presentedViewController || source.isBeingDismissed || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return NO;
-    DyyinUsageNoticeController *notice = [DyyinUsageNoticeController new];
+    DyyinUsageNoticeControllerV103 *notice = [DyyinUsageNoticeControllerV103 new];
     notice.requiresAcknowledgement = !DyyinUsageNoticeAccepted();
     notice.completion = completion;
     notice.modalPresentationStyle = UIModalPresentationOverFullScreen;

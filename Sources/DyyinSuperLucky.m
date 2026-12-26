@@ -108,18 +108,18 @@ static BOOL DyyinSLPageMatchesHost(UIView *page,UIViewController *host,NSString 
     return NO;
 }
 
-@interface DyyinSLCoordinator : NSObject
+@interface DyyinSLCoordinatorV103 : NSObject
 @property(nonatomic,weak) UIViewController *host;
 @property(nonatomic,copy) NSString *room;
 @property(nonatomic,copy) NSString *account;
 @property(nonatomic) BOOL roomActive;
 @property(nonatomic,strong) NSTimer *timer;
 @property(nonatomic,strong) NSTimer *actionTimer;
-@property(nonatomic,strong) DyyinLiveFloatingButton *button;
-@property(nonatomic,weak) DyyinSLPanel *panel;
+@property(nonatomic,strong) DyyinLiveFloatingButtonV103 *button;
+@property(nonatomic,weak) DyyinSLPanelV103 *panel;
 @property(nonatomic,weak) UIView *entry;
 @property(nonatomic,weak) UIView *officialPage;
-@property(nonatomic,strong) DyyinSLAuto *automatic;
+@property(nonatomic,strong) DyyinSLAutoV103 *automatic;
 @property(nonatomic,copy) NSDictionary *groupState;
 - (NSDictionary *)displayState;
 @property(nonatomic,strong) NSMutableSet *automaticVisited;
@@ -143,10 +143,10 @@ static BOOL DyyinSLPageMatchesHost(UIView *page,UIViewController *host,NSString 
 - (void)publishStatus;
 @end
 
-@implementation DyyinSLCoordinator
+@implementation DyyinSLCoordinatorV103
 + (instancetype)shared { static id value; static dispatch_once_t once; dispatch_once(&once,^{ value=[self new]; }); return value; }
 - (instancetype)init {
-    if ((self=[super init])) { _automatic=[DyyinSLAuto new]; _automaticVisited=[NSMutableSet new]; _notices=[NSMutableOrderedSet new]; }
+    if ((self=[super init])) { _automatic=[DyyinSLAutoV103 new]; _automaticVisited=[NSMutableSet new]; _notices=[NSMutableOrderedSet new]; }
     return self;
 }
 - (NSDictionary *)displayState { return _groupState ?: _automatic.snapshot; }
@@ -199,7 +199,7 @@ static BOOL DyyinSLPageMatchesHost(UIView *page,UIViewController *host,NSString 
     if (delay>=1) return;
     __weak typeof(self) weakSelf=self;
     _actionTimer=[NSTimer timerWithTimeInterval:MAX(0.01,delay) repeats:NO block:^(NSTimer *timer) {
-        DyyinSLCoordinator *c=weakSelf;
+        DyyinSLCoordinatorV103 *c=weakSelf;
         if (!c || c.actionTimer!=timer) return;
         c.actionTimer=nil; [c tick];
     }];
@@ -229,7 +229,7 @@ static BOOL DyyinSLPageMatchesHost(UIView *page,UIViewController *host,NSString 
 
     __weak typeof(self) weakSelf=self;
     void (^complete)(NSDictionary *,NSError *)=^(NSDictionary *response,NSError *error) {
-        DyyinSLCoordinator *c=weakSelf; if (!c) return;
+        DyyinSLCoordinatorV103 *c=weakSelf; if (!c) return;
 
         BOOL current=[c canRun] && !DyyinLiveIdentityAutomaticActionsPaused() && !DyyinLiveIdentityBlocksAutomationForRoom(room) &&
             [room isEqual:c.room] && [account isEqual:c.account];
@@ -346,7 +346,7 @@ static BOOL DyyinSLPageMatchesHost(UIView *page,UIViewController *host,NSString 
         !DyyinLiveAssistantPresentationBlocksAutomation(_host) && !_panel.viewIfLoaded.window && (_entry || _officialPage || [[self displayState][@"detail"] isKindOfClass:NSDictionary.class]);
     if (!visible || !parent.window) { _button.hidden=YES; [_panel refresh]; return; }
     if (!_button) {
-        _button=[[DyyinLiveFloatingButton alloc] initWithFrame:CGRectMake(0,0,44,44)];
+        _button=[[DyyinLiveFloatingButtonV103 alloc] initWithFrame:CGRectMake(0,0,44,44)];
         _button.positionKey=@"superLucky.entryPosition"; _button.overlayRole=DyyinLiveOverlayRoleSuperLucky;
         [_button addTarget:self action:@selector(open) forControlEvents:UIControlEventTouchUpInside];
         _button.accessibilityHint=@"点按查看活动与参与条件；可拖动，直播空白处双指双击隐藏或显示";
@@ -396,12 +396,12 @@ static BOOL DyyinSLPageMatchesHost(UIView *page,UIViewController *host,NSString 
 
 void DyyinPresentSuperLucky(UIViewController *source) {
     if (!NSThread.isMainThread || !source) return;
-    DyyinSLCoordinator *c=DyyinSLCoordinator.shared;
+    DyyinSLCoordinatorV103 *c=DyyinSLCoordinatorV103.shared;
     if (c.panel.viewIfLoaded.window) return;
-    DyyinSLPanel *panel=[DyyinSLPanel new]; c.panel=panel; __weak DyyinSLPanel *weakPanel=panel;
-    NSString *room=[c.room copy], *account=[c.account copy]; __weak DyyinSLCoordinator *weakCoordinator=c;
+    DyyinSLPanelV103 *panel=[DyyinSLPanelV103 new]; c.panel=panel; __weak DyyinSLPanelV103 *weakPanel=panel;
+    NSString *room=[c.room copy], *account=[c.account copy]; __weak DyyinSLCoordinatorV103 *weakCoordinator=c;
     panel.snapshotProvider=^NSDictionary *{
-        DyyinSLCoordinator *current=weakCoordinator;
+        DyyinSLCoordinatorV103 *current=weakCoordinator;
         BOOL bound=[room isEqual:current.room] && [account isEqual:current.account] &&
             [account isEqual:DyyinCurrentAccountID() ?: @""] && [room isEqual:DyyinLiveContextRoomID(current.host)];
         NSDictionary *state=bound ? [current displayState] : @{};
@@ -438,15 +438,15 @@ static BOOL DyyinSLSignature(Class cls,SEL selector,NSString *result,NSArray<NSS
 }
 static IMP DyyinSLOrigAppear,DyyinSLOrigActive,DyyinSLOrigResign,DyyinSLOrigLeave;
 static void DyyinSLAppeared(id host,SEL selector,BOOL animated) {
-    ((void(*)(id,SEL,BOOL))DyyinSLOrigAppear)(host,selector,animated); [DyyinSLCoordinator.shared activate:host];
+    ((void(*)(id,SEL,BOOL))DyyinSLOrigAppear)(host,selector,animated); [DyyinSLCoordinatorV103.shared activate:host];
 }
 static void DyyinSLActive(id host,SEL selector,id room) {
-    ((void(*)(id,SEL,id))DyyinSLOrigActive)(host,selector,room); [DyyinSLCoordinator.shared activate:host];
+    ((void(*)(id,SEL,id))DyyinSLOrigActive)(host,selector,room); [DyyinSLCoordinatorV103.shared activate:host];
 }
 static void DyyinSLResign(id host,SEL selector,id room) {
-    [DyyinSLCoordinator.shared resign:host]; ((void(*)(id,SEL,id))DyyinSLOrigResign)(host,selector,room);
+    [DyyinSLCoordinatorV103.shared resign:host]; ((void(*)(id,SEL,id))DyyinSLOrigResign)(host,selector,room);
 }
-static void DyyinSLLeave(id host,SEL selector) { [DyyinSLCoordinator.shared leave:host]; ((void(*)(id,SEL))DyyinSLOrigLeave)(host,selector); }
+static void DyyinSLLeave(id host,SEL selector) { [DyyinSLCoordinatorV103.shared leave:host]; ((void(*)(id,SEL))DyyinSLOrigLeave)(host,selector); }
 static void DyyinSLHook(NSString *clsName,NSString *method,NSString *result,NSArray *args,IMP hook,IMP *original) {
     if (*original) return;
     Class cls=NSClassFromString(clsName); SEL sel=NSSelectorFromString(method);
@@ -463,9 +463,9 @@ void DyyinInstallSuperLuckyHooks(void) {
     static dispatch_once_t once; dispatch_once(&once,^{
         NSNotificationCenter *nc=NSNotificationCenter.defaultCenter;
         [nc addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note){
-            [DyyinSLCoordinator.shared pauseAutomatic]; DyyinSLCoordinator.shared.button.hidden=YES;
+            [DyyinSLCoordinatorV103.shared pauseAutomatic]; DyyinSLCoordinatorV103.shared.button.hidden=YES;
         }];
         for (NSNotificationName name in @[DyyinPreferencesChangedNotification,DyyinLiveOverlaysVisibilityDidChangeNotification,UIApplicationDidBecomeActiveNotification])
-            [nc addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note){ [DyyinSLCoordinator.shared tick]; }];
+            [nc addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note){ [DyyinSLCoordinatorV103.shared tick]; }];
     });
 }

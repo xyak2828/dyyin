@@ -48,7 +48,7 @@ static NSData *SAAlbumBytes(NSDictionary *entry) {
     if (decoded) CGImageRelease(decoded); CFRelease(source); return ok ? jpeg : nil;
 }
 static NSMutableDictionary *SASaves;
-@interface DyyinShareAvatarLoad () <NSURLSessionDownloadDelegate>
+@interface DyyinShareAvatarLoadV103 () <NSURLSessionDownloadDelegate>
 @property(nonatomic,copy) NSArray<NSString *> *urls;
 @property(nonatomic,copy) NSString *key,*token;
 @property(nonatomic,weak) UIImageView *imageView;
@@ -64,16 +64,16 @@ static NSMutableDictionary *SASaves;
 - (void)finish:(NSString *)message success:(BOOL)success;
 - (void)consume:(NSDictionary *)entry;
 @end
-@implementation DyyinShareAvatarLoad
+@implementation DyyinShareAvatarLoadV103
 + (instancetype)preview:(NSDictionary *)result imageView:(UIImageView *)imageView {
-    DyyinShareAvatarLoad *load=[self new]; load.urls=DyyinShareParserAvatarURLs(result,NO); load.imageView=imageView;
+    DyyinShareAvatarLoadV103 *load=[self new]; load.urls=DyyinShareParserAvatarURLs(result,NO); load.imageView=imageView;
     [load startResult:result]; return load;
 }
 - (void)startResult:(NSDictionary *)result {
     self.profilePending=YES;
     __weak typeof(self) weak=self;
     self.sourceCancel=DyyinShareAvatarResolve(result,^(NSDictionary *resolved) {
-        DyyinShareAvatarLoad *load=weak; if (!load || load.finished) return;
+        DyyinShareAvatarLoadV103 *load=weak; if (!load || load.finished) return;
         load.profilePending=NO; load.sourceCancel=nil;
         NSArray *urls=DyyinShareParserAvatarURLs(resolved,YES);
         if ([urls isEqual:load.urls]) {
@@ -85,7 +85,7 @@ static NSMutableDictionary *SASaves;
 
     if (!self.saving) [self next];
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,18*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinShareAvatarLoad *load=weak;if(!load || load.finished || load.committing)return;
+        DyyinShareAvatarLoadV103 *load=weak;if(!load || load.finished || load.committing)return;
         load.profilePending=NO; if(load.sourceCancel)load.sourceCancel();load.sourceCancel=nil;
         [load closeSession];load.serial++;[load useBest];
     });
@@ -141,7 +141,7 @@ static NSMutableDictionary *SASaves;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{
         NSDictionary *entry=SADecode(bytes);
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinShareAvatarLoad *load=weak; if (!load || load.finished || load.serial!=ticket) return;
+            DyyinShareAvatarLoadV103 *load=weak; if (!load || load.finished || load.serial!=ticket) return;
             load.decoding=NO;
             if (entry) { [SACache() setObject:entry forKey:url cost:bytes.length+192*192*4]; [load consume:entry]; }
             else [load next];
@@ -190,13 +190,13 @@ void DyyinShareAvatarSave(NSDictionary *result) {
     if (!urls.count) { DyyinShowToast(@"share.avatar",@"未取得有效的作者头像",NO,NO); return; }
     if (SASaves.count) { DyyinShowToast(@"share.avatar.busy",@"头像正在保存，请稍候",NO,NO); return; }
     if (!SASaves) SASaves=[NSMutableDictionary new];
-    DyyinShareAvatarLoad *load=[DyyinShareAvatarLoad new]; load.saving=YES; load.urls=urls;
+    DyyinShareAvatarLoadV103 *load=[DyyinShareAvatarLoadV103 new]; load.saving=YES; load.urls=urls;
     load.key=urls.firstObject; load.token=NSUUID.UUID.UUIDString; SASaves[load.key]=load;
-    __weak DyyinShareAvatarLoad *weak=load;
+    __weak DyyinShareAvatarLoadV103 *weak=load;
     DyyinBeginProgressToast(@"share.avatar",load.token,@"正在准备保存作者头像…",^{ [weak cancel]; });
     [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:^(PHAuthorizationStatus status) {
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinShareAvatarLoad *current=weak; if (!current || current.finished) return;
+            DyyinShareAvatarLoadV103 *current=weak; if (!current || current.finished) return;
             if (status==PHAuthorizationStatusAuthorized || status==PHAuthorizationStatusLimited) [current startResult:result];
             else [current finish:@"请允许添加照片后，再点按头像保存" success:NO];
         });

@@ -146,7 +146,7 @@ static id SLOHit(id listener,UIView *view,CGPoint point,UIView *entry) {
     CGPoint local=[view convertPoint:point toView:root]; if (!CGRectContainsPoint(root.bounds,local)) return nil;
     return ((id(*)(id,SEL,CGPoint,id))objc_msgSend)(handler,NSSelectorFromString(@"hitTestInner:withEvent:"),local,nil);
 }
-@interface DyyinSLOTarget : NSObject
+@interface DyyinSLOTargetV103 : NSObject
 @property(nonatomic,strong) UIControl *control;
 @property(nonatomic,strong) id listener, leaf, marker;
 @property(nonatomic,strong) UIView *view;
@@ -155,7 +155,7 @@ static id SLOHit(id listener,UIView *view,CGPoint point,UIView *entry) {
 @property(nonatomic) CGPoint point;
 @property(nonatomic) UIControlEvents controlEvent;
 @end
-@implementation DyyinSLOTarget
+@implementation DyyinSLOTargetV103
 @end
 static BOOL SLOControlActions(UIControl *control,UIControlEvents event) {
     if (!control.enabled || !(control.allControlEvents&event)) return NO;
@@ -179,7 +179,7 @@ static NSArray *SLOTargets(UIView *entry,NSString *label) {
             UIControlEvents event=SLOControlActions(control,UIControlEventTouchUpInside) ? UIControlEventTouchUpInside :
                 SLOControlActions(control,UIControlEventPrimaryActionTriggered) ? UIControlEventPrimaryActionTriggered : 0;
             if (event && ![seen containsObject:control]) {
-                [seen addObject:control]; DyyinSLOTarget *target=[DyyinSLOTarget new]; target.control=control; target.controlEvent=event;
+                [seen addObject:control]; DyyinSLOTargetV103 *target=[DyyinSLOTargetV103 new]; target.control=control; target.controlEvent=event;
                 target.view=control; target.marker=view; target.point=CGPointMake(CGRectGetMidX(control.bounds),CGRectGetMidY(control.bounds)); [targets addObject:target];
             }
             break;
@@ -203,18 +203,18 @@ static NSArray *SLOTargets(UIView *entry,NSString *label) {
                 CGPoint center=CGPointMake(CGRectGetMidX(markerView.bounds),CGRectGetMidY(markerView.bounds));
                 CGPoint point=[markerView convertPoint:center toView:view]; id leaf=SLOHit(listener,view,point,entry);
                 if (SLOReceiver(leaf,event,nodes)!=listener) break;
-                [seen addObject:listener]; DyyinSLOTarget *target=[DyyinSLOTarget new]; target.listener=listener; target.leaf=leaf;
+                [seen addObject:listener]; DyyinSLOTargetV103 *target=[DyyinSLOTargetV103 new]; target.listener=listener; target.leaf=leaf;
                 target.marker=node; target.view=view; target.point=point; target.event=event; target.nodes=nodes; [targets addObject:target]; break;
             }
         }
     }
     return targets;
 }
-@protocol DyyinSLOTouchInitializing <NSObject>
+@protocol DyyinSLOTouchInitializingV103 <NSObject>
 - (instancetype)initWithName:(NSString *)name targetTag:(long long)tag;
 - (instancetype)initWithName:(NSString *)name targetTag:(long long)tag clientPoint:(CGPoint)client pagePoint:(CGPoint)page viewPoint:(CGPoint)view;
 @end
-static BOOL SLOStillTarget(DyyinSLOTarget *target,UIView *entry,NSString *label) {
+static BOOL SLOStillTarget(DyyinSLOTargetV103 *target,UIView *entry,NSString *label) {
     id hit=SLOHit(target.listener,target.view,target.point,entry);
     return hit && hit==target.leaf && SLOReceiver(hit,target.event,target.nodes)==target.listener &&
         [SLOEvent(target.listener) isEqual:target.event] && SLONodeMatches(target.marker,label);
@@ -226,7 +226,7 @@ static BOOL SLODeliveryContext(UIView *entry,UIViewController *host,NSString *ro
         host.viewIfLoaded.window && entry.window.windowScene==host.viewIfLoaded.window.windowScene &&
         [room isEqual:DyyinLiveContextRoomID(host)] && SLOVisible(entry,entry);
 }
-static BOOL SLODeliver(DyyinSLOTarget *target,UIView *entry,UIViewController *host,NSString *room,NSString *label) {
+static BOOL SLODeliver(DyyinSLOTargetV103 *target,UIView *entry,UIViewController *host,NSString *room,NSString *label) {
     if (!SLODeliveryContext(entry,host,room,label) || !SLOVisible(target.view,entry)) return NO;
     CGPoint client=[target.view convertPoint:target.point toView:entry.window];
     UIView *physical=[entry.window hitTest:client withEvent:nil];
@@ -245,9 +245,9 @@ static BOOL SLODeliver(DyyinSLOTarget *target,UIView *entry,UIViewController *ho
     BOOL points=SLOClassCan(eventClass,@"initWithName:targetTag:clientPoint:pagePoint:viewPoint:",@"@",@[@"@",@"q",@"CGPoint",@"CGPoint",@"CGPoint"]);
     if (!points && !SLOClassCan(eventClass,@"initWithName:targetTag:",@"@",@[@"@",@"q"])) return NO;
     long long tag=((long long(*)(id,SEL))objc_msgSend)(target.leaf,NSSelectorFromString(@"signature"));
-    id event=points ? [(id<DyyinSLOTouchInitializing>)[eventClass alloc] initWithName:target.event targetTag:tag clientPoint:client
+    id event=points ? [(id<DyyinSLOTouchInitializingV103>)[eventClass alloc] initWithName:target.event targetTag:tag clientPoint:client
         pagePoint:[target.view convertPoint:target.point toView:root] viewPoint:[target.view convertPoint:target.point toView:leafView]] :
-        [(id<DyyinSLOTouchInitializing>)[eventClass alloc] initWithName:target.event targetTag:tag];
+        [(id<DyyinSLOTouchInitializingV103>)[eventClass alloc] initWithName:target.event targetTag:tag];
     if (!SLOCan(event,@"setEventTarget:",@"v",@[@"@"]) || !SLOCan(event,@"setTimestamp:",@"v",@[@"d"])) return NO;
     ((void(*)(id,SEL,id))objc_msgSend)(event,NSSelectorFromString(@"setEventTarget:"),target.leaf);
     ((void(*)(id,SEL,double))objc_msgSend)(event,NSSelectorFromString(@"setTimestamp:"),NSDate.date.timeIntervalSince1970);

@@ -8,9 +8,9 @@
 #import <AudioToolbox/AudioToolbox.h>
 
 static NSMutableDictionary *DyyinShareDownloads;
-@interface DyyinShareDownloadJob : NSObject
+@interface DyyinShareDownloadJobV103 : NSObject
 @property(nonatomic,copy) NSString *key,*channel,*token;
-@property(nonatomic,strong) DyyinShareMediaSaver *media;
+@property(nonatomic,strong) DyyinShareMediaSaverV103 *media;
 @property(nonatomic,strong) NSURLSession *session;
 @property(nonatomic,strong) NSURLSessionDownloadTask *download;
 @property(nonatomic,strong) NSURL *directory,*file;
@@ -19,7 +19,7 @@ static NSMutableDictionary *DyyinShareDownloads;
 - (void)cancel;
 - (void)presentExport;
 @end
-@implementation DyyinShareDownloadJob
+@implementation DyyinShareDownloadJobV103
 - (void)releaseJob {
     [NSNotificationCenter.defaultCenter removeObserver:self];
     [self.session finishTasksAndInvalidate]; self.session=nil; self.download=nil; self.media=nil;
@@ -37,13 +37,13 @@ static NSMutableDictionary *DyyinShareDownloads;
     NSUInteger total=indexes ? indexes.count : DyyinShareParserMediaItems(result).count;
     __weak typeof(self) weakSelf=self;
     DyyinBeginProgressToast(self.channel,self.token,[NSString stringWithFormat:@"正在下载 · %lu 项",(unsigned long)total],^{ [weakSelf cancel]; });
-    self.media=[DyyinShareMediaSaver saveResult:result indexes:indexes progress:^(NSUInteger completed,NSUInteger count,NSString *phase,double fraction) {
-        DyyinShareDownloadJob *job=weakSelf; if (!job || job.finished) return;
+    self.media=[DyyinShareMediaSaverV103 saveResult:result indexes:indexes progress:^(NSUInteger completed,NSUInteger count,NSString *phase,double fraction) {
+        DyyinShareDownloadJobV103 *job=weakSelf; if (!job || job.finished) return;
         NSString *message=phase.length ? phase : [NSString stringWithFormat:@"正在保存到相册 · %lu/%lu 项",(unsigned long)completed+1,(unsigned long)count];
         if (fraction>=0) DyyinUpdateProgressToast(job.channel,job.token,message,fraction);
         else DyyinShowProgressToast(job.channel,job.token,message,^{ [weakSelf cancel]; });
     } completion:^(NSDictionary *summary) {
-        DyyinShareDownloadJob *job=weakSelf; if (!job || job.finished) return;
+        DyyinShareDownloadJobV103 *job=weakSelf; if (!job || job.finished) return;
         job.finished=YES;
         NSUInteger saved=[summary[@"saved"] unsignedIntegerValue],failed=[summary[@"failed"] unsignedIntegerValue];
         BOOL cancelled=[summary[@"cancelled"] boolValue];
@@ -97,7 +97,7 @@ static NSMutableDictionary *DyyinShareDownloads;
             }
         }
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinShareDownloadJob *job=weakSelf; if (!job) return;
+            DyyinShareDownloadJobV103 *job=weakSelf; if (!job) return;
             if (job.cancelled) { [job musicFailed:@"背景音乐下载已停止"]; return; }
             if (!valid || fileError || !mp3) {
                 [job musicFailed:fileError.localizedDescription ?: (valid ? @"音乐源未返回有效 MP3 文件，请重新解析后重试" : @"背景音乐下载失败，请重新解析后重试")]; return;
@@ -123,7 +123,7 @@ static NSMutableDictionary *DyyinShareDownloads;
             self.exportRetryScheduled=YES;
             __weak typeof(self) weakSelf=self;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-                DyyinShareDownloadJob *job=weakSelf;
+                DyyinShareDownloadJobV103 *job=weakSelf;
                 job.exportRetryScheduled=NO; [job presentExport];
             });
         }
@@ -134,18 +134,18 @@ static NSMutableDictionary *DyyinShareDownloads;
     activity.overrideUserInterfaceStyle=DyyinInterfaceStyle();
     __weak typeof(self) weakSelf=self;
     activity.completionWithItemsHandler=^(__unused UIActivityType type,__unused BOOL completed,__unused NSArray *items,__unused NSError *error) {
-        DyyinShareDownloadJob *job=weakSelf; job.finished=YES; [job releaseJob];
+        DyyinShareDownloadJobV103 *job=weakSelf; job.finished=YES; [job releaseJob];
     };
     activity.popoverPresentationController.sourceView=host.view;
     activity.popoverPresentationController.sourceRect=CGRectMake(CGRectGetMidX(host.view.bounds),CGRectGetMidY(host.view.bounds),1,1);
     [host presentViewController:activity animated:YES completion:nil];
 }
 @end
-static DyyinShareDownloadJob *DyyinShareCreateJob(NSString *key) {
+static DyyinShareDownloadJobV103 *DyyinShareCreateJob(NSString *key) {
     NSCAssert(NSThread.isMainThread,@"Downloads start on main queue");
     if (!DyyinShareDownloads) DyyinShareDownloads=[NSMutableDictionary new];
     if (DyyinShareDownloads[key]) { DyyinToast(@"该文件正在下载或等待保存"); return nil; }
-    DyyinShareDownloadJob *job=[DyyinShareDownloadJob new]; job.key=key; job.token=NSUUID.UUID.UUIDString;
+    DyyinShareDownloadJobV103 *job=[DyyinShareDownloadJobV103 new]; job.key=key; job.token=NSUUID.UUID.UUIDString;
     job.channel=[@"share.download." stringByAppendingString:job.token]; DyyinShareDownloads[key]=job;
     return job;
 }
@@ -158,13 +158,13 @@ BOOL DyyinShareDownloadMedia(NSDictionary *result,NSIndexSet *indexes) {
     [indexes enumerateIndexesUsingBlock:^(NSUInteger index,BOOL *stop) { [selected addObject:[NSString stringWithFormat:@"%lu",(unsigned long)index]]; }];
     NSString *selection=indexes ? [selected componentsJoinedByString:@","] : @"all";
     NSString *key=[NSString stringWithFormat:@"media:%@:%@",result[@"source"] ?: items.firstObject[@"videoURL"] ?: @"",selection];
-    DyyinShareDownloadJob *job=DyyinShareCreateJob(key); if (!job) return NO;
+    DyyinShareDownloadJobV103 *job=DyyinShareCreateJob(key); if (!job) return NO;
     [job beginMedia:[result copy] indexes:[indexes copy]]; return YES;
 }
 BOOL DyyinShareDownloadMusic(NSDictionary *result) {
     NSString *value=[result[@"music"] isKindOfClass:NSString.class] ? result[@"music"] : @"";
     NSURL *url=[NSURL URLWithString:value];
     if (!url.host.length || ![@[@"http",@"https"] containsObject:url.scheme.lowercaseString]) { DyyinToast(@"未取得有效的背景音乐链接"); return NO; }
-    DyyinShareDownloadJob *job=DyyinShareCreateJob([@"music:" stringByAppendingString:value]); if (!job) return NO;
+    DyyinShareDownloadJobV103 *job=DyyinShareCreateJob([@"music:" stringByAppendingString:value]); if (!job) return NO;
     [job beginMusic:[result copy]]; return YES;
 }

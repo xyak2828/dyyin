@@ -29,7 +29,7 @@ static NSDictionary *SLADetail(NSDictionary *response) {
         [detail setObject:[response objectForKey:@"server_time"] forKey:@"server_time"];
     return detail;
 }
-@implementation DyyinSLAuto
+@implementation DyyinSLAutoV103
 @synthesize timing=_timing, operationDelay=_operationDelay, nextWakeTime=_nextWakeTime;
 - (instancetype)init {
     if ((self=[super init])) { _records=[NSMutableDictionary new]; _order=[NSMutableArray new]; }

@@ -65,10 +65,10 @@ static NSString *DyyinBuildTimeLabel(void) {
     NSDateFormatter *formatter = [NSDateFormatter new];
     formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     formatter.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:8 * 60 * 60];
-    BOOL seconds=DyyinBuildTime.length==19;
+    BOOL seconds=DyyinBuildTimeV103.length==19;
     formatter.dateFormat = seconds ? @"yyyy-MM-dd HH:mm:ss" : @"yyyy-MM-dd HH:mm";
-    NSDate *date = [formatter dateFromString:DyyinBuildTime];
-    if (!date) return DyyinBuildTime;
+    NSDate *date = [formatter dateFromString:DyyinBuildTimeV103];
+    if (!date) return DyyinBuildTimeV103;
     formatter.dateFormat = seconds ? @"yyyy年M月d日 HH:mm:ss" : @"yyyy年M月d日 HH:mm";
     return [[formatter stringFromDate:date] stringByAppendingString:@"（UTC+8）"];
 }
@@ -166,9 +166,9 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     [cache setObject:image forKey:key];
     return image;
 }
-@interface DyyinUIGradientCard : UIView
+@interface DyyinUIGradientCardV103 : UIView
 @end
-@implementation DyyinUIGradientCard {
+@implementation DyyinUIGradientCardV103 {
     CAGradientLayer *_gradient;
     CAShapeLayer *_glow;
 }
@@ -217,14 +217,14 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 }
 @end
 
-@interface DyyinSliderCell : UITableViewCell
+@interface DyyinSliderCellV103 : UITableViewCell
 @property(nonatomic, strong) UILabel *name;
 @property(nonatomic, strong) UILabel *valueLabel;
 @property(nonatomic, strong) UISlider *slider;
 @property(nonatomic, copy) NSString *preferenceKey;
 @property(nonatomic, copy) NSString *unit;
 @end
-@implementation DyyinSliderCell
+@implementation DyyinSliderCellV103
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil])) {
         self.backgroundColor = DyyinCardBackground(); self.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -275,14 +275,14 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 }
 @end
 
-@interface DyyinCommentSampleEditor : UIViewController
+@interface DyyinCommentSampleEditorV103 : UIViewController
 @property(nonatomic,copy) NSString *initialSample;
 @property(nonatomic,strong) UITextField *input;
 @property(nonatomic,strong) UILabel *result;
 @property(nonatomic,strong) UILabel *issue;
 @end
 
-@implementation DyyinCommentSampleEditor
+@implementation DyyinCommentSampleEditorV103
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title=@"编辑示例";
@@ -333,7 +333,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 }
 @end
 
-@interface DyyinSettingsViewController : UITableViewController <UIColorPickerViewControllerDelegate, UISearchBarDelegate>
+@interface DyyinSettingsViewControllerV103 : UITableViewController <UIColorPickerViewControllerDelegate, UISearchBarDelegate>
 @property(nonatomic, copy) NSString *page;
 @property(nonatomic,strong) UISearchBar *featureSearch;
 @property(nonatomic) BOOL giftRefreshQueued;
@@ -375,7 +375,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 @property(nonatomic) BOOL relayLoading;
 @property(nonatomic) NSUInteger relayRequest;
 @end
-@implementation DyyinSettingsViewController
+@implementation DyyinSettingsViewControllerV103
 - (instancetype)initWithPage:(NSString *)page {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) self.page = page;
     return self;
@@ -396,7 +396,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     NSUInteger selection=++self.entryIconSelection;
     __weak typeof(self) weakSelf=self;
     self.entryIconLoading=DyyinPickLiveEntryIcon(self,fromFiles,^(NSString *icon,NSString *message) {
-        DyyinSettingsViewController *page=weakSelf;
+        DyyinSettingsViewControllerV103 *page=weakSelf;
         if (!page || page.entryIconSelection!=selection) { DyyinDiscardLiveEntryAsset(icon); return; }
         page.entryIconLoading=NO;
         if (icon) {
@@ -424,7 +424,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     self.tableView.separatorColor = DyyinUIHairline();
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
     self.tableView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentAutomatic;
-    if (@available(iOS 15.0, *)) self.tableView.sectionHeaderTopPadding = 16;
+    if (DyyinOSAtLeast(15)) self.tableView.sectionHeaderTopPadding = 16;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(preferencesChanged:) name:DyyinPreferencesChangedNotification object:nil];
     if ([self.page isEqual:@"aiComment"] || [self.page isEqual:@"aiComment.models"])
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(relayConfigurationChanged:) name:DyyinPreferencesChangedNotification object:nil];
@@ -473,7 +473,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     self.usageNoticeVisible = YES;
     __weak typeof(self) weakSelf = self;
     BOOL presented = DyyinPresentUsageNotice(self, ^(BOOL accepted) {
-        DyyinSettingsViewController *self = weakSelf;
+        DyyinSettingsViewControllerV103 *self = weakSelf;
         if (!self) return;
         self.usageNoticeVisible = NO;
         self.tableView.userInteractionEnabled = accepted;
@@ -517,8 +517,8 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     for (NSDictionary *section in self.sections) for (NSDictionary *row in section[@"rows"]) {
         if (![row[@"kind"] isEqual:@"slider"] || ![row[@"key"] isEqual:key]) continue;
         for (UITableViewCell *visible in self.tableView.visibleCells) {
-            if (![visible isKindOfClass:DyyinSliderCell.class]) continue;
-            DyyinSliderCell *cell=(DyyinSliderCell *)visible;
+            if (![visible isKindOfClass:DyyinSliderCellV103.class]) continue;
+            DyyinSliderCellV103 *cell=(DyyinSliderCellV103 *)visible;
             if (![cell.preferenceKey isEqual:key] || cell.slider.tracking) continue;
             cell.slider.value=DyyinNumber(key); [cell updateValue];
         }
@@ -614,7 +614,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     [self refresh];
     __weak typeof(self) weakSelf = self;
     DyyinFansCheckinRefreshRoster(account, generation, ^(BOOL complete, NSString *message) {
-        DyyinSettingsViewController *page = weakSelf;
+        DyyinSettingsViewControllerV103 *page = weakSelf;
         if (!page || page.fansRosterRequest != request) return;
         page.fansRosterLoading = NO;
         if (![page.fansCheckinAccount isEqual:account] || page.fansCheckinGeneration != generation || !DyyinAccountScopeMatches(account, generation)) {
@@ -1482,14 +1482,29 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         self.title = @"更新日志";
         self.sections = @[
             DyyinSection(@"", @"", @[
-                DyyinRow(@"暂无更新日志", @"", @"info", @"changes.empty", @"clock.arrow.circlepath")])
+                DyyinRow(@"1.1.4 · 2026-12-25", @"修查出来卡一下+首查再提速：首屏/分页行模型构建、真名合并、入池全移后台串行队列，主线程只露行更新状态；首屏分批上屏（先30行、每帧续露60行）cell/头像/徽章不挤同一帧；内嵌徽章后台预解码缓存、头像缩略图降采样；断点/缓存清洗序列化落盘全后台，历史索引与昵称/身份缓存跨查询复用不重读重建，索引预建中合并不再现建阻塞；native分页1.5→1.2秒/页、首屏后首翻只等0.3秒；诊断新增分段计时（解析/homepage/探针/首屏/extract/merge/UI/主线程最长阻塞，带目标值）。web节奏与风控即停不变。", @"info", @"changes.20261225.cookie15", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.1.3 · 2026-12-25", @"查询提速（重点首查）：历史真名索引查询一开始后台预建、与解析/homepage/探针并行，首屏先显示后回填（索引未就绪不现建阻塞，就绪自动套池）；sec已齐时homepage与名册探针并行发，断点命中立即显示；分页不等合并完，native分页间隔3秒→1.5秒、每轮500→1000位暂停，状态行显示位/分钟与新节奏预计时间；真名合并分页只合本页新行、UI批量刷可见行、断点与缓存落盘节流后台写。web节奏与风控即停不变。", @"info", @"changes.20261225.cookie14", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.1.2 · 2026-12-25", @"修名单列表只显示几行下面大片空白滑不到后面成员：行高改按可见行数确定性计算（原自动行高估算118与实际约185差太多，几百行contentSize失真）；分页追加改insertRows不再reloadData（保滚动位置不跳顶不空白，同行数只刷可见行）；表头高度按内容自适应（原固定500状态行下留大片空白）；诊断新增列表UI行（members/table行数/可见行/contentSize/offset）。请求逻辑节奏不变。", @"info", @"changes.20261225.cookie13", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.1.1 · 2026-12-25", @"修名册翻页停在首屏98位：服务端首屏返回98行不满100被误判接口截断/翻页结束，现不满100继续慢速翻页（页间约3秒、每轮500位暂停、offset按实际行数推进），has_more未下发不判终，空页/连续重复页/达总人数才停，真截断才明示；web冷却不拦native分页与状态行继续；旧断点误判截断自动复活可续拉；风控码立即停保存断点不连撞。", @"info", @"changes.20261225.cookie12", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.1.0 · 2026-12-25", @"一次修全解析被web冷却堵死：删native profile/other unique_id错参数白打路，解析链改缓存→web抖音号直查单次探活（冷却中也发这一次，成功清冷却、风控码才续）→native搜索→sec补uid，总≤3请求；冷却审计修复：外部状态不刷新延长、残留冷却封顶600秒、页面诊断显示真实剩余秒数，冷却只拦名册web兜底/批量；err2顶层user深层提取号/uid/sec精确采用；native搜索合并manager.userArray（回调空数组不等于无结果）；被冷却挡住明说不是查无此人。名册native -11001后web仍只兜底一次、冷却不连撞。", @"info", @"changes.20261225.cookie11", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.9 · 2026-12-25", @"修native名册err-11001：名册参数恢复资料/旧版成功形态（anchor_id+sec_anchor_id+source/type/offset/count），不再多带club_id/room_id（那是member/list参数，多带疑似被拒）；缓存缺sec时从homepage主播容器补齐；club_id深层提取扩键（仅检测用）；web冷却残留时native被拒单次即停、页面明说等冷却后重试走web兜底一次，双通道各试一次仍被拒不再连撞备用探针；探针诊断加参数有无清单（只尾号）。", @"info", @"changes.20261225.cookie10", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.8 · 2026-12-25", @"修解析拿到人却没uid：号字段任一精确相等即命中（unique_id/display_id/short_id/special_id等+深层容器），uid多字段深层提取（user_id/anchor_id/id_str等）；唯一候选号精确匹配直接采用，有sec无uid用profile/other sec_user_id补查1次拿uid（native优先，解析总请求≤4，风控即停）；err2写明是profile/other参数不支持unique_id（要sec_user_id）；解析诊断逐路显示号字段名/uid有无尾号/sec有无。", @"info", @"changes.20261225.cookie9", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.7 · 2026-12-25", @"合入旧版脱敏修复包可取项：status=8 改软拒绝（单次只记诊断、连续3次才120秒短冷却，旧误判冷却自动清除，限流/验证码/401/403仍立即停）；打码判定扩充×/圆点/省略号/已隐藏/匿名/神秘人/未公开/连续xxxx防假名入池；用户资料深层提取限深4层、profile多容器解包且sec精确对号防串号；诊断新增脱敏判因（按来源计数+结论，只计数不记原值）；profile回填并发1、间隔1.5秒。保持native优先老打法。", @"info", @"changes.20261225.cookie8", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.6 · 2026-12-25", @"恢复旧版不风控打法：查主播粉丝团名册 native 优先（走抖音自身网络栈与登陆态），web 仅在 native 被拒时兜底一次；web 进房/t0 探针移出自动链，名册翻页放慢到页间约3秒，减少请求密度防风控。", @"info", @"changes.20261225.cookie7", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.5 · 2026-12-25", @"查主播粉丝团用满登陆态：抖音自身请求捕获头新鲜时优先、过期回退存储Cookie，诊断逐条标通道与登陆键有无/缺失；徽章图不带登陆态。主播解析多路兜底：缓存→native资料→web抖音号直查→native搜索，最多3次请求，风控立即停，失败分类细化（风控/登录/查无此人/网络/取消）。按粉丝团原理资料补：指纹头与UA自洽、静默降级判定（昵称非空率）、断点存club_id与末行标识、ttwid诊断、检测对照live名册与在线观众接口。恢复旧版不风控节奏：名册native优先慢翻（页间约3秒），web进房/t0探针移出自动链，web仅native被拒时兜底一次，native风控不切web连撞。", @"info", @"changes.20261225.cookie6", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.4 · 2026-12-25", @"查主播粉丝团：Cookie按域名发送、风控/验证码停机更保守、搜索与深挖止损、头像缓存匹配增强；全部/点亮可选，名册断点续拉、进度显示与CSV/JSON导出。", @"info", @"changes.20261225.cookie5", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.3 · 2026-12-25", @"全插件类名改唯一名，彻底绕开自签包内嵌旧版副本影子；启动自证记录插件加载路径与份数。自签安装请删掉包内旧 dyyin dylib、只留新版一份再重签。", @"info", @"changes.20261225.cookie4", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.2 · 2026-12-25", @"粉丝团链路改唯一类名绕旧副本影子，诊断显示构建标识与插件加载路径；接口检测新增资料接口兜底（名册变体/粉丝团info/房管/专属会员/消费等级等），移除已确认404探针。", @"info", @"changes.20261225.cookie3", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0.1 · 2026-12-25", @"修复账号 Cookie 读取不到的问题，接口检测显示 Cookie 来源与构建标识。", @"info", @"changes.20261225.cookie2", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0 · 2026-12-25", @"查主播粉丝团 Web 通道改用账号登录 Cookie，修复成员名单查不到的问题。", @"info", @"changes.20261225.cookie", @"clock.arrow.circlepath"),
+                DyyinRow(@"1.0 · 2026-12-25", @"修复点开「抖音功能优化」设置入口闪退的问题。", @"info", @"changes.20261225", @"clock.arrow.circlepath")])
         ];
     } else {
         self.title = @"关于插件";
         self.sections = @[
             DyyinSection(@"版本信息", @"", @[
                 DyyinRow(@"插件名称", @"抖音功能优化", @"info", @"pluginName", @"app.badge"),
-                DyyinRow(@"版本号", DyyinVersion, @"info", @"pluginVersion", @"number.circle"),
+                DyyinRow(@"版本号", DyyinVersionV103, @"info", @"pluginVersion", @"number.circle"),
                 DyyinRow(@"构建时间", DyyinBuildTimeLabel(), @"info", @"buildTime", @"clock")]),
             DyyinSection(@"使用指南", @"适配抖音 39.9.0 与 41.4.0（41.4.0 签名注入实测主要功能正常，未逐一验证全部功能）。", @[
                 DyyinRow(@"使用须知", @"个人学习使用、免费获取与版本说明", @"action", @"usageNotice", @"doc.text"),
@@ -1551,7 +1566,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     if (!self.featureIndex) {
         NSMutableArray *index=[NSMutableArray new]; NSMutableSet *seen=[NSMutableSet new];
         for (NSString *page in @[@"recall",@"edit",@"time",@"fans",@"shareParser",@"experimental",@"liveInfo",@"seatAudience",@"liveAnalysis",@"livePK",@"liveIdentity",@"liveEntries",@"liveTools",@"lamp",@"redEnvelope",@"superLucky",@"comments",@"aiComment",@"recording",@"profilePrivacy",@"accountSwitch",@"confirm",@"lucky",@"liveLike",@"playback",@"playbackScale",@"tabLabels",@"newGroupMute",@"commentVisibility",@"autoPlay",@"cache",@"appearance",@"quickSettings.preferences",@"toast.preferences",@"liveAnalysisDisplay",@"livePoints"]) {
-            DyyinSettingsViewController *source=[[DyyinSettingsViewController alloc] initWithPage:page]; source.indexing=YES; [source buildSections];
+            DyyinSettingsViewControllerV103 *source=[[DyyinSettingsViewControllerV103 alloc] initWithPage:page]; source.indexing=YES; [source buildSections];
             for (NSDictionary *section in source.sections) for (NSDictionary *row in section[@"rows"]) {
                 if ([@[@"info",@"warning"] containsObject:row[@"kind"]] || ([row[@"kind"] isEqual:@"nav"] && ![@[@"liveEntries.appearance",@"aiComment.models",@"aiComment.toolbar"] containsObject:row[@"key"]]) || [seen containsObject:row[@"key"]]) continue;
                 [seen addObject:row[@"key"]]; NSMutableDictionary *r=[row mutableCopy]; r[@"name"]=row[@"title"]; r[@"path"]=source.title ?: page;
@@ -1582,9 +1597,9 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 - (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; [self.searchControllers removeAllObjects]; if (self.featureQuery.length) self.needsRefresh=YES; }
 - (UITableViewController *)searchSource:(NSDictionary *)row {
     if (!self.searchControllers) self.searchControllers=[NSMutableDictionary new]; NSString *page=row[@"key"];
-    if ([page isEqual:@"radar"]) [DyyinRadarMonitor.shared synchronizeAccount];
+    if ([page isEqual:@"radar"]) [DyyinRadarMonitorV103.shared synchronizeAccount];
     UITableViewController *source=self.searchControllers[page]; if (source) return source;
-    UIViewController *created=[page isEqual:@"radar"] ? [DyyinRadarSettingsController new] :
+    UIViewController *created=[page isEqual:@"radar"] ? [DyyinRadarSettingsControllerV103 new] :
         [page isEqual:@"listClear"] ? DyyinListClearSettingsController() : [page isEqual:@"displayStats"] ? DyyinDisplayStatsController() : DyyinSparkSettingsController();
     if (![created isKindOfClass:UITableViewController.class]) return nil;
     source=(UITableViewController *)created; [source loadViewIfNeeded]; self.searchControllers[page]=source; return source;
@@ -1658,7 +1673,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         UILayoutGuide *safe=container.safeAreaLayoutGuide;
         if (home) {
             // 顶部用户卡片（抖音优化版风格）：头像/昵称/抖音号 + 快捷入口
-            DyyinUIGradientCard *card=[DyyinUIGradientCard new];
+            DyyinUIGradientCardV103 *card=[DyyinUIGradientCardV103 new];
             card.translatesAutoresizingMaskIntoConstraints=NO; [container addSubview:card];
             self.homeAvatar=[UIImageView new]; self.homeAvatar.contentMode=UIViewContentModeScaleAspectFill;
             self.homeAvatar.layer.cornerRadius=30; self.homeAvatar.clipsToBounds=YES;
@@ -1675,13 +1690,13 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
             self.homeHandleLabel.translatesAutoresizingMaskIntoConstraints=NO; [card addSubview:self.homeHandleLabel];
             __weak typeof(self) weakSelf=self;
             DyyinGetCurrentAccountProfile(^(NSDictionary *profile){
-                DyyinSettingsViewController *page=weakSelf; if (!page) return;
+                DyyinSettingsViewControllerV103 *page=weakSelf; if (!page) return;
                 if ([profile[@"name"] length]) page.homeNameLabel.text=profile[@"name"];
                 NSString *handle=[profile[@"handle"] length] ? profile[@"handle"] : profile[@"uid"];
                 if (handle.length) page.homeHandleLabel.text=[@"抖音号：" stringByAppendingString:handle];
             });
             UILabel *versionPill=[UILabel new];
-            versionPill.text=[NSString stringWithFormat:@"  %@  ", DyyinVersion];
+            versionPill.text=[NSString stringWithFormat:@"  %@  ", DyyinVersionV103];
             versionPill.font=[UIFont systemFontOfSize:11 weight:UIFontWeightSemibold];
             versionPill.textColor=DyyinAccent(); versionPill.textAlignment=NSTextAlignmentCenter;
             versionPill.backgroundColor=[DyyinAccent() colorWithAlphaComponent:.12];
@@ -1887,14 +1902,14 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
     NSDictionary *row = [self rowAt:path]; NSString *kind = row[@"kind"], *key = row[@"key"];
     if ([kind isEqual:@"fansCheckinAnchor"]) {
-        DyyinFansRowCell *cell = [tableView dequeueReusableCellWithIdentifier:@"fansCheckinMember"];
-        if (!cell) cell = [[DyyinFansRowCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"fansCheckinMember"];
+        DyyinFansRowCellV103 *cell = [tableView dequeueReusableCellWithIdentifier:@"fansCheckinMember"];
+        if (!cell) cell = [[DyyinFansRowCellV103 alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"fansCheckinMember"];
         [cell configureCheckinRow:row account:self.fansCheckinAccount selected:[self.fansCheckinSnapshot[@"selected"] containsObject:key]];
         return cell;
     }
     if ([kind isEqual:@"searchExternal"]) return [self searchExternalCell:row];
     if ([kind isEqualToString:@"slider"]) {
-        DyyinSliderCell *cell = [DyyinSliderCell new]; cell.name.text = row[@"title"]; cell.preferenceKey = key; cell.unit = row[@"unit"];
+        DyyinSliderCellV103 *cell = [DyyinSliderCellV103 new]; cell.name.text = row[@"title"]; cell.preferenceKey = key; cell.unit = row[@"unit"];
         cell.slider.minimumValue = [row[@"min"] floatValue]; cell.slider.maximumValue = [row[@"max"] floatValue];
         cell.slider.value = DyyinNumber(key); cell.slider.accessibilityLabel = row[@"title"]; [cell updateValue]; return cell;
     }
@@ -2075,7 +2090,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         if ([key isEqualToString:@"commentVisibility"]) enabledKey = @"comments.visibilityEnabled";
         if ([key isEqualToString:@"experimental"]) enabledKey = @"experimental.skipAds";
         if ([key isEqual:@"liveInfo"] || [key isEqual:@"liveIdentity"] || [key isEqual:@"liveTools"] || [key isEqual:@"confirm"] || [key isEqual:@"radar"]) {
-            BOOL on = [key isEqual:@"radar"] ? [DyyinRadarStore.shared.options[@"enabled"] boolValue] :
+            BOOL on = [key isEqual:@"radar"] ? [DyyinRadarStoreV103.shared.options[@"enabled"] boolValue] :
                 [key isEqual:@"liveInfo"] ?
                     (DyyinBool(@"liveInfo.viewers") || DyyinBool(@"liveInfo.cardDuration") || DyyinBool(@"liveInfo.duration")) :
                 [key isEqual:@"liveIdentity"] ? (DyyinBool(@"liveTools.stealth") || DyyinBool(@"liveTools.identityButton") || DyyinBool(@"liveTools.cardIdentity")) :
@@ -2206,7 +2221,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     DyyinPresentCommentSymbolEditor(self,index);
 }
 - (void)editCommentSample {
-    DyyinCommentSampleEditor *editor=[DyyinCommentSampleEditor new];
+    DyyinCommentSampleEditorV103 *editor=[DyyinCommentSampleEditorV103 new];
     editor.initialSample=[self commentSample];
     DyyinPresentController(self,editor);
 }
@@ -2452,7 +2467,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     self.cacheStatisticsPending = YES; [self updateCacheUsage];
     __weak typeof(self) weakSelf = self;
     void (^completion)(NSDictionary *) = ^(NSDictionary *statistics) {
-        DyyinSettingsViewController *self = weakSelf; if (!self) return;
+        DyyinSettingsViewControllerV103 *self = weakSelf; if (!self) return;
         self.cacheStatistics = statistics; self.cacheStatisticsPending = NO;
         [self.refreshControl endRefreshing]; [self updateCacheUsage];
     };
@@ -2469,12 +2484,12 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     NSString *message = [NSString stringWithFormat:@"当前用量 %@。将清空应用缓存、临时文件、页面资源、投屏缓存和日志，仅保留识别到的插件配置。清理后会重新统计，继续使用时可能产生新缓存。", DyyinCacheFormatBytes(available)];
     __weak typeof(self) weakSelf = self;
     DyyinConfirm(self, @"清空全部缓存？", message, @"开始清理", NO, ^{
-        DyyinSettingsViewController *self = weakSelf; if (!self || [self.cacheStatistics[@"busy"] boolValue]) return;
+        DyyinSettingsViewControllerV103 *self = weakSelf; if (!self || [self.cacheStatistics[@"busy"] boolValue]) return;
         NSMutableDictionary *pending = [self.cacheStatistics mutableCopy]; pending[@"busy"] = @YES; pending[@"manual"] = @YES;
         pending[@"status"] = @"正在重新检查可清理文件"; self.cacheStatistics = pending; [self updateCacheUsage];
         DyyinShowToast(@"cache.manual", @"正在清理缓存", YES, NO);
         DyyinCleanHostCache(^(NSDictionary *result) {
-            DyyinSettingsViewController *self = weakSelf;
+            DyyinSettingsViewControllerV103 *self = weakSelf;
             self.cacheStatistics = result; [self updateCacheUsage];
             BOOL cancelled = [result[@"cancelled"] boolValue];
             NSString *message = [NSString stringWithFormat:@"%@ · 本次已清理 %@", cancelled ? @"已停止" : @"清理完成", DyyinCacheFormatBytes([result[@"deletedBytes"] unsignedLongLongValue])];
@@ -2581,7 +2596,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         [self refresh]; DyyinSuccessToast(@"已恢复六组默认蓝字符号"); return;
     }
     if ([key isEqual:@"liveAnalysisAppearance"]) { DyyinPresentController(self,DyyinLiveAnalysisAppearanceController()); return; }
-    if ([key isEqual:@"liveAnalysis"]) { DyyinPresentController(self,[[DyyinSettingsViewController alloc] initWithPage:@"liveAnalysis"]); return; }
+    if ([key isEqual:@"liveAnalysis"]) { DyyinPresentController(self,[[DyyinSettingsViewControllerV103 alloc] initWithPage:@"liveAnalysis"]); return; }
     if ([key isEqual:@"liveAnalysis.getVisitor"]) {
         DyyinLAAcquireCredential(self,NO); return;
     }
@@ -2608,7 +2623,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     if ([key isEqualToString:@"resetLiveClockPosition"]) { DyyinResetLiveClockPosition(); DyyinSuccessToast(@"已恢复直播间时长的默认位置"); return; }
     if ([key isEqualToString:@"liveClockAppearance"]) { DyyinPresentLiveClockStyle(self); return; }
     if ([key isEqualToString:@"fans.library"]) { DyyinPresentController(self,DyyinFansLibraryController()); return; }
-    if ([key isEqualToString:@"fans.anchorClub"]) { DyyinPresentController(self,DyyinAnchorClubController()); return; }
+    if ([key isEqualToString:@"fans.anchorClub"]) { DyyinPresentController(self,DyyinAnchorClubControllerV102()); return; }
     if ([key isEqualToString:@"fans.levelStyle"]) { DyyinPresentFansLevelStyle(self); return; }
     if ([key isEqualToString:@"shareParser.hiddenTitles"]){DyyinPresentController(self,DyyinShareTextEditorController(key));return;}
     if ([key isEqualToString:@"shareParser.endpoint"]){UIAlertController *alert=[UIAlertController alertControllerWithTitle:@"自定义解析接口" message:@"留空停止解析普通作品；接口基址需以 url= 结尾，作品链接会自动编码附加。" preferredStyle:UIAlertControllerStyleAlert];[alert addTextFieldWithConfigurationHandler:^(UITextField *f){f.text=DyyinString(key);f.placeholder=@"https://example/api?url=";f.autocorrectionType=UITextAutocorrectionTypeNo;f.keyboardType=UIKeyboardTypeURL;}];[alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];[alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction*a){NSString*v=[alert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];DyyinSet(key,v);[self refresh];}]];[self presentViewController:alert animated:YES completion:nil];return;}
@@ -2616,7 +2631,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     if ([key isEqualToString:@"liveEntries.resetPosition"]) { DyyinResetLiveEntryPositions(); DyyinSuccessToast(@"已恢复悬浮入口位置"); return; }
     if ([kind isEqual:@"entryAppearance"]) {
         NSString *page=[@"liveEntries.appearance." stringByAppendingString:key];
-        DyyinPresentController(self,[[DyyinSettingsViewController alloc] initWithPage:page]);
+        DyyinPresentController(self,[[DyyinSettingsViewControllerV103 alloc] initWithPage:page]);
         return;
     }
     if ([key isEqual:@"liveEntries.pickIcon"] || [key isEqual:@"liveEntries.pickFile"] || [key isEqual:@"liveEntries.resetAppearance"]) {
@@ -2761,10 +2776,10 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     self.formatAlert.actions.lastObject.enabled = valid;
 }
 @end
-UIViewController *DyyinSettingsController(void) { return [[DyyinSettingsViewController alloc] initWithPage:@"home"]; }
-@interface DyyinCommentToolbarEditor : DyyinSettingsViewController
+UIViewController *DyyinSettingsController(void) { return [[DyyinSettingsViewControllerV103 alloc] initWithPage:@"home"]; }
+@interface DyyinCommentToolbarEditorV103 : DyyinSettingsViewControllerV103
 @end
-@implementation DyyinCommentToolbarEditor
+@implementation DyyinCommentToolbarEditorV103
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.tableView.allowsSelectionDuringEditing=YES;
@@ -2823,8 +2838,8 @@ UIViewController *DyyinSettingsController(void) { return [[DyyinSettingsViewCont
 @end
 
 UIViewController *DyyinSettingsPageController(NSString *page) {
-    if ([page isEqual:@"aiComment.toolbar"]) return [[DyyinCommentToolbarEditor alloc] initWithPage:page];
-    return [[DyyinSettingsViewController alloc] initWithPage:page ?: @"home"];
+    if ([page isEqual:@"aiComment.toolbar"]) return [[DyyinCommentToolbarEditorV103 alloc] initWithPage:page];
+    return [[DyyinSettingsViewControllerV103 alloc] initWithPage:page ?: @"home"];
 }
 
 static UIImage *DyyinEntryIcon(void) {
@@ -2877,15 +2892,29 @@ static id DyyinSettingsSections(id owner, SEL selector) {
     id item = [itemClass new]; __weak id weakOwner = owner;
     BOOL valid = DyyinWrite(item, @"identifier", @"dyyin.Settings");
     valid &= DyyinWrite(item, @"title", @"抖音功能优化");
-    DyyinWrite(item, @"detail", DyyinVersion);
+    DyyinWrite(item, @"detail", DyyinVersionV103);
     valid &= DyyinWrite(item, @"cellType", @26); valid &= DyyinWrite(item, @"isEnable", @YES);
     valid &= DyyinWrite(item, @"cellTappedBlock", ^{
-        UIViewController *top = DyyinTopController();
-        if ([top isKindOfClass:DyyinSettingsViewController.class]) return;
-        id delegate = DyyinRead(weakOwner, @"controllerDelegate");
-        UIViewController *source = [delegate isKindOfClass:UIViewController.class] ? delegate : nil;
-        if (!source.isViewLoaded || !source.view.window) source = top;
-        DyyinPresentController(source, DyyinSettingsController());
+        @try {
+            UIViewController *top = DyyinTopController();
+            if ([top isKindOfClass:DyyinSettingsViewControllerV103.class]) return;
+            id delegate = DyyinRead(weakOwner, @"controllerDelegate");
+            UIViewController *source = [delegate isKindOfClass:UIViewController.class] ? delegate : nil;
+            if (!source.isViewLoaded || !source.view.window) source = top;
+            if (!source) return;
+            DyyinPresentController(source, DyyinSettingsController());
+        } @catch (NSException *exception) {
+            // 入口异常兜底：落盘日志供下一轮定位，不让点击直接闪退。
+            @try {
+                NSString *dir = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject
+                    stringByAppendingPathComponent:@"dyyin"];
+                [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:nil];
+                NSString *line = [NSString stringWithFormat:@"%@ settings-entry %@ %@\n", NSDate.date, exception.name, exception.reason];
+                NSFileHandle *handle = [NSFileHandle fileHandleForWritingAtPath:[dir stringByAppendingPathComponent:@"settings-entry.log"]];
+                if (!handle) { [line writeToFile:[dir stringByAppendingPathComponent:@"settings-entry.log"] atomically:YES encoding:NSUTF8StringEncoding error:nil]; }
+                else { [handle seekToEndOfFile]; [handle writeData:[line dataUsingEncoding:NSUTF8StringEncoding]]; [handle closeFile]; }
+            } @catch (__unused NSException *ignored) {}
+        }
     });
     DyyinWrite(item, @"type", @0); DyyinWrite(item, @"colorStyle", @2);
     UIImage *entryIcon = DyyinEntryIcon();

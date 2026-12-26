@@ -125,13 +125,13 @@ static BOOL DyyinShareReconcileManager(id manager) {
 }
 static char DyyinShareMountKey;
 static double DyyinShareAdapterMetric(id component,NSUInteger scene,double fallback);
-@interface DyyinShareMount : NSObject
+@interface DyyinShareMountV103 : NSObject
 @property(nonatomic,weak) UIStackView *stack;
 @property(nonatomic,weak) id window;
 @property(nonatomic,weak) id manager,context;
 @property(nonatomic,copy) NSArray *collections,*rows,*styles,*geometry;
 @end
-@implementation DyyinShareMount @end
+@implementation DyyinShareMountV103 @end
 static NSArray *DyyinShareCollections(id component,UIStackView *stack,NSUInteger count) {
     NSArray *views=DyyinShareRead(component,@"collectionViewList");
     if (![views isKindOfClass:NSArray.class] || views.count!=count || count>16 || !stack.window) return nil;
@@ -180,7 +180,7 @@ static void DyyinShareCreateRows(id object,SEL selector,IMP original) {
         NSArray *rows=DyyinShareRead(manager,@"dataSource");
         NSArray *styles=stack.window ? DyyinShareRenderStyles(rows) : nil;
         NSArray *geometry=styles ? DyyinShareGeometry(object,stack) : nil;
-        DyyinShareMount *mount=objc_getAssociatedObject(object,&DyyinShareMountKey);
+        DyyinShareMountV103 *mount=objc_getAssociatedObject(object,&DyyinShareMountKey);
         NSArray *views=styles ? DyyinShareCollections(object,stack,rows.count) : nil;
         if (mount && mount.window==stack.window && mount.stack==stack && mount.manager==manager && mount.context==context &&
             DyyinShareSameItems(mount.collections,views) && [mount.geometry isEqual:geometry]) {
@@ -204,7 +204,7 @@ static void DyyinShareCreateRows(id object,SEL selector,IMP original) {
             views=styles && stack==DyyinShareRead(object,@"collectionListView") ? DyyinShareCollections(object,stack,rows.count) : nil;
         }
         if (views) {
-            if (!mount) mount=[DyyinShareMount new];
+            if (!mount) mount=[DyyinShareMountV103 new];
             mount.manager=manager; mount.stack=stack; mount.window=stack.window; mount.context=context; mount.geometry=geometry; mount.collections=views;
             mount.rows=[[NSArray alloc] initWithArray:rows copyItems:YES]; mount.styles=styles;
             objc_setAssociatedObject(object,&DyyinShareMountKey,mount,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -278,12 +278,12 @@ static void DyyinShareSave(NSString *key,NSDictionary *data) {
     }
     [DyyinPreferences() setObject:all forKey:@"shareParser.cache"];
 }
-@interface DyyinShareTextEditor:UITableViewController <UITableViewDragDelegate,UITableViewDropDelegate>
+@interface DyyinShareTextEditorV103:UITableViewController <UITableViewDragDelegate,UITableViewDropDelegate>
 @property(nonatomic,copy) NSArray<NSString *> *titles;
 @property(nonatomic,strong) NSMutableArray<NSString *> *customTitles;
 @property(nonatomic,strong) NSMutableSet<NSString *> *hiddenTitles;
 @end
-@implementation DyyinShareTextEditor
+@implementation DyyinShareTextEditorV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"配置分享栏按钮"; self.view.backgroundColor=DyyinBackground();
@@ -385,11 +385,11 @@ static void DyyinShareSave(NSString *key,NSDictionary *data) {
     [self presentViewController:alert animated:YES completion:nil];
 }
 @end
-UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; return [DyyinShareTextEditor new]; }
+UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; return [DyyinShareTextEditorV103 new]; }
 
-@interface DyyinShareWrappingButton : UIButton
+@interface DyyinShareWrappingButtonV103 : UIButton
 @end
-@implementation DyyinShareWrappingButton
+@implementation DyyinShareWrappingButtonV103
 - (CGSize)intrinsicContentSize {
     CGSize base=[super intrinsicContentSize];
     CGFloat width=CGRectGetWidth(self.bounds);
@@ -408,7 +408,7 @@ UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; ret
 }
 @end
 
-@interface DyyinShareParseCard:UIViewController <UIGestureRecognizerDelegate>
+@interface DyyinShareParseCardV103:UIViewController <UIGestureRecognizerDelegate>
 @property(nonatomic,strong) NSDictionary *data;
 @property(nonatomic,strong) UIStackView *stack;
 @property(nonatomic,strong) UIView *card,*surface;
@@ -422,9 +422,9 @@ UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; ret
 @property(nonatomic) CGFloat contentScale;
 @property(nonatomic) NSInteger style;
 @property(nonatomic) BOOL exactViews;
-@property(nonatomic,strong) DyyinShareAvatarLoad *avatarLoad;
+@property(nonatomic,strong) DyyinShareAvatarLoadV103 *avatarLoad;
 @end
-@implementation DyyinShareParseCard
+@implementation DyyinShareParseCardV103
 - (void)scaleFont:(UILabel *)label style:(UIFontTextStyle)style minimum:(CGFloat)minimum {
     label.font=[UIFont preferredFontForTextStyle:style];
     [self.sizingBlocks addObject:^(CGFloat scale) {
@@ -567,7 +567,7 @@ UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; ret
     if (!self.presentedViewController && !self.isBeingDismissed) [self dismissViewControllerAnimated:YES completion:nil];
 }
 - (UIStackView *)saveDock {
-    UIButton *button=[DyyinShareWrappingButton buttonWithType:UIButtonTypeSystem];
+    UIButton *button=[DyyinShareWrappingButtonV103 buttonWithType:UIButtonTypeSystem];
     [button setTitle:[NSString stringWithFormat:@"一键保存 %lu 项原画到相册",(unsigned long)self.mediaItems.count] forState:UIControlStateNormal];
     [self scaleFont:button.titleLabel style:UIFontTextStyleSubheadline minimum:13]; button.titleLabel.numberOfLines=0;
     button.titleLabel.lineBreakMode=NSLineBreakByWordWrapping;
@@ -591,7 +591,7 @@ UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; ret
 }
 - (UIButton *)chipButton:(NSDictionary *)item {
     NSString *value=DyyinShareString(item[@"value"]);
-    UIButton *button=[DyyinShareWrappingButton buttonWithType:UIButtonTypeSystem];
+    UIButton *button=[DyyinShareWrappingButtonV103 buttonWithType:UIButtonTypeSystem];
     [button setTitle:value forState:UIControlStateNormal];
     [self scaleFont:button.titleLabel style:UIFontTextStyleSubheadline minimum:13];
     button.titleLabel.numberOfLines=0; button.titleLabel.lineBreakMode=NSLineBreakByWordWrapping;
@@ -646,7 +646,7 @@ UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; ret
 }
 - (void)captionBlock:(NSString *)caption {
     if (!caption.length) return;
-    UIButton *block=[DyyinShareWrappingButton buttonWithType:UIButtonTypeSystem];
+    UIButton *block=[DyyinShareWrappingButtonV103 buttonWithType:UIButtonTypeSystem];
     [block setTitle:[@"作品文案\n" stringByAppendingString:caption] forState:UIControlStateNormal];
     [self scaleFont:block.titleLabel style:UIFontTextStyleSubheadline minimum:13];
     block.titleLabel.numberOfLines=0; block.titleLabel.lineBreakMode=NSLineBreakByWordWrapping;
@@ -673,7 +673,7 @@ UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; ret
     UILabel *hint=[UILabel new]; hint.text=@"点按胶囊复制 URL"; hint.textColor=UIColor.secondaryLabelColor; hint.numberOfLines=0; [self scaleFont:hint style:UIFontTextStyleCaption2 minimum:10];
     [labels addArrangedSubview:title]; [labels addArrangedSubview:subtitle]; [labels addArrangedSubview:hint];
     [labels setContentCompressionResistancePriority:UILayoutPriorityDefaultLow forAxis:UILayoutConstraintAxisHorizontal];
-    UIButton *save=[DyyinShareWrappingButton buttonWithType:UIButtonTypeSystem]; save.tag=(NSInteger)index;
+    UIButton *save=[DyyinShareWrappingButtonV103 buttonWithType:UIButtonTypeSystem]; save.tag=(NSInteger)index;
     save.titleLabel.numberOfLines=0; save.titleLabel.lineBreakMode=NSLineBreakByWordWrapping;
     [save setTitle:music ? @"下载音乐" : @"保存原画" forState:UIControlStateNormal];
     [self scaleFont:save.titleLabel style:UIFontTextStyleFootnote minimum:12];
@@ -705,9 +705,9 @@ UIViewController *DyyinShareTextEditorController(NSString *key) { (void)key; ret
             portrait.userInteractionEnabled=YES; portrait.isAccessibilityElement=YES;
             portrait.accessibilityLabel=@"作者头像"; portrait.accessibilityHint=@"轻点保存到相册"; portrait.accessibilityTraits=UIAccessibilityTraitButton;
             [portrait addGestureRecognizer:[[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(saveAvatar)]];
-            self.avatarLoad=[DyyinShareAvatarLoad preview:self.data imageView:portrait];
+            self.avatarLoad=[DyyinShareAvatarLoadV103 preview:self.data imageView:portrait];
         }
-        UIButton *name=[DyyinShareWrappingButton buttonWithType:UIButtonTypeSystem]; [name setTitle:author.length ? author : @"作品作者" forState:UIControlStateNormal];
+        UIButton *name=[DyyinShareWrappingButtonV103 buttonWithType:UIButtonTypeSystem]; [name setTitle:author.length ? author : @"作品作者" forState:UIControlStateNormal];
         [self scaleFont:name.titleLabel style:UIFontTextStyleHeadline minimum:15]; name.tintColor=UIColor.labelColor;
         name.titleLabel.numberOfLines=0; name.titleLabel.lineBreakMode=NSLineBreakByWordWrapping; name.titleLabel.textAlignment=NSTextAlignmentCenter;
         name.accessibilityValue=author; [name addTarget:self action:@selector(copyChip:) forControlEvents:UIControlEventTouchUpInside];
@@ -788,7 +788,7 @@ static void DyyinShareShowResult(UIViewController *host,NSDictionary *result,NSU
         !sameHost || top.presentedViewController || top.isBeingDismissed) {
         DyyinShowToast(@"share.parse",[result[@"source"] hasPrefix:@"daily:"] ? @"请从日常作品分享栏重新打开解析" : @"解析完成，结果已缓存；可从该作品分享栏再次打开",NO,YES); return;
     }
-    DyyinShareParseCard *card=[DyyinShareParseCard new]; card.data=result;
+    DyyinShareParseCardV103 *card=[DyyinShareParseCardV103 new]; card.data=result;
     card.modalPresentationStyle=UIModalPresentationOverFullScreen; card.modalTransitionStyle=UIModalTransitionStyleCrossDissolve;
     [top presentViewController:card animated:YES completion:^{
         DyyinShowToast(@"share.parse",@"解析成功",NO,YES);
@@ -930,7 +930,7 @@ static void DyyinShareOpenParser(id component) {
     if (!DyyinShareRead(context,@"shareContext")) context=DyyinShareRead(panel,@"currentShareContext") ?: context;
     DyyinSharePresent(panel,context);
 }
-@interface DyyinShareParseEntryCell : UICollectionViewCell
+@interface DyyinShareParseEntryCellV103 : UICollectionViewCell
 @property(nonatomic,strong) UIView *circle;
 @property(nonatomic,strong) UIImageView *icon;
 @property(nonatomic,strong) UILabel *titleLabel;
@@ -941,7 +941,7 @@ static void DyyinShareOpenParser(id component) {
 @property(nonatomic) CGFloat neighborFontSize;
 - (void)configure:(id)component collection:(UICollectionView *)collection;
 @end
-@implementation DyyinShareParseEntryCell
+@implementation DyyinShareParseEntryCellV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self=[super initWithFrame:frame])) return nil;
     self.backgroundColor=UIColor.clearColor; self.contentView.backgroundColor=UIColor.clearColor;
@@ -999,10 +999,10 @@ static void DyyinShareOpenParser(id component) {
 static UICollectionViewCell *DyyinShareParserCell(id component,UICollectionView *collection,NSIndexPath *indexPath) {
     static NSString *identifier=@"dyyin.ShareParser.Entry";
     if (!objc_getAssociatedObject(collection,&DyyinShareCellRegisteredKey)) {
-        [collection registerClass:DyyinShareParseEntryCell.class forCellWithReuseIdentifier:identifier];
+        [collection registerClass:DyyinShareParseEntryCellV103.class forCellWithReuseIdentifier:identifier];
         objc_setAssociatedObject(collection,&DyyinShareCellRegisteredKey,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    DyyinShareParseEntryCell *cell=[collection dequeueReusableCellWithReuseIdentifier:identifier forIndexPath:indexPath];
+    DyyinShareParseEntryCellV103 *cell=[collection dequeueReusableCellWithReuseIdentifier:identifier forIndexPath:indexPath];
     [cell configure:component collection:collection]; return cell;
 }
 
@@ -1064,7 +1064,7 @@ static void DyyinShareInstallFunctionHooks(Class cls) {
             __block IMP original=NULL;
             IMP replacement=imp_implementationWithBlock(^(id component,id collection,id cell,NSIndexPath *indexPath) {
                 if (DyyinShareIsParserIndex(component,collection,indexPath)) {
-                    if ([cell isKindOfClass:DyyinShareParseEntryCell.class]) [(DyyinShareParseEntryCell *)cell configure:component collection:collection];
+                    if ([cell isKindOfClass:DyyinShareParseEntryCellV103.class]) [(DyyinShareParseEntryCellV103 *)cell configure:component collection:collection];
                     return;
                 }
                 ((void(*)(id,SEL,id,id,id))original)(component,displaySelector,collection,cell,indexPath);

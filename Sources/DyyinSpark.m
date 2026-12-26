@@ -20,7 +20,7 @@ static NSObject *DyyinSparkManagerLock(void) {
 static NSArray *DyyinSparkManagerSnapshot(void) {
     @synchronized (DyyinSparkManagerLock()) { return DyyinSparkManagers.allObjects ?: @[]; }
 }
-@interface DyyinSparkPanelBinding : NSObject
+@interface DyyinSparkPanelBindingV103 : NSObject
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) NSString *conversation;
 @property(nonatomic, weak) id nativeConversation;
@@ -31,7 +31,7 @@ static NSArray *DyyinSparkManagerSnapshot(void) {
 @property(nonatomic, copy) NSString *channel;
 @property(nonatomic, copy) NSString *bundle;
 @end
-@implementation DyyinSparkPanelBinding
+@implementation DyyinSparkPanelBindingV103
 @end
 
 static BOOL DyyinSparkSignature(Method method, const char *returns, const char *arguments) {
@@ -153,7 +153,7 @@ static void DyyinSparkSave(NSString *account, NSString *conversation, NSDictiona
     DyyinSet(DyyinSparkSettingsKey, all);
 }
 
-static BOOL DyyinSparkPanelScopeValid(DyyinSparkPanelBinding *binding) {
+static BOOL DyyinSparkPanelScopeValid(DyyinSparkPanelBindingV103 *binding) {
     return binding && DyyinSparkScopeMatches(binding.account.UTF8String, binding.conversation.UTF8String,
         DyyinSparkConversationAccount(binding.nativeConversation).UTF8String, DyyinSparkConversationID(binding.nativeConversation).UTF8String);
 }
@@ -229,37 +229,37 @@ static NSDictionary *DyyinSparkPopupRouteForObject(id object, id context, NSStri
     if (route.count != 3) return nil;
     return [route copy];
 }
-static BOOL DyyinSparkPopupRouteIsBound(DyyinSparkPanelBinding *binding, NSDictionary *route) {
+static BOOL DyyinSparkPopupRouteIsBound(DyyinSparkPanelBindingV103 *binding, NSDictionary *route) {
     return DyyinSparkPanelScopeValid(binding) && DyyinSparkPopupRouteMatches(binding.account.UTF8String,
         binding.conversation.UTF8String, DyyinCurrentAccountID().UTF8String, [route[@"conversation_id"] UTF8String],
         binding.channel.UTF8String, binding.bundle.UTF8String, [route[@"channel"] UTF8String], [route[@"bundle"] UTF8String]);
 }
-static DyyinSparkPanelBinding *DyyinSparkPopupScopeWithRoute(id conversation, NSString *schema, NSDictionary *route) {
+static DyyinSparkPanelBindingV103 *DyyinSparkPopupScopeWithRoute(id conversation, NSString *schema, NSDictionary *route) {
     NSString *account = DyyinSparkConversationAccount(conversation), *identifier = DyyinSparkConversationID(conversation);
     if (!route || !account.length || ![identifier isEqual:route[@"conversation_id"]]) return nil;
-    DyyinSparkPanelBinding *binding = [DyyinSparkPanelBinding new];
+    DyyinSparkPanelBindingV103 *binding = [DyyinSparkPanelBindingV103 new];
     binding.account = account; binding.conversation = identifier; binding.nativeConversation = conversation;
     binding.schema = schema; binding.channel = route[@"channel"]; binding.bundle = route[@"bundle"];
     return binding;
 }
-static DyyinSparkPanelBinding *DyyinSparkPopupScope(id conversation, NSString *schema) {
+static DyyinSparkPanelBindingV103 *DyyinSparkPopupScope(id conversation, NSString *schema) {
     return DyyinSparkPopupScopeWithRoute(conversation, schema, DyyinSparkPopupRoute(schema));
 }
 static void DyyinSparkRememberPopupRoute(id conversation, NSString *schema) {
-    DyyinSparkPanelBinding *binding = DyyinSparkPopupScope(conversation, schema);
+    DyyinSparkPanelBindingV103 *binding = DyyinSparkPopupScope(conversation, schema);
     if (!binding) return;
     if (!DyyinSparkPopupRoutes) DyyinSparkPopupRoutes = [NSMutableArray array];
-    for (DyyinSparkPanelBinding *old in [DyyinSparkPopupRoutes copy]) {
+    for (DyyinSparkPanelBindingV103 *old in [DyyinSparkPopupRoutes copy]) {
         if (!DyyinSparkPanelScopeValid(old) || DyyinSparkPopupRouteIsBound(old, DyyinSparkPopupRoute(schema)))
             [DyyinSparkPopupRoutes removeObjectIdenticalTo:old];
     }
     [DyyinSparkPopupRoutes addObject:binding];
     if (DyyinSparkPopupRoutes.count > 32) [DyyinSparkPopupRoutes removeObjectAtIndex:0];
 }
-static DyyinSparkPanelBinding *DyyinSparkPopupScopeForRoute(NSString *schema, NSDictionary *route) {
+static DyyinSparkPanelBindingV103 *DyyinSparkPopupScopeForRoute(NSString *schema, NSDictionary *route) {
     if (!NSThread.isMainThread) return nil;
     if (!route) return nil;
-    for (DyyinSparkPanelBinding *candidate in DyyinSparkPopupRoutes.reverseObjectEnumerator)
+    for (DyyinSparkPanelBindingV103 *candidate in DyyinSparkPopupRoutes.reverseObjectEnumerator)
         if (DyyinSparkPopupRouteIsBound(candidate, route)) return DyyinSparkPopupScopeWithRoute(candidate.nativeConversation, schema, route);
     if (![route[@"channel"] isEqual:@"im_flame_reactlynx"] ||
         ![route[@"bundle"] isEqual:@"react_popup_fire_achievement/template.js"]) return nil;
@@ -269,7 +269,7 @@ static DyyinSparkPanelBinding *DyyinSparkPopupScopeForRoute(NSString *schema, NS
     id conversation = ((id (*)(id, SEL, id))objc_msgSend)(utility, lookup, route[@"conversation_id"]);
     return DyyinSparkPopupScopeWithRoute(conversation, schema, route);
 }
-static DyyinSparkPanelBinding *DyyinSparkPopupScopeForSchema(NSString *schema) {
+static DyyinSparkPanelBindingV103 *DyyinSparkPopupScopeForSchema(NSString *schema) {
     return DyyinSparkPopupScopeForRoute(schema, DyyinSparkPopupRoute(schema));
 }
 
@@ -306,7 +306,7 @@ static NSDictionary *DyyinSparkNativeDefaults(NSString *account, NSString *conve
     }
     return @{@"days":@1, @"lit":@YES};
 }
-static NSDictionary *DyyinSparkGenerateDetail(DyyinSparkPanelBinding *binding) {
+static NSDictionary *DyyinSparkGenerateDetail(DyyinSparkPanelBindingV103 *binding) {
     if (!DyyinSparkPanelScopeValid(binding) || !DyyinSparkOriginalInjector ||
         !DyyinSparkNeedsDetailProjection(binding.account, binding.conversation)) return nil;
     id injector = DyyinSparkInjector;
@@ -322,10 +322,10 @@ static NSDictionary *DyyinSparkGenerateDetail(DyyinSparkPanelBinding *binding) {
         return @{@"server":value, @"client":client};
     } @catch (__unused NSException *exception) { return nil; }
 }
-static DyyinSparkPanelBinding *DyyinSparkPopupForViewModel(id viewModel, id model) {
+static DyyinSparkPanelBindingV103 *DyyinSparkPopupForViewModel(id viewModel, id model) {
     if (!NSThread.isMainThread) return nil;
     NSString *schema = DyyinSparkURLString(DyyinRead(model, @"schema"));
-    DyyinSparkPanelBinding *binding = objc_getAssociatedObject(viewModel, &DyyinSparkPopupBindingKey);
+    DyyinSparkPanelBindingV103 *binding = objc_getAssociatedObject(viewModel, &DyyinSparkPopupBindingKey);
     if (binding && (binding.model != model || !DyyinSparkPopupRouteIsBound(binding, DyyinSparkPopupRoute(schema)))) binding = nil;
     if (!binding) binding = DyyinSparkPopupScopeForSchema(schema);
     objc_setAssociatedObject(viewModel, &DyyinSparkPopupBindingKey, binding, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -339,11 +339,11 @@ static DyyinSparkPanelBinding *DyyinSparkPopupForViewModel(id viewModel, id mode
     }
     return binding;
 }
-static DyyinSparkPanelBinding *DyyinSparkPopupForBDX(id view) {
+static DyyinSparkPanelBindingV103 *DyyinSparkPopupForBDX(id view) {
     if (!NSThread.isMainThread) return nil;
     id params = DyyinRead(view, @"params"), context = DyyinRead(params, @"context"); NSString *schema = nil;
     NSDictionary *route = DyyinSparkPopupRouteForObject(params, context, &schema);
-    DyyinSparkPanelBinding *binding = objc_getAssociatedObject(view, &DyyinSparkPopupBindingKey);
+    DyyinSparkPanelBindingV103 *binding = objc_getAssociatedObject(view, &DyyinSparkPopupBindingKey);
     if (binding && (binding.model != params || binding.context != context || !DyyinSparkPopupRouteIsBound(binding, route))) binding = nil;
     if (!binding) binding = DyyinSparkPopupScopeForRoute(schema, route);
     objc_setAssociatedObject(view, &DyyinSparkPopupBindingKey, binding, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -361,7 +361,7 @@ static id DyyinSparkValueDictionary(id value) {
         return [NSJSONSerialization JSONObjectWithData:[value dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
     return nil;
 }
-static BOOL DyyinSparkValueMatchesScope(id value, DyyinSparkPanelBinding *binding) {
+static BOOL DyyinSparkValueMatchesScope(id value, DyyinSparkPanelBindingV103 *binding) {
     NSDictionary *stamp = objc_getAssociatedObject(value, &DyyinSparkValueScopeKey);
     if (stamp && (!binding || !DyyinSparkScopeMatches([stamp[@"account"] UTF8String], [stamp[@"conversation"] UTF8String],
         binding.account.UTF8String, binding.conversation.UTF8String))) return NO;
@@ -373,20 +373,20 @@ static BOOL DyyinSparkValueMatchesScope(id value, DyyinSparkPanelBinding *bindin
     id identifier = [info isKindOfClass:NSDictionary.class] ? info[@"conversation_id"] : nil;
     return !identifier || ([identifier isKindOfClass:NSString.class] && [identifier isEqual:binding.conversation]);
 }
-static id DyyinSparkStampValue(id value, DyyinSparkPanelBinding *binding) {
+static id DyyinSparkStampValue(id value, DyyinSparkPanelBindingV103 *binding) {
     if (value && binding.account.length && binding.conversation.length)
         objc_setAssociatedObject(value, &DyyinSparkValueScopeKey,
             @{@"account":binding.account, @"conversation":binding.conversation}, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return value;
 }
-static NSDictionary *DyyinSparkProjectContainer(NSDictionary *data, DyyinSparkPanelBinding *binding) {
+static NSDictionary *DyyinSparkProjectContainer(NSDictionary *data, DyyinSparkPanelBindingV103 *binding) {
     if (![data isKindOfClass:NSDictionary.class] || !DyyinSparkPanelScopeValid(binding)) return data;
     NSDictionary *generated = DyyinSparkGenerateDetail(binding);
     if (!generated) return data;
     NSDictionary *result = DyyinSparkMergeDetailEnvelope(data, generated[@"server"], generated[@"client"]);
     return result != data ? DyyinSparkStampValue(result, binding) : result;
 }
-static id DyyinSparkProjectValue(id value, DyyinSparkPanelBinding *binding) {
+static id DyyinSparkProjectValue(id value, DyyinSparkPanelBindingV103 *binding) {
     if (!DyyinSparkPanelScopeValid(binding) || !DyyinSparkValueMatchesScope(value, binding)) return value;
     if ([value isKindOfClass:NSDictionary.class]) return DyyinSparkProjectContainer(value, binding);
     if ([value isKindOfClass:NSString.class] && [value length] < 2097152) {
@@ -419,13 +419,13 @@ static void DyyinSparkRefreshViews(void) {
     }
     SEL reload = NSSelectorFromString(@"containerStartLoadingWithType:");
     for (id viewModel in DyyinSparkPanels.allObjects) {
-        DyyinSparkPanelBinding *binding = DyyinSparkPopupForViewModel(viewModel, DyyinRead(viewModel, @"dynamicPatchModel"));
+        DyyinSparkPanelBindingV103 *binding = DyyinSparkPopupForViewModel(viewModel, DyyinRead(viewModel, @"dynamicPatchModel"));
         if (DyyinSparkPanelScopeValid(binding) && DyyinSparkSignature(class_getInstanceMethod([viewModel class], reload), "v", "q"))
             ((void (*)(id, SEL, long long))objc_msgSend)(viewModel, reload, 6);
     }
     SEL bdxUpdate = NSSelectorFromString(@"updateData:processorName:");
     for (id view in DyyinSparkPopupViews.allObjects) {
-        DyyinSparkPanelBinding *binding = DyyinSparkPopupForBDX(view);
+        DyyinSparkPanelBindingV103 *binding = DyyinSparkPopupForBDX(view);
         NSDictionary *generated = DyyinSparkGenerateDetail(binding);
         if (!generated || !DyyinSparkSignature(class_getInstanceMethod([view class], bdxUpdate), "v", "@@")) continue;
         id current = DyyinRead(view, @"getCurrentData");
@@ -591,7 +591,7 @@ static void DyyinSparkInstallDetails(void) {
             if (!NSThread.isMainThread) return;
             id container = DyyinRead(owner, @"hunterContainerView"), model = DyyinRead(container, @"dynamicPatchModel");
             NSString *schema = DyyinSparkURLString(DyyinRead(model, @"schema"));
-            DyyinSparkPanelBinding *binding = DyyinSparkPopupScopeForSchema(schema);
+            DyyinSparkPanelBindingV103 *binding = DyyinSparkPopupScopeForSchema(schema);
             if (!binding) return;
             id context = DyyinRead(DyyinRead(owner, @"hunterContext"), @"bdxContext");
             id data = DyyinRead(context, @"initialData"), visible = DyyinSparkProjectValue(data, binding);
@@ -609,7 +609,7 @@ static void DyyinSparkInstallDetails(void) {
         IMP original = method_getImplementation(method);
         IMP replacement = imp_implementationWithBlock(^id(id view) {
             id data = ((id (*)(id, SEL))original)(view, selector);
-            DyyinSparkPanelBinding *binding = DyyinSparkPopupForBDX(view);
+            DyyinSparkPanelBindingV103 *binding = DyyinSparkPopupForBDX(view);
             return DyyinSparkProjectValue(data, binding);
         });
         class_replaceMethod(bdx, selector, replacement, method_getTypeEncoding(method)); initialInstalled[i] = YES;
@@ -618,7 +618,7 @@ static void DyyinSparkInstallDetails(void) {
     if (!updateInstalled && DyyinSparkSignature(method, "v", "@@")) {
         IMP original = method_getImplementation(method);
         IMP replacement = imp_implementationWithBlock(^(id view, id data, id processor) {
-            DyyinSparkPanelBinding *binding = DyyinSparkPopupForBDX(view);
+            DyyinSparkPanelBindingV103 *binding = DyyinSparkPopupForBDX(view);
             if (!DyyinSparkValueMatchesScope(data, binding)) return;
             id visible = DyyinSparkProjectValue(data, binding);
             ((void (*)(id, SEL, id, id))original)(view, update, visible, processor);
@@ -648,7 +648,7 @@ void DyyinInstallSpark(void) {
     DyyinInstallSparkMenu();
 }
 
-@interface DyyinSparkController : UITableViewController
+@interface DyyinSparkControllerV103 : UITableViewController
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) NSString *conversation;
 @property(nonatomic, copy) NSString *personName;
@@ -667,7 +667,7 @@ static UITableViewCell *DyyinSparkCell(NSString *title, NSString *subtitle, BOOL
     cell.accessoryType = arrow ? UITableViewCellAccessoryDisclosureIndicator : UITableViewCellAccessoryNone;
     return cell;
 }
-@implementation DyyinSparkController
+@implementation DyyinSparkControllerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = self.conversation.length ? @"自定义火花" : @"聊天火花";
@@ -763,9 +763,9 @@ static UITableViewCell *DyyinSparkCell(NSString *title, NSString *subtitle, BOOL
 @end
 
 UIViewController *DyyinSparkSettingsController(void) {
-    DyyinSparkController *controller = [DyyinSparkController new]; controller.account = DyyinCurrentAccountID(); return controller;
+    DyyinSparkControllerV103 *controller = [DyyinSparkControllerV103 new]; controller.account = DyyinCurrentAccountID(); return controller;
 }
-@protocol DyyinSparkChatItemInitializable <NSObject>
+@protocol DyyinSparkChatItemInitializableV103 <NSObject>
 - (instancetype)initWithIdentifier:(NSString *)identifier;
 @end
 void DyyinSparkAppendChatItem(id provider, NSMutableArray *items) {
@@ -792,7 +792,7 @@ void DyyinSparkAppendChatItem(id provider, NSMutableArray *items) {
     BOOL modelSupported = DyyinSparkSignature(class_getInstanceMethod(cls, initializer), "@", "@");
     DyyinRecordHook(@"spark.chatEntry.itemModel", modelSupported);
     if (!modelSupported) return;
-    id item = [(id<DyyinSparkChatItemInitializable>)[cls alloc] initWithIdentifier:@"com.dyyin.spark-settings"];
+    id item = [(id<DyyinSparkChatItemInitializableV103>)[cls alloc] initWithIdentifier:@"com.dyyin.spark-settings"];
     __weak id weakProvider = provider;
     dispatch_block_t open = ^{
         id currentContext = DyyinRead(weakProvider, @"context");
@@ -803,7 +803,7 @@ void DyyinSparkAppendChatItem(id provider, NSMutableArray *items) {
             (group ? !DyyinSparkIsGroup(currentConversation) : ![peerID isEqual:DyyinSparkContextPeerID(currentContext, currentConversation)])) {
             DyyinToast(@"会话信息已变化，请重新打开聊天信息页"); return;
         }
-        DyyinSparkController *controller = [DyyinSparkController new]; controller.account = account; controller.conversation = identifier;
+        DyyinSparkControllerV103 *controller = [DyyinSparkControllerV103 new]; controller.account = account; controller.conversation = identifier;
         id name = group ? DyyinRead(currentConversation, @"name") : DyyinRead(DyyinRead(currentContext, @"peerUser"), @"nickname");
         if ([name isKindOfClass:NSString.class]) controller.personName = name;
         UIViewController *source = DyyinRead(currentContext, @"hostViewController");

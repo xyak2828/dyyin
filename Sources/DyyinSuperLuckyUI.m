@@ -3,9 +3,9 @@
 #import "DyyinSuperLucky.h"
 #import "DyyinCore.h"
 #import <QuartzCore/QuartzCore.h>
-DyyinSLRecords *DyyinSLRecordStore(void) {
-    static DyyinSLRecords *store; static dispatch_once_t once;
-    dispatch_once(&once,^{ store=[[DyyinSLRecords alloc] initWithDefaults:DyyinPreferences()]; }); return store;
+DyyinSLRecordsV103 *DyyinSLRecordStore(void) {
+    static DyyinSLRecordsV103 *store; static dispatch_once_t once;
+    dispatch_once(&once,^{ store=[[DyyinSLRecordsV103 alloc] initWithDefaults:DyyinPreferences()]; }); return store;
 }
 static UILabel *SLUILabel(UIFontTextStyle style,UIColor *color) {
     UILabel *label=[UILabel new]; label.font=[UIFont preferredFontForTextStyle:style]; label.numberOfLines=0;
@@ -22,11 +22,11 @@ static UIView *SLUIBlock(UILabel *label,NSString *symbol,UIColor *color) {
         [label.topAnchor constraintEqualToAnchor:box.topAnchor constant:12],[label.bottomAnchor constraintEqualToAnchor:box.bottomAnchor constant:-12],
         [box.heightAnchor constraintGreaterThanOrEqualToConstant:48]]]; return box;
 }
-@interface DyyinSLPanel ()
+@interface DyyinSLPanelV103 ()
 @property(nonatomic,strong) UILabel *roomLabel,*prizeLabel,*infoLabel,*clockLabel,*conditionsLabel,*stateLabel;
 @property(nonatomic,strong) UIImageView *stateIcon;
 @end
-@implementation DyyinSLPanel
+@implementation DyyinSLPanelV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.overrideUserInterfaceStyle=DyyinInterfaceStyle();
     self.view.backgroundColor=[UIColor colorWithWhite:0 alpha:.38]; self.view.accessibilityViewIsModal=YES;
@@ -78,12 +78,12 @@ static UIView *SLUIBlock(UILabel *label,NSString *symbol,UIColor *color) {
     _stateIcon.image=[UIImage systemImageNamed:confirmed ? @"checkmark.circle.fill" : @"clock"]; _stateIcon.tintColor=confirmed ? UIColor.systemGreenColor : DyyinAccent();
 }
 @end
-@interface DyyinSLHistoryController : UITableViewController
+@interface DyyinSLHistoryControllerV103 : UITableViewController
 @property(nonatomic,copy) NSArray *items;
 @property(nonatomic,copy) NSString *account;
 @property(nonatomic,strong) NSTimer *accountTimer;
 @end
-@implementation DyyinSLHistoryController
+@implementation DyyinSLHistoryControllerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"超级福袋记录"; DyyinStyleController(self); self.tableView.rowHeight=UITableViewAutomaticDimension; self.tableView.estimatedRowHeight=88;
@@ -133,4 +133,4 @@ static UIView *SLUIBlock(UILabel *label,NSString *symbol,UIColor *color) {
     });
 }
 @end
-void DyyinPresentSuperLuckyHistory(UIViewController *source) { DyyinPresentController(source,[DyyinSLHistoryController new]); }
+void DyyinPresentSuperLuckyHistory(UIViewController *source) { DyyinPresentController(source,[DyyinSLHistoryControllerV103 new]); }

@@ -63,7 +63,7 @@ NSDictionary *DyyinSLSummary(NSDictionary *snapshot) {
     return @{@"title":title.length ? title : @"超级福袋",@"information":information.array,@"conditions":conditions.array,@"countdown":countdown,
         @"message":SLRText([snapshot objectForKey:@"statusText"],1024),@"confirmed":@(SLRBool([snapshot objectForKey:@"hasParticipated"]))};
 }
-@implementation DyyinSLRecords
+@implementation DyyinSLRecordsV103
 - (instancetype)initWithDefaults:(NSUserDefaults *)defaults {
     if ((self=[super init])) {
         _defaults=defaults; _records=[NSMutableArray new]; _lastSnapshots=[NSMutableDictionary new]; id saved=[defaults objectForKey:@"superLucky.records"];
