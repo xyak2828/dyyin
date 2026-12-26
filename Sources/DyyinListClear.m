@@ -15,7 +15,7 @@ static const char DyyinListClearGestureKey;
 static BOOL DyyinListClearGetReady, DyyinListClearPostReady, DyyinListClearCellReady, DyyinListClearLegacyReady, DyyinListClearReloadReady;
 typedef NS_ENUM(NSUInteger, DyyinListKind) { DyyinListRecommendations, DyyinListCollections, DyyinListLikes };
 
-@interface NSObject (DyyinListClearNativeInitialization)
+@interface NSObject (DyyinListClearNativeInitializationV103)
 - (instancetype)initWithUserID:(NSString *)userID;
 - (instancetype)initWithSecUserID:(NSString *)secUserID;
 - (instancetype)initWithCollectsId:(NSNumber *)identifier withCollectsName:(NSString *)name;
@@ -72,7 +72,7 @@ static NSSet<NSString *> *DyyinListClearIDs(id value, BOOL allowDelimited) {
     return result;
 }
 
-@interface DyyinListClearReceipt : NSObject
+@interface DyyinListClearReceiptV103 : NSObject
 @property(nonatomic) DyyinListKind kind;
 @property(nonatomic, copy) NSSet<NSString *> *expectedIDs;
 @property(nonatomic, copy) NSSet<NSString *> *failedIDs;
@@ -81,15 +81,15 @@ static NSSet<NSString *> *DyyinListClearIDs(id value, BOOL allowDelimited) {
 @property(nonatomic) BOOL intercepted, submitted, received, verified;
 @property(nonatomic, copy) NSString *failureReason;
 @end
-@implementation DyyinListClearReceipt
+@implementation DyyinListClearReceiptV103
 @end
 
 typedef id (*DyyinListClearNetworkIMP)(id, SEL, id, id, Class, id);
 static DyyinListClearNetworkIMP DyyinListClearOriginalGet, DyyinListClearOriginalPost;
 static id DyyinListClearNetwork(DyyinListClearNetworkIMP original, id object, SEL command,
                                id URL, id parameters, Class modelClass, id completion) {
-    DyyinListClearReceipt *receipt = NSThread.currentThread.threadDictionary[DyyinListClearScopeKey];
-    if (![receipt isKindOfClass:DyyinListClearReceipt.class]) return original(object, command, URL, parameters, modelClass, completion);
+    DyyinListClearReceiptV103 *receipt = NSThread.currentThread.threadDictionary[DyyinListClearScopeKey];
+    if (![receipt isKindOfClass:DyyinListClearReceiptV103.class]) return original(object, command, URL, parameters, modelClass, completion);
     if (receipt.intercepted) return nil;
     receipt.intercepted = YES;
     if (!completion) { receipt.failureReason = @"取消回调不可用，尚未提交"; return nil; }
@@ -152,7 +152,7 @@ static BOOL DyyinListClearVerificationVisible(void) {
     return NO;
 }
 
-@interface DyyinListClearJob : NSObject <UIGestureRecognizerDelegate> {
+@interface DyyinListClearJobV103 : NSObject <UIGestureRecognizerDelegate> {
     DyyinListClearState _state;
 }
 @property(nonatomic, readonly) BOOL active;
@@ -163,7 +163,7 @@ static BOOL DyyinListClearVerificationVisible(void) {
 @property(nonatomic, strong) NSMutableArray *snapshot;
 @property(nonatomic, strong) NSMutableSet<NSString *> *seenIDs;
 @property(nonatomic, strong) NSMutableSet<NSString *> *seenCursors;
-@property(nonatomic, strong) DyyinListClearReceipt *receipt;
+@property(nonatomic, strong) DyyinListClearReceiptV103 *receipt;
 @property(nonatomic, weak) UIViewController *owner;
 @property(nonatomic, weak) UIViewController *mergedContainer;
 @property(nonatomic, copy) NSString *toastToken;
@@ -175,7 +175,7 @@ static BOOL DyyinListClearVerificationVisible(void) {
 @property(nonatomic, copy) NSString *pauseReason;
 @property(nonatomic, copy) NSDictionary *readCheckpoint;
 @property(nonatomic, strong) id folder, folderReader;
-@property(nonatomic, strong) DyyinListNativeRequest *folderRequest;
+@property(nonatomic, strong) DyyinListNativeRequestV103 *folderRequest;
 @property(nonatomic) BOOL fromSettings, collectionSelection, classificationReady;
 @property(nonatomic) DyyinListCollectionScope collectionScope;
 @property(nonatomic, strong) NSMutableSet<NSString *> *classifiedIDs;
@@ -453,11 +453,11 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
     if (ownerOut) *ownerOut = owner; if (kindOut) *kindOut = (DyyinListKind)kind; if (userOut) *userOut = user;
     return YES;
 }
-@implementation DyyinListClearJob
+@implementation DyyinListClearJobV103
 + (instancetype)shared {
-    static DyyinListClearJob *job; static dispatch_once_t once;
+    static DyyinListClearJobV103 *job; static dispatch_once_t once;
     dispatch_once(&once, ^{
-        job = [DyyinListClearJob new];
+        job = [DyyinListClearJobV103 new];
         [NSNotificationCenter.defaultCenter addObserver:job selector:@selector(settingsChanged) name:DyyinPreferencesChangedNotification object:nil];
         [NSNotificationCenter.defaultCenter addObserver:job selector:@selector(background) name:UIApplicationDidEnterBackgroundNotification object:nil];
     }); return job;
@@ -498,7 +498,7 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
     NSString *token = self.toastToken; uint64_t generation = _state.generation;
     __weak typeof(self) weakSelf = self;
     dispatch_block_t stopAction = ^{
-        DyyinListClearJob *job = weakSelf;
+        DyyinListClearJobV103 *job = weakSelf;
         if (job && job->_state.active && job->_state.generation == generation && [job.toastToken isEqualToString:token])
             [job stop:@"已停止后续清理"];
     };
@@ -530,7 +530,7 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
         uint64_t generation = _state.generation; NSString *account = self.account; DyyinListKind kind = self.kind;
         __weak typeof(self) weakSelf = self; __weak UIViewController *owner = self.owner, *mergedContainer = self.mergedContainer;
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinListClearJob *job = weakSelf;
+            DyyinListClearJobV103 *job = weakSelf;
             if (job && !job->_state.active && job->_state.generation == generation)
                 DyyinListClearRefreshProfile(owner, mergedContainer, kind, account);
         });
@@ -647,7 +647,7 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
     __block id folderDisabled = nil;
     void (^completion)(NSArray *, NSError *) = ^(NSArray *items, NSError *error) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinListClearJob *job = weakSelf;
+            DyyinListClearJobV103 *job = weakSelf;
             if (!job || !DyyinListClearIsCurrent(&job->_state, generation, ticket) ||
                 ![job current] || !DyyinListClearConsume(&job->_state, generation, ticket)) return;
             if (error || ![items isKindOfClass:NSArray.class]) {
@@ -691,14 +691,14 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
     };
     @try {
         if (self.folderReader) {
-            self.folderRequest=[DyyinListNativeRequest account:self.account target:nil model:NSClassFromString(@"AWEFavoriteFileVideoResponseModel") invoke:^{
+            self.folderRequest=[DyyinListNativeRequestV103 account:self.account target:nil model:NSClassFromString(@"AWEFavoriteFileVideoResponseModel") invoke:^{
                 ((void (*)(id,SEL,id))objc_msgSend)(reader,selector,^{ });
             } completion:^(id response,NSError *error) {
                 folderMore=DyyinListMore(response);
                 folderCursor=DyyinIdentifier(DyyinRead(response,@"cursor"));
                 folderDisabled=DyyinRead(response,@"disabledItemIds");
                 id items=DyyinRead(response,@"awemeList");
-                DyyinListClearJob *job=weakSelf;
+                DyyinListClearJobV103 *job=weakSelf;
                 if (job && DyyinListClearIsCurrent(&job->_state,generation,ticket)) {
                     id disabled=DyyinRead(response,@"disabledItemIds");
                     if ([disabled isKindOfClass:NSArray.class] && [disabled count]) job.hasUnavailableItems=YES;
@@ -791,17 +791,17 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
     if (!DyyinWrite(self.dataController, @"dataSource", [models mutableCopy])) { [self stop:@"当前版本无法准备取消操作，已停止后续处理"]; return; }
     uint64_t ticket = DyyinListClearIssue(&_state), generation = _state.generation;
     if (!ticket) return;
-    DyyinListClearReceipt *receipt = [DyyinListClearReceipt new]; receipt.kind = self.kind; receipt.expectedIDs = ids; self.receipt = receipt;
+    DyyinListClearReceiptV103 *receipt = [DyyinListClearReceiptV103 new]; receipt.kind = self.kind; receipt.expectedIDs = ids; self.receipt = receipt;
     __weak typeof(self) weakSelf = self;
     receipt.current = ^BOOL {
-        DyyinListClearJob *job = weakSelf;
+        DyyinListClearJobV103 *job = weakSelf;
         return job && DyyinListClearIsCurrent(&job->_state, generation, ticket) && [job current];
     };
     self.requestStartedAt = CACurrentMediaTime(); self.timeoutAt = self.requestStartedAt + 30;
     [self updateProgress];
     void (^completion)(BOOL) = ^(__unused BOOL nativeSuccess) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinListClearJob *job = weakSelf;
+            DyyinListClearJobV103 *job = weakSelf;
             if (!job || !DyyinListClearIsCurrent(&job->_state, generation, ticket) ||
                 ![job current] || !DyyinListClearConsume(&job->_state, generation, ticket)) return;
             job.pauseReason = nil;
@@ -935,7 +935,7 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
     DyyinStyleController(alert); alert.view.tintColor = DyyinAccent(); [owner presentViewController:alert animated:YES completion:nil];
 }
 - (NSDictionary *)collectionState {
-    DyyinListClearJob *job=self;
+    DyyinListClearJobV103 *job=self;
     if (job.kind!=DyyinListCollections || !job.taskID.length || ![job.account isEqual:DyyinCurrentAccountID()]) return nil;
     return @{@"active":@(job.active), @"taskID":job.taskID, @"account":job.account,
         @"message":job.progressMessage ?: @"", @"total":@(job.collectionSelection && job.collectionScope==DyyinListCollectionUnclassified && !job.classificationReady ? 0 : job->_state.total), @"confirmed":@(job->_state.confirmed),
@@ -944,9 +944,9 @@ static BOOL DyyinListClearTargetForView(UIView *view, UIViewController **ownerOu
 }
 @end
 
-NSDictionary *DyyinListCollectionTaskState(void) { return [DyyinListClearJob.shared collectionState]; }
+NSDictionary *DyyinListCollectionTaskState(void) { return [DyyinListClearJobV103.shared collectionState]; }
 BOOL DyyinListStartCollectionClear(NSArray *folders, DyyinListCollectionScope scope, UIViewController *source) {
-    DyyinListClearJob *job=DyyinListClearJob.shared; NSString *account=DyyinCurrentAccountID(); id user=DyyinListCurrentUser();
+    DyyinListClearJobV103 *job=DyyinListClearJobV103.shared; NSString *account=DyyinCurrentAccountID(); id user=DyyinListCurrentUser();
     if (!source || !account.length || !user) { DyyinToast(@"账号资料已变化，请重新进入"); return NO; }
     if (![folders isKindOfClass:NSArray.class] || folders.count>2000 || scope>DyyinListCollectionFolders || (scope==DyyinListCollectionFolders && !folders.count)) return NO;
     NSMutableArray *scopes=[NSMutableArray new], *ids=[NSMutableArray new];
@@ -972,21 +972,21 @@ BOOL DyyinListStartCollectionClear(NSArray *folders, DyyinListCollectionScope sc
     job.folderIndex=0; job.folder=scopes.firstObject; job.readLimit=DYYIN_LIST_CLEAR_MAX_ITEMS; job.reverseOrder=NO;
     [job startKind:DyyinListCollections user:user owner:source mergedContainer:nil]; return job.active;
 }
-void DyyinListShowClearTask(UIViewController *source) { [DyyinListClearJob.shared showTaskFrom:source]; }
+void DyyinListShowClearTask(UIViewController *source) { [DyyinListClearJobV103.shared showTaskFrom:source]; }
 void DyyinListStopCollectionClear(void) {
-    DyyinListClearJob *job=DyyinListClearJob.shared;
+    DyyinListClearJobV103 *job=DyyinListClearJobV103.shared;
     if (job.active && job.kind==DyyinListCollections) [job stop:@"已停止后续收藏清理"];
 }
 
-@interface DyyinListClearSettingsViewController : UITableViewController
+@interface DyyinListClearSettingsViewControllerV103 : UITableViewController
 @end
-@implementation DyyinListClearSettingsViewController
+@implementation DyyinListClearSettingsViewControllerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"列表清理"; self.tableView.rowHeight = UITableViewAutomaticDimension; self.tableView.estimatedRowHeight = 72;
     self.tableView.sectionHeaderHeight = UITableViewAutomaticDimension; self.tableView.sectionFooterHeight = UITableViewAutomaticDimension;
     self.tableView.separatorInset = UIEdgeInsetsMake(0, 20, 0, 20);
-    if (@available(iOS 15.0, *)) self.tableView.sectionHeaderTopPadding = 6;
+    if (DyyinOSAtLeast(15)) self.tableView.sectionHeaderTopPadding = 6;
     if (self.navigationController.viewControllers.firstObject == self)
         self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"返回" style:UIBarButtonItemStylePlain target:self action:@selector(close)];
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:DyyinPreferencesChangedNotification object:nil]; [self refresh];
@@ -1008,7 +1008,7 @@ void DyyinListStopCollectionClear(void) {
     cell.detailTextLabel.font = [UIFont systemFontOfSize:12]; cell.detailTextLabel.textColor = UIColor.secondaryLabelColor; cell.detailTextLabel.numberOfLines = 0;
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
     if (path.section == 0 && path.row == 1) {
-        cell.textLabel.text = @"当前清理任务"; cell.detailTextLabel.text = DyyinListClearJob.shared.active ? @"查看进度、继续暂停的读取或停止任务" : DyyinFollowClearActive() ? @"关注清理进行中，点击查看" : @"当前没有进行中的任务";
+        cell.textLabel.text = @"当前清理任务"; cell.detailTextLabel.text = DyyinListClearJobV103.shared.active ? @"查看进度、继续暂停的读取或停止任务" : DyyinFollowClearActive() ? @"关注清理进行中，点击查看" : @"当前没有进行中的任务";
         cell.imageView.image = DyyinMenuIcon(@"list.bullet.rectangle"); cell.imageView.tintColor = DyyinAccent();
         cell.selectionStyle = UITableViewCellSelectionStyleDefault; cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
     } else if (path.section == 0) {
@@ -1028,16 +1028,16 @@ void DyyinListStopCollectionClear(void) {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section==2) { DyyinPresentController(self,DyyinFollowClearController()); return; }
     if (indexPath.section==1) {
-        if (DyyinListClearJob.shared.active && (indexPath.row!=DyyinListCollections || DyyinListClearJob.shared.kind!=DyyinListCollections)) { [DyyinListClearJob.shared showTaskFrom:self]; return; }
+        if (DyyinListClearJobV103.shared.active && (indexPath.row!=DyyinListCollections || DyyinListClearJobV103.shared.kind!=DyyinListCollections)) { [DyyinListClearJobV103.shared showTaskFrom:self]; return; }
         id user=DyyinListCurrentUser();
         if (!user) { DyyinToast(@"当前账号资料未就绪，请先回到主页刷新"); return; }
         if (indexPath.row==DyyinListCollections) {
             DyyinPresentController(self,DyyinListFoldersController());
-        } else [DyyinListClearJob.shared chooseKind:(DyyinListKind)indexPath.row user:user owner:self merged:nil settings:YES folder:nil];
+        } else [DyyinListClearJobV103.shared chooseKind:(DyyinListKind)indexPath.row user:user owner:self merged:nil settings:YES folder:nil];
         return;
     }
     if (indexPath.section == 0 && indexPath.row == 1) {
-        if (DyyinListClearJob.shared.active) [DyyinListClearJob.shared showTaskFrom:self];
+        if (DyyinListClearJobV103.shared.active) [DyyinListClearJobV103.shared showTaskFrom:self];
         else if (DyyinFollowClearActive()) DyyinPresentController(self,DyyinFollowClearController());
         else DyyinToast(@"当前没有进行中的清理任务");
     }
@@ -1051,8 +1051,8 @@ static void (*DyyinListClearOriginalReload)(id, SEL);
 static void DyyinListClearAttach(id cell) {
     if (![cell isKindOfClass:UIView.class]) return;
     if (objc_getAssociatedObject(cell, &DyyinListClearGestureKey)) return;
-    UILongPressGestureRecognizer *gesture = [[UILongPressGestureRecognizer alloc] initWithTarget:DyyinListClearJob.shared action:@selector(longPress:)];
-    gesture.minimumPressDuration = .65; gesture.allowableMovement = 12; gesture.cancelsTouchesInView = NO; gesture.delegate = DyyinListClearJob.shared;
+    UILongPressGestureRecognizer *gesture = [[UILongPressGestureRecognizer alloc] initWithTarget:DyyinListClearJobV103.shared action:@selector(longPress:)];
+    gesture.minimumPressDuration = .65; gesture.allowableMovement = 12; gesture.cancelsTouchesInView = NO; gesture.delegate = DyyinListClearJobV103.shared;
     gesture.delaysTouchesBegan = NO; gesture.delaysTouchesEnded = NO;
     [(UIView *)cell addGestureRecognizer:gesture]; objc_setAssociatedObject(cell, &DyyinListClearGestureKey, gesture, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -1080,7 +1080,7 @@ static BOOL DyyinListClearInstallNetwork(Class cls, SEL selector, IMP replacemen
 }
 void DyyinInstallListClear(void) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinInstallListClear(); }); return; }
-    (void)DyyinListClearJob.shared; DyyinInstallListNative();
+    (void)DyyinListClearJobV103.shared; DyyinInstallListNative();
     Class service = NSClassFromString(@"AWENetworkService");
     if (!DyyinListClearGetReady)
         DyyinListClearGetReady = DyyinListClearInstallNetwork(service, NSSelectorFromString(@"getWithURLString:params:modelClass:completion:"), (IMP)DyyinListClearGet, (IMP *)&DyyinListClearOriginalGet);
@@ -1120,8 +1120,8 @@ void DyyinInstallListClear(void) {
     DyyinRecordHook(@"列表清理 · 喜欢与收藏回执", DyyinListClearGetReady);
     DyyinRecordHook(@"列表清理 · 推荐回执", DyyinListClearPostReady);
 }
-UIViewController *DyyinListClearSettingsController(void) { return [DyyinListClearSettingsViewController new]; }
+UIViewController *DyyinListClearSettingsController(void) { return [DyyinListClearSettingsViewControllerV103 new]; }
 void DyyinResetListClear(void) {
     DyyinSet(DyyinListClearEnabledKey, @NO); DyyinFollowClearStop();
-    [DyyinListClearJob.shared stop:@"已恢复默认设置，后续操作已停止"];
+    [DyyinListClearJobV103.shared stop:@"已恢复默认设置，后续操作已停止"];
 }

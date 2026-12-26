@@ -29,10 +29,10 @@ static NSString *LNEncoding(id object,NSString *name) {
 static BOOL LNCan(id object,NSString *name,const char *result,NSArray *args) {
     return object && LNClassCan(object_getClass(object),name,result,args);
 }
-@interface DyyinLampWeakHost : NSObject
+@interface DyyinLampWeakHostV103 : NSObject
 @property(nonatomic,weak) UIViewController *owner;
 @end
-@implementation DyyinLampWeakHost @end
+@implementation DyyinLampWeakHostV103 @end
 static id LNGet(id object,NSString *key) { return DyyinLiveRoomValue(object,key); }
 static NSString *LNID(id raw) { NSString *s=DyyinLampInteger(raw); return s.longLongValue>0 ? s : nil; }
 static NSString *LNUserID(id user) { return LNID(LNGet(user,@"userID")) ?: LNID(LNGet(user,@"idStr")) ?: LNID(LNGet(user,@"id_p")); }
@@ -131,7 +131,7 @@ NSDictionary *DyyinLampNativeContext(UIViewController *owner,NSString *room) {
         id model=LNRoomModel(service,room);
         id user=LNGet(model,@"owner"); NSString *anchor=LNUserID(user);
         if (!anchor.length || !model) return nil;
-        DyyinLampWeakHost *host=[DyyinLampWeakHost new]; host.owner=owner;
+        DyyinLampWeakHostV103 *host=[DyyinLampWeakHostV103 new]; host.owner=owner;
         return @{@"roomService":service,@"user":user,@"anchor":anchor,@"room":room,@"host":host};
     } @catch (__unused NSException *e) { return nil; }
 }
@@ -183,7 +183,7 @@ static NSDictionary *LNPrepare(NSDictionary *context,NSDictionary *snapshot,NSDi
         NSMutableArray *failures=[NSMutableArray new];
         report[@"followed"]=@(DyyinLampNativeFollowed(context));
         if (![report[@"followed"] boolValue]) [failures addObject:@"not_followed"];
-        UIViewController *host=[(DyyinLampWeakHost *)context[@"host"] owner];
+        UIViewController *host=[(DyyinLampWeakHostV103 *)context[@"host"] owner];
         NSString *send=@"sendGiftWithGiftId:config:count:sendType:sendScene:extra:callback:";
         id apiService=LNService(host,context[@"room"],@"IESLiveSendGiftAPI");
         id api=LNForwardTarget(apiService,send);

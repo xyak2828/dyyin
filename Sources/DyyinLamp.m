@@ -24,17 +24,17 @@ static NSString *LPDay(void) {
     return cached;
 }
 static void LPMain(dispatch_block_t block) { if (NSThread.isMainThread) block(); else dispatch_async(dispatch_get_main_queue(),block); }
-@class DyyinLampRun;
-static DyyinLampRun *LPActive;
+@class DyyinLampRunV103;
+static DyyinLampRunV103 *LPActive;
 static char LPVisitKey;
 
-@interface DyyinLampVisit : NSObject
+@interface DyyinLampVisitV103 : NSObject
 @property(nonatomic,copy) NSString *room,*account,*day;
 @property(nonatomic) NSUInteger generation,mask;
-@property(nonatomic,strong) DyyinLampRun *run;
+@property(nonatomic,strong) DyyinLampRunV103 *run;
 @end
-@implementation DyyinLampVisit @end
-@interface DyyinLampRun : NSObject
+@implementation DyyinLampVisitV103 @end
+@interface DyyinLampRunV103 : NSObject
 @property(nonatomic,weak) UIViewController *owner;
 @property(nonatomic,copy) NSString *room,*account,*anchor,*day;
 @property(nonatomic) NSUInteger generation,mask,serial,reads,contextTries,prepareTries,resetRetries;
@@ -59,7 +59,7 @@ static char LPVisitKey;
 - (void)reserveAndSend;
 - (void)readAfter;
 @end
-@implementation DyyinLampRun
+@implementation DyyinLampRunV103
 - (BOOL)scopeValid {
     return self.owner && LPMask()==self.mask && self.mask && DyyinAccountScopeMatches(self.account,self.generation) &&
         !DyyinLiveIdentityAutomaticActionsPaused() && !DyyinLiveIdentityBlocksAutomationForRoom(self.room) &&
@@ -83,7 +83,7 @@ static char LPVisitKey;
     self.done=YES; [self cancel];
     if (refresh) DyyinLampNativeRefreshWallet();
     if (completed) {
-        DyyinLampRun *run=self;
+        DyyinLampRunV103 *run=self;
         NSString *key=[NSString stringWithFormat:@"lamp/%@/%@/%@",self.account,self.anchor,self.day];
         DyyinEnqueueLiveToast(key,@"lamp",@"续灯任务已完成，已消费 1 钻",YES,self.owner.viewIfLoaded.window,
             ^BOOL { return [run scopeValid]; },nil);
@@ -93,7 +93,7 @@ static char LPVisitKey;
 - (NSUInteger)waitForReply {
     NSUInteger token=++self.serial; __weak typeof(self) weak=self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,15*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinLampRun *run=weak; if (!run || run.finished || run.serial!=token) return;
+        DyyinLampRunV103 *run=weak; if (!run || run.finished || run.serial!=token) return;
         if (![run current]) { [run cancel]; return; }
         [run finish:run.submitted ? @"结果暂未确认，请到官方灯牌页核对，本日不重复提交" : @"读取超时，本次未操作"];
     }); return token;
@@ -105,7 +105,7 @@ static char LPVisitKey;
     NSTimeInterval delay=delays[self.resetRetries++];
     __weak typeof(self) weak=self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-        DyyinLampRun *run=weak;
+        DyyinLampRunV103 *run=weak;
         if (![run current]) { [run cancel]; return; }
         NSDictionary *context=DyyinLampNativeContext(run.owner,run.room);
         if (![context[@"anchor"] isEqual:run.anchor]) { [run finish:@"主播信息已变化，未继续操作"]; return; }
@@ -146,7 +146,7 @@ static char LPVisitKey;
     __block BOOL callbackArrived=NO;
     void (^reply)(id,NSError *)=[^(id response,NSError *error) {
         LPMain(^{
-            callbackArrived=YES; DyyinLampRun *run=weak; if (![run accept:token]) return; run.readTask=nil;
+            callbackArrived=YES; DyyinLampRunV103 *run=weak; if (![run accept:token]) return; run.readTask=nil;
             NSDictionary *snapshot=error ? nil : DyyinLampSnapshot(response,run.anchor);
             BOOL confirmed=verification && snapshot && [snapshot[@"status"] isEqual:@"1"] && DyyinLampTaskDone(snapshot,1);
             if (verification && !confirmed) {
@@ -198,7 +198,7 @@ static char LPVisitKey;
         if (++self.prepareTries<8) {
             __weak typeof(self) weak=self;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,NSEC_PER_SEC),dispatch_get_main_queue(),^{
-                DyyinLampRun *run=weak; if (![run current]) { [run cancel]; return; }
+                DyyinLampRunV103 *run=weak; if (![run current]) { [run cancel]; return; }
                 run.context=DyyinLampNativeContext(run.owner,run.room);
                 if (run.context && ![run.context[@"anchor"] isEqual:run.anchor]) { [run finish:@"主播信息已变化，未继续操作"]; return; }
                 [run chooseStep];
@@ -218,7 +218,7 @@ static char LPVisitKey;
     NSUInteger token=[self waitForReply]; __weak typeof(self) weak=self;
     BOOL started=DyyinLampNativeWallet(^(id response,NSError *error) {
         LPMain(^{
-            DyyinLampRun *run=weak; if (![run accept:token]) return;
+            DyyinLampRunV103 *run=weak; if (![run accept:token]) return;
             run.before=error ? nil : DyyinLampWalletBalance(response,run.account);
             if (!run.before || run.mutation!=DyyinLampNativeMutation() || DyyinLampNativeBusy()) { [run finish:@"余额尚未确认或正在变化，本次自动任务已暂停"]; return; }
             if (run.before.longLongValue<[run.task[@"price"] longLongValue]*10) { [run finish:@"钻石余额不足，未继续操作"]; return; }
@@ -232,7 +232,7 @@ static char LPVisitKey;
     if (!DyyinLampNativeFollowed(self.context)) { [self finish:nil]; return; }
     NSUInteger token=[self waitForReply]; __weak typeof(self) weak=self;
     DyyinLampReserve(self.account,self.anchor,self.day,self.taskType,^(NSInteger reserved,dispatch_block_t undoUnsent) {
-        DyyinLampRun *run=weak;
+        DyyinLampRunV103 *run=weak;
         if (![run accept:token]) { if (undoUnsent) undoUnsent(); return; }
         if (reserved<=0) { [run finish:reserved==0 ? @"本日已保留该任务记录，为避免重复消费，请到官方灯牌页核对" : @"无法保存任务记录，未继续操作"]; return; }
         if (run.mutation!=DyyinLampNativeMutation() || DyyinLampNativeBusy()) {
@@ -246,7 +246,7 @@ static char LPVisitKey;
             run.submitted=YES; run.allCostsKnown=NO;
             sent=DyyinLampNativeSend(run.context,run.prepared,^(BOOL success,id data,NSError *error) {
                 LPMain(^{
-                    DyyinLampRun *current=weak; if (![current accept:receiptToken]) return;
+                    DyyinLampRunV103 *current=weak; if (![current accept:receiptToken]) return;
                     if (!success || error) { [current finish:@"未收到成功回执，请到官方灯牌页核对，本日不重复提交"]; return; }
                     current.receipt=DyyinLampReceiptBalance(data,current.task[@"gift"]);
                     current.reads=0;
@@ -267,7 +267,7 @@ static char LPVisitKey;
     NSUInteger token=[self waitForReply]; __weak typeof(self) weak=self;
     BOOL started=DyyinLampNativeWallet(^(id response,NSError *error) {
         LPMain(^{
-            DyyinLampRun *run=weak; if (![run accept:token]) return;
+            DyyinLampRunV103 *run=weak; if (![run accept:token]) return;
             NSNumber *after=error ? nil : DyyinLampWalletBalance(response,run.account);
             NSNumber *cost=DyyinLampActualCost(run.before,run.receipt,after,[run.task[@"price"] longLongValue],
                 run.mutation==DyyinLampNativeMutation() && !DyyinLampNativeBusy());
@@ -282,7 +282,7 @@ static char LPVisitKey;
 @end
 void DyyinLampDeactivate(UIViewController *owner) {
     if (!NSThread.isMainThread) { __weak UIViewController *weak=owner; LPMain(^{ DyyinLampDeactivate(weak); }); return; }
-    DyyinLampVisit *visit=owner ? objc_getAssociatedObject(owner,&LPVisitKey) : nil;
+    DyyinLampVisitV103 *visit=owner ? objc_getAssociatedObject(owner,&LPVisitKey) : nil;
     [visit.run cancel]; if (owner) objc_setAssociatedObject(owner,&LPVisitKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 void DyyinLampRefresh(UIViewController *owner,NSString *room) {
@@ -297,7 +297,7 @@ void DyyinLampRefresh(UIViewController *owner,NSString *room) {
         !DyyinLiveIdentityHasRoom(room)) return;
     (void)DyyinCurrentAccountID(); NSUInteger generation=0; NSString *account=DyyinAccountScopeCaptureKnownID(&generation);
     if (!account.length) return;
-    DyyinLampVisit *visit=objc_getAssociatedObject(owner,&LPVisitKey);
+    DyyinLampVisitV103 *visit=objc_getAssociatedObject(owner,&LPVisitKey);
     NSString *day=LPDay();
     BOOL sameVisit=visit && [visit.room isEqual:room] && [visit.account isEqual:account] &&
         visit.generation==generation && visit.mask==mask;
@@ -308,8 +308,8 @@ void DyyinLampRefresh(UIViewController *owner,NSString *room) {
     BOOL crossedDay=sameVisit && [visit.day compare:day]==NSOrderedAscending;
     [visit.run cancel];
     if (LPActive && LPActive.owner!=owner) [LPActive cancel];
-    visit=[DyyinLampVisit new]; visit.room=room; visit.account=account; visit.generation=generation; visit.mask=mask; visit.day=day;
-    DyyinLampRun *run=[DyyinLampRun new]; run.owner=owner; run.room=room; run.account=account; run.generation=generation;
+    visit=[DyyinLampVisitV103 new]; visit.room=room; visit.account=account; visit.generation=generation; visit.mask=mask; visit.day=day;
+    DyyinLampRunV103 *run=[DyyinLampRunV103 new]; run.owner=owner; run.room=room; run.account=account; run.generation=generation;
     run.mask=mask; run.day=day; run.crossedDay=crossedDay; visit.run=run; LPActive=run;
     objc_setAssociatedObject(owner,&LPVisitKey,visit,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [run start];

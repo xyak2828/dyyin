@@ -4,19 +4,19 @@
 #import "DyyinListClear.h"
 #import <QuartzCore/QuartzCore.h>
 
-@interface DyyinListFolderPrivacyBadge : UILabel
+@interface DyyinListFolderPrivacyBadgeV103 : UILabel
 @end
-@implementation DyyinListFolderPrivacyBadge
+@implementation DyyinListFolderPrivacyBadgeV103
 - (CGSize)intrinsicContentSize { CGSize size=[super intrinsicContentSize]; return CGSizeMake(ceil(size.width)+20,ceil(size.height)+8); }
 - (CGSize)sizeThatFits:(CGSize)size { CGSize content=[super sizeThatFits:size]; return CGSizeMake(ceil(content.width)+20,ceil(content.height)+8); }
 - (void)drawTextInRect:(CGRect)rect { [super drawTextInRect:UIEdgeInsetsInsetRect(rect,UIEdgeInsetsMake(4,10,4,10))]; }
 - (void)layoutSubviews { [super layoutSubviews]; self.layer.cornerRadius=CGRectGetHeight(self.bounds)/2; }
 @end
 
-@interface DyyinListFolderViewController : UIViewController <UITableViewDataSource,UITableViewDelegate>
+@interface DyyinListFolderViewControllerV103 : UIViewController <UITableViewDataSource,UITableViewDelegate>
 @property(nonatomic, copy) NSString *account, *message, *resultMessage, *taskID;
 @property(nonatomic, strong) id reader;
-@property(nonatomic, strong) DyyinListNativeRequest *request;
+@property(nonatomic, strong) DyyinListNativeRequestV103 *request;
 @property(nonatomic, strong) NSMutableArray *folders;
 @property(nonatomic, strong) NSMutableSet *seen, *cursors, *selectedIDs;
 @property(nonatomic, strong) NSDictionary *checkpoint;
@@ -30,7 +30,7 @@
 @property(nonatomic) NSUInteger generation, pages;
 @property(nonatomic) NSTimeInterval nextAt, waitingAt;
 @end
-@implementation DyyinListFolderViewController
+@implementation DyyinListFolderViewControllerV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"收藏清理"; DyyinStyleController(self);
     self.account=DyyinCurrentAccountID(); self.folders=[NSMutableArray new]; self.seen=[NSMutableSet new];
@@ -161,10 +161,10 @@
     for (NSString *key in @[@"cursor",@"hasMore"]) { id v=DyyinRead(self.reader,key); if (v) checkpoint[key]=v; } self.checkpoint=checkpoint;
     self.waiting=YES; self.waitingAt=CACurrentMediaTime(); self.message=@"正在读取收藏分类…"; [self render]; NSUInteger generation=++self.generation;
     __weak typeof(self) weakSelf=self; id reader=self.reader;
-    self.request=[DyyinListNativeRequest account:self.account target:nil model:NSClassFromString(@"AWEProfileFavoriteCollectsListResponseModel") invoke:^{
+    self.request=[DyyinListNativeRequestV103 account:self.account target:nil model:NSClassFromString(@"AWEProfileFavoriteCollectsListResponseModel") invoke:^{
         ((void (*)(id,SEL,id,id,id,id))objc_msgSend)(reader,NSSelectorFromString(name),nil,nil,nil,^{ });
     } completion:^(id response,NSError *error) {
-        DyyinListFolderViewController *c=weakSelf; if (!c || generation!=c.generation) return;
+        DyyinListFolderViewControllerV103 *c=weakSelf; if (!c || generation!=c.generation) return;
         c.waiting=NO; c.request=nil;
         if (error) { c.failed=YES; c.message=DyyinListVerificationVisible() ? @"检测到抖音验证，分类目录读取已暂停；完成验证后可继续" : @"分类目录读取请求未成功，已读内容保留；请检查网络后重试"; [c render]; return; }
         NSArray *items=DyyinRead(response,@"collectsInfoData") ?: DyyinRead(response,@"favoriteFolderList"); NSNumber *more=DyyinListMore(response);
@@ -210,7 +210,7 @@
         id privacy=DyyinRead(folder,@"isSecret");
         if ([privacy isKindOfClass:NSNumber.class]) {
             BOOL secret=[privacy boolValue]; privacyText=secret ? @"私密" : @"公开";
-            DyyinListFolderPrivacyBadge *badge=[DyyinListFolderPrivacyBadge new]; badge.text=privacyText;
+            DyyinListFolderPrivacyBadgeV103 *badge=[DyyinListFolderPrivacyBadgeV103 new]; badge.text=privacyText;
             badge.font=[[UIFontMetrics metricsForTextStyle:UIFontTextStyleCaption1] scaledFontForFont:[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold]];
             badge.adjustsFontForContentSizeCategory=YES; badge.textAlignment=NSTextAlignmentCenter;
             badge.textColor=secret ? UIColor.systemOrangeColor : UIColor.systemBlueColor;
@@ -267,11 +267,11 @@
     if (self.unclassified) message=[@"先核对全部收藏文件夹，再筛选未分类作品。核对不完整时会暂停，期间请勿调整收藏分类。\n\n" stringByAppendingString:message];
     __weak typeof(self) weakSelf=self;
     DyyinConfirm(self,@"清理选中收藏？",message,@"确认清理",YES,^{
-        DyyinListFolderViewController *c=weakSelf;
+        DyyinListFolderViewControllerV103 *c=weakSelf;
         if (!c || ![account isEqual:DyyinCurrentAccountID()] || [DyyinListCollectionTaskState()[@"active"] boolValue]) return;
         c.generation++; [c.request cancel]; c.request=nil; c.waiting=NO; c.resultMessage=nil;
         if (!DyyinListStartCollectionClear(selected,collectionScope,c)) [c render];
     });
 }
 @end
-UIViewController *DyyinListFoldersController(void) { return [DyyinListFolderViewController new]; }
+UIViewController *DyyinListFoldersController(void) { return [DyyinListFolderViewControllerV103 new]; }

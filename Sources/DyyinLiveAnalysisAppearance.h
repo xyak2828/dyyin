@@ -7,7 +7,7 @@ FOUNDATION_EXPORT NSDictionary *DyyinLAPanelStoreStyle(DyyinLAPanelStyle style);
 FOUNDATION_EXPORT CGFloat DyyinLAPanelContentScale(UIView *view);
 FOUNDATION_EXPORT UIViewController *DyyinLiveAnalysisAppearanceController(void);
 
-@interface DyyinLAPanelCanvas : UIView
+@interface DyyinLAPanelCanvasV103 : UIView
 - (instancetype)initWithContent:(UIView *)content;
 @property(nonatomic) DyyinLAPanelStyle style;
 @property(nonatomic) CGPoint normalizedPosition;

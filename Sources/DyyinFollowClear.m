@@ -9,20 +9,20 @@ static NSString *DyyinFollowText(id value) { return [value isKindOfClass:NSStrin
 static NSString *DyyinFollowUID(id user) { return DyyinListID(DyyinRead(user,@"userID")); }
 static NSString *DyyinFollowRemark(id user) { NSString *alias=DyyinFollowText(DyyinRead(user,@"alias")); return alias.length ? alias : DyyinFollowText(DyyinRead(user,@"remarkName")); }
 static BOOL DyyinFollowPluginSpecial(id user) {
-    DyyinRadarStore *store=DyyinRadarStore.shared;
+    DyyinRadarStoreV103 *store=DyyinRadarStoreV103.shared;
     NSString *uid=DyyinFollowUID(user);
     return uid.length && [store.accountID isEqual:DyyinCurrentAccountID()] && [store target:uid]!=nil;
 }
 static BOOL DyyinFollowSpecial(id user) {
     return [DyyinRead(user,@"specialFollowStatus") longLongValue]>0 || DyyinFollowPluginSpecial(user);
 }
-@interface DyyinFollowJob : NSObject
+@interface DyyinFollowJobV103 : NSObject
 @property(nonatomic, copy) NSString *account, *message, *toastToken;
 @property(nonatomic, strong) NSMutableArray *users;
 @property(nonatomic, strong) NSMutableSet *seen, *cursors, *selected, *excluded, *uncertain;
 @property(nonatomic, strong) NSArray *queue;
 @property(nonatomic, strong) id manager;
-@property(nonatomic, strong) DyyinListNativeRequest *request;
+@property(nonatomic, strong) DyyinListNativeRequestV103 *request;
 @property(nonatomic, strong) NSDictionary *checkpoint;
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic, copy) dispatch_block_t changed;
@@ -41,8 +41,8 @@ static BOOL DyyinFollowSpecial(id user) {
 - (BOOL)protectedUser:(id)user;
 - (void)startRemoval;
 @end
-@implementation DyyinFollowJob
-+ (instancetype)shared { static DyyinFollowJob *job; static dispatch_once_t once; dispatch_once(&once,^{ job=[self new];
+@implementation DyyinFollowJobV103
++ (instancetype)shared { static DyyinFollowJobV103 *job; static dispatch_once_t once; dispatch_once(&once,^{ job=[self new];
     [NSNotificationCenter.defaultCenter addObserver:job selector:@selector(background) name:UIApplicationDidEnterBackgroundNotification object:nil];
     [NSNotificationCenter.defaultCenter addObserver:job selector:@selector(settingsChanged) name:DyyinPreferencesChangedNotification object:nil];
 }); return job; }
@@ -123,10 +123,10 @@ static BOOL DyyinFollowSpecial(id user) {
     NSMutableDictionary *checkpoint=[NSMutableDictionary new];
     for (NSString *key in @[@"minTime",@"maxTime",@"hasMore"]) { id value=DyyinRead(self.manager,key); checkpoint[key]=value ?: NSNull.null; } self.checkpoint=checkpoint;
     __weak typeof(self) weakSelf=self; id manager=self.manager;
-    self.request=[DyyinListNativeRequest account:self.account target:nil model:NSClassFromString(@"AWEUserFollowingResponse") invoke:^{
+    self.request=[DyyinListNativeRequestV103 account:self.account target:nil model:NSClassFromString(@"AWEUserFollowingResponse") invoke:^{
         ((void (*)(id,SEL,id))objc_msgSend)(manager,NSSelectorFromString(@"fetchUserFollowingWithCompletion:"),^{ });
     } completion:^(id response,NSError *error) {
-        DyyinFollowJob *job=weakSelf; if (!job || job.generation!=generation) return;
+        DyyinFollowJobV103 *job=weakSelf; if (!job || job.generation!=generation) return;
         job.waiting=NO; job.request=nil;
         NSArray *users=DyyinRead(response,@"userList"); id more=DyyinRead(response,@"hasMore");
         NSString *responseUser=DyyinListID(DyyinRead(response,@"userID"));
@@ -177,10 +177,10 @@ static BOOL DyyinFollowSpecial(id user) {
     DyyinWrite(context,@"needFakeFollow",@NO);
     self.removeStartedAt=CACurrentMediaTime(); self.waiting=YES; self.waitingAt=self.removeStartedAt; NSUInteger generation=++self.generation; __weak typeof(self) weakSelf=self;
     self.message=@"等待官方确认";
-    self.request=[DyyinListNativeRequest account:self.account target:uid model:NSClassFromString(@"AWEUserFollowResponseModel") invoke:^{
+    self.request=[DyyinListNativeRequestV103 account:self.account target:uid model:NSClassFromString(@"AWEUserFollowResponseModel") invoke:^{
         ((void (*)(id,SEL,id,id))objc_msgSend)(service,NSSelectorFromString(@"unfollow:completion:"),context,^{ });
     } completion:^(id response,NSError *error) {
-        DyyinFollowJob *job=weakSelf; if (!job || job.generation!=generation) return;
+        DyyinFollowJobV103 *job=weakSelf; if (!job || job.generation!=generation) return;
         job.waiting=NO; job.request=nil;
         id status=DyyinRead(response,@"statusCode"), relation=DyyinRead(response,@"followStatus");
         BOOL verified=DyyinFollowReceipt(error!=nil,[status isKindOfClass:NSNumber.class],[status longLongValue],[relation isKindOfClass:NSNumber.class],[relation longLongValue]);
@@ -193,8 +193,8 @@ static BOOL DyyinFollowSpecial(id user) {
 }
 @end
 
-@interface DyyinFollowViewController : UIViewController <UITableViewDataSource,UITableViewDelegate,UISearchResultsUpdating>
-@property(nonatomic, strong) DyyinFollowJob *job;
+@interface DyyinFollowViewControllerV103 : UIViewController <UITableViewDataSource,UITableViewDelegate,UISearchResultsUpdating>
+@property(nonatomic, strong) DyyinFollowJobV103 *job;
 @property(nonatomic, strong) UITableView *table;
 @property(nonatomic, strong) UISearchController *search;
 @property(nonatomic, strong) UISegmentedControl *scope;
@@ -203,9 +203,9 @@ static BOOL DyyinFollowSpecial(id user) {
 @property(nonatomic, strong) UIButton *clearButton;
 @property(nonatomic, strong) NSArray *visible;
 @end
-@implementation DyyinFollowViewController
+@implementation DyyinFollowViewControllerV103
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title=@"关注用户清理"; DyyinStyleController(self); self.job=DyyinFollowJob.shared;
+    [super viewDidLoad]; self.title=@"关注用户清理"; DyyinStyleController(self); self.job=DyyinFollowJobV103.shared;
     self.navigationItem.rightBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"筛选" style:UIBarButtonItemStylePlain target:self action:@selector(options)];
     self.search=[[UISearchController alloc] initWithSearchResultsController:nil]; self.search.searchResultsUpdater=self; self.search.obscuresBackgroundDuringPresentation=NO;
     self.search.searchBar.placeholder=@"搜索已读取用户的昵称、备注或抖音号"; self.navigationItem.searchController=self.search; self.navigationItem.hidesSearchBarWhenScrolling=NO; self.definesPresentationContext=YES;
@@ -293,7 +293,7 @@ static BOOL DyyinFollowSpecial(id user) {
     if (self.job.removing) return nil; id user=self.visible[indexPath.row]; NSString *uid=DyyinFollowUID(user); BOOL excluded=[self.job.excluded containsObject:uid];
     __weak typeof(self) weakSelf=self;
     UIContextualAction *action=[UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:excluded ? @"移出排除" : @"加入排除" handler:^(__unused UIContextualAction *a,__unused UIView *v,void (^done)(BOOL)) {
-        DyyinFollowViewController *c=weakSelf;
+        DyyinFollowViewControllerV103 *c=weakSelf;
         if (c && !c.job.removing && [c.job.account isEqual:DyyinCurrentAccountID()]) {
             if (excluded) [c.job.excluded removeObject:uid]; else { [c.job.excluded addObject:uid]; [c.job.selected removeObject:uid]; }
             [c.job saveExcluded]; [c render];
@@ -330,6 +330,6 @@ static BOOL DyyinFollowSpecial(id user) {
     });
 }
 @end
-UIViewController *DyyinFollowClearController(void) { return [DyyinFollowViewController new]; }
-BOOL DyyinFollowClearActive(void) { return DyyinFollowJob.shared.removing; }
-void DyyinFollowClearStop(void) { [DyyinFollowJob.shared stop]; }
+UIViewController *DyyinFollowClearController(void) { return [DyyinFollowViewControllerV103 new]; }
+BOOL DyyinFollowClearActive(void) { return DyyinFollowJobV103.shared.removing; }
+void DyyinFollowClearStop(void) { [DyyinFollowJobV103.shared stop]; }

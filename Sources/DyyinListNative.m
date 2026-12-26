@@ -48,7 +48,7 @@ BOOL DyyinListVerificationVisible(void) {
     return NO;
 }
 static NSString *const DyyinListNativeScope=@"dyyin.List.NativeScope";
-@interface DyyinListNativeRequest ()
+@interface DyyinListNativeRequestV103 ()
 @property(nonatomic, copy) NSString *account, *target;
 @property(nonatomic, copy) void (^completion)(id,NSError *);
 @property(nonatomic, strong) id task;
@@ -58,9 +58,9 @@ static NSString *const DyyinListNativeScope=@"dyyin.List.NativeScope";
 static NSError *DyyinListNativeError(NSString *text) {
     return [NSError errorWithDomain:@"dyyin.List" code:1 userInfo:@{NSLocalizedDescriptionKey:text}];
 }
-@implementation DyyinListNativeRequest
+@implementation DyyinListNativeRequestV103
 + (instancetype)account:(NSString *)account target:(NSString *)target model:(Class)model invoke:(dispatch_block_t)invoke completion:(void (^)(id,NSError *))completion {
-    DyyinListNativeRequest *request=[self new]; request.account=account; request.target=target; request.responseClass=model; request.completion=completion;
+    DyyinListNativeRequestV103 *request=[self new]; request.account=account; request.target=target; request.responseClass=model; request.completion=completion;
     if (!model || !account.length || ![account isEqual:DyyinCurrentAccountID()] || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) {
         request.finished=YES; request.completion=nil; dispatch_async(dispatch_get_main_queue(),^{ if (!request.cancelled) completion(nil,DyyinListNativeError(@"账号、接口或前台状态已变化")); }); return request;
     }
@@ -83,8 +83,8 @@ static NSError *DyyinListNativeError(NSString *text) {
 typedef id (*DyyinListNativeIMP)(id,SEL,id,id,Class,id);
 static DyyinListNativeIMP DyyinListNativeGetOriginal,DyyinListNativePostOriginal;
 static id DyyinListNativeNetwork(DyyinListNativeIMP original,id object,SEL selector,id url,id params,Class model,id completion) {
-    DyyinListNativeRequest *request=NSThread.currentThread.threadDictionary[DyyinListNativeScope];
-    if (![request isKindOfClass:DyyinListNativeRequest.class]) return original(object,selector,url,params,model,completion);
+    DyyinListNativeRequestV103 *request=NSThread.currentThread.threadDictionary[DyyinListNativeScope];
+    if (![request isKindOfClass:DyyinListNativeRequestV103.class]) return original(object,selector,url,params,model,completion);
     if (request.captured) return nil;
     request.captured=YES;
     BOOL current=[request.account isEqual:DyyinCurrentAccountID()] && UIApplication.sharedApplication.applicationState==UIApplicationStateActive;

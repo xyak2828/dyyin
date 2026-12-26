@@ -7,7 +7,7 @@
 static IMP DyyinGestureOriginalAuthor,DyyinGestureOriginalRoute,DyyinGestureOriginalEdge,DyyinGestureOriginalWidthPolicy,DyyinGestureOriginalTouch;
 static BOOL DyyinGestureReady;
 
-@interface DyyinFeedTouchSession : NSObject
+@interface DyyinFeedTouchSessionV103 : NSObject
 @property(nonatomic,weak) UITouch *touch;
 @property(nonatomic,weak) UIViewController *owner,*page;
 @property(nonatomic,weak) UIWindow *window;
@@ -19,7 +19,7 @@ static BOOL DyyinGestureReady;
 @property(nonatomic) BOOL upperProfile,lowerProfile,blocked,locked;
 @property(nonatomic) DyyinFeedGestureRegion region;
 @end
-@implementation DyyinFeedTouchSession @end
+@implementation DyyinFeedTouchSessionV103 @end
 static char DyyinGestureSessionKey;
 
 static __unsafe_unretained id DyyinGesturePermissionOwner,DyyinGesturePermissionPan;
@@ -120,12 +120,12 @@ static void DyyinGestureReceiveTouch(id owner,SEL selector,id gesture,id input) 
         DyyinGestureClass(owner,@"AWEFeedContainerViewController") &&
         [gesture isKindOfClass:UIPanGestureRecognizer.class] && [input isKindOfClass:UITouch.class]) {
         UIPanGestureRecognizer *pan=gesture;UITouch *touch=input;
-        DyyinFeedTouchSession *previous=objc_getAssociatedObject(owner,&DyyinGestureSessionKey);
+        DyyinFeedTouchSessionV103 *previous=objc_getAssociatedObject(owner,&DyyinGestureSessionKey);
         if (previous.touch==touch && previous.beganTimestamp==touch.timestamp && DyyinGestureTouchActive(touch)) {
             objc_setAssociatedObject(pan,&DyyinGestureSessionKey,previous,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         } else {
             UIViewController *controller=owner;UIView *root=controller.viewIfLoaded;UIWindow *window=root.window;
-            DyyinFeedTouchSession *session=[DyyinFeedTouchSession new];
+            DyyinFeedTouchSessionV103 *session=[DyyinFeedTouchSessionV103 new];
             session.touch=touch;session.owner=owner;session.page=DyyinGestureObject(owner,@"currentViewController");session.window=window;
             session.origin=[touch locationInView:window];session.bounds=window.bounds;session.safeArea=window.safeAreaInsets;session.hit=touch.view;session.beganTimestamp=touch.timestamp;
             session.upperProfile=DyyinGestureProfileOption(YES);session.lowerProfile=DyyinGestureProfileOption(NO);
@@ -143,9 +143,9 @@ static void DyyinGestureReceiveTouch(id owner,SEL selector,id gesture,id input) 
     }
     ((void (*)(id,SEL,id,id))DyyinGestureOriginalTouch)(owner,selector,gesture,input);
 }
-static DyyinFeedTouchSession *DyyinGestureSession(id owner,UIPanGestureRecognizer *pan) {
-    DyyinFeedTouchSession *current=objc_getAssociatedObject(owner,&DyyinGestureSessionKey);
-    DyyinFeedTouchSession *session=objc_getAssociatedObject(pan,&DyyinGestureSessionKey);
+static DyyinFeedTouchSessionV103 *DyyinGestureSession(id owner,UIPanGestureRecognizer *pan) {
+    DyyinFeedTouchSessionV103 *current=objc_getAssociatedObject(owner,&DyyinGestureSessionKey);
+    DyyinFeedTouchSessionV103 *session=objc_getAssociatedObject(pan,&DyyinGestureSessionKey);
     if (session==current) return session;
 
     if (current && DyyinGestureTouchActive(current.touch) && pan.numberOfTouches==1 &&
@@ -163,7 +163,7 @@ static DyyinFeedGestureRegion DyyinGestureRegion(id container,id gesture) {
         UIApplication.sharedApplication.applicationState!=UIApplicationStateActive ||
         !DyyinGestureClass(container,@"AWEFeedContainerViewController") || ![gesture isKindOfClass:UIPanGestureRecognizer.class]) return DyyinFeedGestureNative;
     UIPanGestureRecognizer *pan=gesture;
-    DyyinFeedTouchSession *session=DyyinGestureSession(container,pan);
+    DyyinFeedTouchSessionV103 *session=DyyinGestureSession(container,pan);
     if (!session.locked) {
 
         CGPoint delta=[pan translationInView:pan.view.window];

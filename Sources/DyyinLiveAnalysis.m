@@ -62,19 +62,19 @@ static NSDictionary *LASeed(UIViewController *host,NSString *room) {
         @"newFollowers":DyyinLiveIdentityGuestForRoom(room) ? @"" : LARead(stats,@[@"follow_count",@"followCount"],YES)};
 }
 
-@interface DyyinLARoomTransfer : NSObject
+@interface DyyinLARoomTransferV103 : NSObject
 @property(nonatomic,weak) UIViewController *source;
 @property(nonatomic,weak) UIWindow *window;
 @property(nonatomic,copy) NSString *room,*account;
 @property(nonatomic,copy) NSDictionary *target;
-@property(nonatomic,strong) DyyinLiveRoomRoute *route;
+@property(nonatomic,strong) DyyinLiveRoomRouteV103 *route;
 @property(nonatomic,copy) NSString *toastToken;
 @property(nonatomic) NSTimeInterval deadline;
 @property(nonatomic) NSUInteger revision;
 - (void)check;
 @end
-static DyyinLARoomTransfer *LATransfer;
-@implementation DyyinLARoomTransfer
+static DyyinLARoomTransferV103 *LATransfer;
+@implementation DyyinLARoomTransferV103
 - (void)finishToast:(NSString *)message success:(BOOL)success {
     if (!self.toastToken.length) return;
     DyyinFinishProgressToast(@"liveJump",self.toastToken,message,success);
@@ -114,7 +114,7 @@ NSString *DyyinLiveAnalysisClosingRoom(UIViewController *owner,id room) {
     return DyyinLiveContextRoomID(room) ?: DyyinLiveContextRoomID(owner);
 }
 void DyyinLiveAnalysisDidCloseRoom(UIViewController *owner,NSString *roomID) {
-    DyyinLARoomTransfer *transfer=LATransfer;
+    DyyinLARoomTransferV103 *transfer=LATransfer;
     if (transfer && transfer.route && !transfer.route.sourceExited && transfer.source==owner && [transfer.room isEqual:roomID]) [transfer cancel];
 }
 static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary *target, NSString *toastToken) {
@@ -123,7 +123,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
         !DyyinLAIdentifier(target[@"room"]) || !DyyinLAIdentifier(target[@"ownerID"])) {
         DyyinFinishProgressToast(@"liveJump",toastToken,@"当前无法切换直播间，请稍后再试",NO); return;
     }
-    DyyinLARoomTransfer *transfer=[DyyinLARoomTransfer new];
+    DyyinLARoomTransferV103 *transfer=[DyyinLARoomTransferV103 new];
     transfer.source=host; transfer.window=host.viewIfLoaded.window; transfer.room=room; transfer.target=target;
     transfer.account=DyyinCurrentAccountID() ?: @""; transfer.revision=DyyinLACredentialRevision();
     transfer.deadline=NSProcessInfo.processInfo.systemUptime+12; transfer.toastToken=toastToken; LATransfer=transfer;
@@ -133,39 +133,39 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     if (!transfer.route) { [transfer finishToast:@"暂时无法启动直播间切换，请稍后重试" success:NO]; [transfer cancel]; return; }
     [transfer check];
 }
-@class DyyinLAPanel;
-@interface DyyinLAEntry : NSObject
+@class DyyinLAPanelV103;
+@interface DyyinLAEntryV103 : NSObject
 @property(nonatomic,weak) UIViewController *host;
-@property(nonatomic,strong) DyyinLiveFloatingButton *button;
+@property(nonatomic,strong) DyyinLiveFloatingButtonV103 *button;
 @property(nonatomic,copy) NSString *owner,*room;
 @property(nonatomic,copy) NSString *kind;
 @property(nonatomic,copy) NSString *audienceUID;
-@property(nonatomic,strong) DyyinLivePKBar *pkBar;
-@property(nonatomic,strong) DyyinLAGiftLedger *roomGifts;
+@property(nonatomic,strong) DyyinLivePKBarV103 *pkBar;
+@property(nonatomic,strong) DyyinLAGiftLedgerV103 *roomGifts;
 - (void)recordGifts:(BOOL)enabled;
 @property(nonatomic) NSUInteger revision;
-@property(nonatomic,strong) DyyinLABoard *board;
-@property(nonatomic,weak) DyyinLAOverlay *overlay;
-@property(nonatomic,weak) DyyinLAPanel *panel;
+@property(nonatomic,strong) DyyinLABoardV103 *board;
+@property(nonatomic,weak) DyyinLAOverlayV103 *overlay;
+@property(nonatomic,weak) DyyinLAPanelV103 *panel;
 - (BOOL)contextValid;
 - (void)show;
 @end
 
-@interface DyyinLAPanel : DyyinLAPage
-@property(nonatomic,strong) DyyinLAEntry *entry;
-@property(nonatomic,strong) DyyinLAClient *client,*hotClient;
-@property(nonatomic,strong) DyyinLAClubSession *clubSession;
+@interface DyyinLAPanelV103 : DyyinLAPageV103
+@property(nonatomic,strong) DyyinLAEntryV103 *entry;
+@property(nonatomic,strong) DyyinLAClientV103 *client,*hotClient;
+@property(nonatomic,strong) DyyinLAClubSessionV103 *clubSession;
 @property(nonatomic,copy) NSDictionary *displaySnapshot;
 @property(nonatomic,strong) NSTimer *hotTimer;
 @property(nonatomic) NSTimeInterval nextHotRefresh;
 @property(nonatomic) NSTimeInterval nextPKRoomRefresh;
 @property(nonatomic,strong) UIButton *refresh;
-@property(nonatomic,strong) DyyinLAJumpPrompt *prompt;
-@property(nonatomic,strong) DyyinLAClient *jumpClient;
-@property(nonatomic,strong) DyyinLAPKMonitor *pkMonitor;
+@property(nonatomic,strong) DyyinLAJumpPromptV103 *prompt;
+@property(nonatomic,strong) DyyinLAClientV103 *jumpClient;
+@property(nonatomic,strong) DyyinLAPKMonitorV103 *pkMonitor;
 @property(nonatomic,copy) NSString *jumpToastToken;
 @property(nonatomic) NSUInteger jumpRevision;
-@property(nonatomic,weak) DyyinLAPKPage *pk;
+@property(nonatomic,weak) DyyinLAPKPageV103 *pk;
 @property(nonatomic) BOOL started,stopped,interrupted,hasRankRows;
 @property(nonatomic) BOOL renderQueued,renderReordered,displayDirty;
 - (void)refreshAll;
@@ -174,19 +174,19 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
 - (void)stop;
 - (NSArray<NSDictionary *> *)displayRows;
 @end
-@implementation DyyinLAPanel
+@implementation DyyinLAPanelV103
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.heading.text=@"直播数据分析";
-    self.client=[DyyinLAClient new]; self.hotClient=[DyyinLAClient new];
+    self.client=[DyyinLAClientV103 new]; self.hotClient=[DyyinLAClientV103 new];
     self.refresh=DyyinLAPill(@"全部刷新",@"arrow.clockwise",nil,self,@selector(refreshTapped));
     [self.actions addArrangedSubview:self.refresh];
     [self addCloseAction];
-    [self.table registerClass:DyyinLAAnchorCell.class forCellReuseIdentifier:@"anchor"];
-    [self.table registerClass:DyyinLAStateCell.class forCellReuseIdentifier:@"empty"];
+    [self.table registerClass:DyyinLAAnchorCellV103.class forCellReuseIdentifier:@"anchor"];
+    [self.table registerClass:DyyinLAStateCellV103.class forCellReuseIdentifier:@"empty"];
     __weak typeof(self) weak=self;
     self.entry.board.changed=^(BOOL reordered) { [weak scheduleRender:reordered]; };
-    self.pkMonitor=[DyyinLAPKMonitor new];
+    self.pkMonitor=[DyyinLAPKMonitorV103 new];
     self.pkMonitor.changed=^(NSString *room,NSDictionary *state) {
         if (!weak.stopped && [weak.entry contextValid]) [weak.entry.board applyPK:state room:room];
     };
@@ -213,7 +213,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     self.renderQueued=YES;
     __weak typeof(self) weak=self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,100*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-        DyyinLAPanel *panel=weak; if (!panel) return;
+        DyyinLAPanelV103 *panel=weak; if (!panel) return;
         panel.renderQueued=NO;
         BOOL changed=panel.renderReordered; panel.renderReordered=NO;
         if (!panel.stopped && panel.viewIfLoaded.window) [panel render:changed];
@@ -230,7 +230,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
         [self refreshAll];
         __weak typeof(self) weakSelf=self;
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinLAPanel *panel=weakSelf;
+            DyyinLAPanelV103 *panel=weakSelf;
             if (!panel || panel.stopped || !panel.viewIfLoaded.window) return;
             [panel.view setNeedsLayout]; [panel.view layoutIfNeeded];
             [panel.table reloadData]; [panel.table layoutIfNeeded];
@@ -281,11 +281,11 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     [self.pkMonitor refresh];
     [self.entry.board updateSeed:LASeed(self.entry.host,self.entry.room)]; __weak typeof(self) weak=self;
     [self.entry.board refresh:^(NSString *route,NSDictionary *params,DyyinLABoardReply reply) {
-        DyyinLAPanel *panel=weak; if (!panel || panel.stopped || ![panel.entry contextValid]) { [panel lostContext]; return; }
+        DyyinLAPanelV103 *panel=weak; if (!panel || panel.stopped || ![panel.entry contextValid]) { [panel lostContext]; return; }
 
         [panel.client get:route params:params completion:^(NSDictionary *v,NSError *e) {
 
-            DyyinLAPanel *live=weak; if (!live || live.stopped || ![live.entry contextValid]) { [live lostContext]; return; }
+            DyyinLAPanelV103 *live=weak; if (!live || live.stopped || ![live.entry contextValid]) { [live lostContext]; return; }
             reply(v,e);
         }];
     }];
@@ -293,9 +293,9 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
 - (void)refreshClub:(BOOL)force {
     if (self.stopped || !self.viewIfLoaded.window || ![self.entry contextValid]) return;
     if (!self.clubSession) {
-        self.clubSession=[[DyyinLAClubSession alloc] initWithRoom:self.entry.room]; __weak typeof(self) weak=self;
+        self.clubSession=[[DyyinLAClubSessionV103 alloc] initWithRoom:self.entry.room]; __weak typeof(self) weak=self;
         self.clubSession.changed=^(NSDictionary *state) {
-            DyyinLAPanel *panel=weak;
+            DyyinLAPanelV103 *panel=weak;
             if (panel && !panel.stopped && panel.viewIfLoaded.window && [panel.entry contextValid]) [panel.entry.board applyClub:state];
         };
     }
@@ -333,16 +333,16 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     if (now<self.nextHotRefresh) return; self.nextHotRefresh=now+10;
     __weak typeof(self) weak=self;
     [self.entry.board refreshHot:^(NSString *route,NSDictionary *params,DyyinLABoardReply reply) {
-        DyyinLAPanel *panel=weak; if (!panel || panel.stopped || !panel.hotTimer || ![panel.entry contextValid]) return;
+        DyyinLAPanelV103 *panel=weak; if (!panel || panel.stopped || !panel.hotTimer || ![panel.entry contextValid]) return;
         [panel.hotClient get:route params:params completion:^(NSDictionary *value,NSError *error) {
-            DyyinLAPanel *live=weak; if (!live || live.stopped || !live.hotTimer || ![live.entry contextValid]) return;
+            DyyinLAPanelV103 *live=weak; if (!live || live.stopped || !live.hotTimer || ![live.entry contextValid]) return;
             reply(value,error);
         }];
     }];
 }
 - (void)updatePKRooms {
     if (self.stopped || ![self.entry contextValid]) return;
-    DyyinLABoard *board=self.entry.board;
+    DyyinLABoardV103 *board=self.entry.board;
     NSDictionary *hint=DyyinLivePKRoomHint(self.entry.host,self.entry.room,board.current);
     if (hint) [board applyPK:hint room:self.entry.room];
     NSMutableArray *rows=[NSMutableArray arrayWithObject:board.current];
@@ -360,7 +360,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     [self.jumpClient cancel]; self.jumpClient=nil;
     [self.prompt removeFromSuperview]; self.prompt=nil;
 }
-- (void)jumpFailed:(NSString *)message prompt:(DyyinLAJumpPrompt *)prompt retry:(BOOL)retry {
+- (void)jumpFailed:(NSString *)message prompt:(DyyinLAJumpPromptV103 *)prompt retry:(BOOL)retry {
     DyyinFinishProgressToast(@"liveJump",self.jumpToastToken,message,NO); self.jumpToastToken=nil;
     [prompt setMessage:message canJump:retry];
 }
@@ -368,25 +368,25 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     for (NSDictionary *row in self.entry.board.rows) if ([row[@"key"] isEqual:anchor[@"key"]]) return row;
     return nil;
 }
-- (void)jumpFrom:(DyyinLAJumpPrompt *)prompt anchor:(NSDictionary *)selected {
+- (void)jumpFrom:(DyyinLAJumpPromptV103 *)prompt anchor:(NSDictionary *)selected {
     if (self.prompt!=prompt || self.stopped || self.jumpToastToken.length || ![self.entry contextValid]) return;
     if (LATransfer) { [prompt setMessage:@"上一次直播间切换尚未结束，请稍后重试" canJump:YES]; return; }
     NSUInteger jumpRevision=++self.jumpRevision;
     self.jumpToastToken=NSUUID.UUID.UUIDString;
     DyyinBeginProgressToast(@"liveJump",self.jumpToastToken,@"跳转中，正在确认直播间…",nil);
     [prompt setMessage:@"正在确认直播间…" canJump:NO];
-    __weak typeof(self) weak=self; __weak DyyinLAJumpPrompt *weakPrompt=prompt;
+    __weak typeof(self) weak=self; __weak DyyinLAJumpPromptV103 *weakPrompt=prompt;
     void (^verified)(NSDictionary *)=^(NSDictionary *room) {
-        DyyinLAPanel *panel=weak; DyyinLAJumpPrompt *view=weakPrompt;
+        DyyinLAPanelV103 *panel=weak; DyyinLAJumpPromptV103 *view=weakPrompt;
         if (!view || panel.prompt!=view || panel.jumpRevision!=jumpRevision || panel.stopped || ![panel.entry contextValid]) return;
         panel.jumpRevision++;
         NSDictionary *latest=[panel rowForAnchor:selected];
         NSString *issue=DyyinLAJumpIssue(selected,latest,room,panel.entry.room);
         if (issue) { [panel jumpFailed:issue prompt:view retry:NO]; return; }
-        DyyinLAEntry *entry=panel.entry;
+        DyyinLAEntryV103 *entry=panel.entry;
         NSString *sec=DyyinLAText(room[@"sec"]); if (!sec.length) sec=DyyinLAText(latest[@"sec"]);
         NSDictionary *target=@{@"room":room[@"room"],@"ownerID":DyyinLAIdentifier(room[@"uid"]) ?: DyyinLAText(latest[@"uid"]),@"secOwnerID":sec};
-        NSString *jumpIssue=LATransfer ? @"上一次直播间切换尚未结束，请稍后重试" : [DyyinLiveRoomRoute startIssueFrom:entry.host];
+        NSString *jumpIssue=LATransfer ? @"上一次直播间切换尚未结束，请稍后重试" : [DyyinLiveRoomRouteV103 startIssueFrom:entry.host];
         if (jumpIssue) { [panel jumpFailed:jumpIssue prompt:view retry:YES]; return; }
         UIViewController *presenter=entry.overlay.presentingViewController ?: entry.host;
         NSString *toastToken=panel.jumpToastToken; panel.jumpToastToken=nil;
@@ -404,23 +404,23 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     NSString *sec=DyyinLAText(latest[@"sec"]);
     if (!sec.length) { [self jumpFailed:@"房间归属尚未确认，请刷新榜单" prompt:prompt retry:NO]; return; }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,12*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinLAPanel *panel=weak; DyyinLAJumpPrompt *view=weakPrompt;
+        DyyinLAPanelV103 *panel=weak; DyyinLAJumpPromptV103 *view=weakPrompt;
         if (!view || panel.prompt!=view || panel.jumpRevision!=jumpRevision || panel.stopped) return;
         panel.jumpRevision++; [panel.jumpClient cancel]; panel.jumpClient=nil;
         [panel jumpFailed:@"确认直播间超时，请重试" prompt:view retry:YES];
     });
     if ([self.entry.board joinRoom:sec reply:verified]) return;
-    self.jumpClient=[DyyinLAClient new];
+    self.jumpClient=[DyyinLAClientV103 new];
     [self.jumpClient get:@"room" params:@{@"sec_user_id":sec} completion:^(NSDictionary *v,NSError *e){
         verified(e ? @{@"error":e.localizedDescription} : DyyinLARoom(v));
     }];
 }
 - (void)showRoom:(NSDictionary *)anchor current:(BOOL)current {
     if (self.prompt || self.stopped || ![self.entry contextValid] || self.navigationController.topViewController!=self || self.navigationController.transitionCoordinator) return;
-    DyyinLAJumpPrompt *prompt=[[DyyinLAJumpPrompt alloc] initWithAnchor:anchor]; self.prompt=prompt;
+    DyyinLAJumpPromptV103 *prompt=[[DyyinLAJumpPromptV103 alloc] initWithAnchor:anchor]; self.prompt=prompt;
     if (current || [self.entry.room isEqual:anchor[@"room"]]) [prompt setMessage:@"你已在这个直播间" canJump:NO];
     else if (anchor[@"live"] && ![anchor[@"live"] boolValue]) [prompt setMessage:@"这位主播已下播" canJump:NO];
-    __weak typeof(self) weak=self; __weak DyyinLAJumpPrompt *weakPrompt=prompt;
+    __weak typeof(self) weak=self; __weak DyyinLAJumpPromptV103 *weakPrompt=prompt;
     prompt.cancel=^{ [weak cancelPrompt]; UIAccessibilityPostNotification(UIAccessibilityLayoutChangedNotification,weak.table); };
     prompt.confirm=^{ [weak jumpFrom:weakPrompt anchor:anchor]; };
     [prompt showIn:self.entry.overlay.view];
@@ -431,7 +431,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     if (![latest[@"pkActive"] boolValue] || pkAge<0 || pkAge>45 || ![latest[@"room"] isEqual:row[@"room"]] || (latest[@"live"] && ![latest[@"live"] boolValue])) return;
     row=latest;
     if (self.stopped || ![self.entry contextValid] || self.navigationController.topViewController!=self || self.navigationController.transitionCoordinator) return;
-    DyyinLAPKPage *page=[DyyinLAPKPage new]; page.anchor=row; self.pk=page; __weak typeof(self) weak=self;
+    DyyinLAPKPageV103 *page=[DyyinLAPKPageV103 new]; page.anchor=row; self.pk=page; __weak typeof(self) weak=self;
     NSMutableDictionary *profiles=[NSMutableDictionary new];
     for (NSDictionary *candidate in self.entry.board.rows) if (DyyinLAIdentifier(candidate[@"uid"])) profiles[candidate[@"uid"]]=candidate;
     page.knownProfiles=profiles;
@@ -457,8 +457,8 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     return @"点主播卡片可进入直播间。精确人气达到一万显示两位小数；“下限”表示接口只公开档位。";
 }
 - (CGFloat)tableView:(UITableView *)t heightForFooterInSection:(NSInteger)s { return s || !DyyinLADisplayEnabled(@"currentAnchor") ? .01 : UITableViewAutomaticDimension; }
-- (void)bind:(DyyinLAAnchorCell *)cell path:(NSIndexPath *)p {
-    DyyinLABoard *board=self.entry.board; NSArray *rows=[self displayRows];
+- (void)bind:(DyyinLAAnchorCellV103 *)cell path:(NSIndexPath *)p {
+    DyyinLABoardV103 *board=self.entry.board; NSArray *rows=[self displayRows];
     if (p.row<0 || (p.section==1 && (NSUInteger)p.row>=rows.count)) return;
     NSDictionary *row=p.section==0 ? [self displayRow:board.current] : [self displayRow:rows[p.row]];
     BOOL loading=board.loadingSec.length && ([board.loadingSec isEqual:row[@"sec"]] ||
@@ -471,19 +471,19 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     };
 }
 - (void)bindEmpty:(UITableViewCell *)cell {
-    DyyinLABoard *board=self.entry.board; BOOL loading=board.rankLoading;
+    DyyinLABoardV103 *board=self.entry.board; BOOL loading=board.rankLoading;
     NSString *title=loading ? @"正在加载主播" : board.rankTime ? @"本次未返回上榜主播" : @"尚未取得人气榜";
     NSString *detail=loading ? @"榜单与房间数据将陆续显示" : board.status.length ? board.status : @"可点击右上角全部刷新再试";
-    [(DyyinLAStateCell *)cell setTitle:title detail:detail loading:loading];
+    [(DyyinLAStateCellV103 *)cell setTitle:title detail:detail loading:loading];
 }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
     if (p.section==1 && ![self displayRows].count) { UITableViewCell *c=[t dequeueReusableCellWithIdentifier:@"empty" forIndexPath:p]; [self bindEmpty:c]; return c; }
-    DyyinLAAnchorCell *cell=[t dequeueReusableCellWithIdentifier:@"anchor" forIndexPath:p]; [self bind:cell path:p]; return cell;
+    DyyinLAAnchorCellV103 *cell=[t dequeueReusableCellWithIdentifier:@"anchor" forIndexPath:p]; [self bind:cell path:p]; return cell;
 }
 - (void)render:(BOOL)reordered {
     if (self.stopped) return;
     self.displayDirty=NO;
-    DyyinLABoard *board=self.entry.board; self.refresh.accessibilityValue=board.busy ? @"正在刷新" : nil;
+    DyyinLABoardV103 *board=self.entry.board; self.refresh.accessibilityValue=board.busy ? @"正在刷新" : nil;
     NSString *time=DyyinLADisplayEnabled(@"updatedAt") ? DyyinLATimeLabel(board.rankTime) : @"";
     NSString *status=board.status;
     self.subtitle.text=(!board.busy && time.length) ? [NSString stringWithFormat:@"北京时间 %@ · %@",time,status] : status;
@@ -494,8 +494,8 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     if (reordered) {
 
         NSIndexPath *first=self.table.indexPathsForVisibleRows.firstObject;
-        DyyinLAAnchorCell *cell=first.section==1 ? (id)[self.table cellForRowAtIndexPath:first] : nil;
-        NSString *key=[cell isKindOfClass:DyyinLAAnchorCell.class] ? cell.rowKey : nil;
+        DyyinLAAnchorCellV103 *cell=first.section==1 ? (id)[self.table cellForRowAtIndexPath:first] : nil;
+        NSString *key=[cell isKindOfClass:DyyinLAAnchorCellV103.class] ? cell.rowKey : nil;
         CGFloat y=self.table.contentOffset.y, delta=first ? y-CGRectGetMinY([self.table rectForRowAtIndexPath:first]) : 0;
         void (^reload)(void)=^{
             [self.table reloadData]; [self.table layoutIfNeeded]; CGFloat target=y;
@@ -511,7 +511,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
     }
     for (NSIndexPath *p in self.table.indexPathsForVisibleRows) {
         UITableViewCell *c=[self.table cellForRowAtIndexPath:p];
-        if ([c isKindOfClass:DyyinLAAnchorCell.class] && (!p.section || (NSUInteger)p.row<visibleRows.count)) [self bind:(id)c path:p];
+        if ([c isKindOfClass:DyyinLAAnchorCellV103.class] && (!p.section || (NSUInteger)p.row<visibleRows.count)) [self bind:(id)c path:p];
         else if (p.section==1 && !visibleRows.count) [self bindEmpty:c];
     }
 
@@ -519,7 +519,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
 }
 @end
 
-@implementation DyyinLAEntry
+@implementation DyyinLAEntryV103
 - (instancetype)init {
     if ((self=[super init])) [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(visibilityChanged:) name:DyyinLiveOverlaysVisibilityDidChangeNotification object:nil];
     return self;
@@ -531,7 +531,7 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
 - (void)recordGifts:(BOOL)enabled {
     if (enabled == (self.roomGifts != nil)) return;
     if (enabled) {
-        self.roomGifts=[[DyyinLAGiftLedger alloc] initWithRoom:self.room];
+        self.roomGifts=[[DyyinLAGiftLedgerV103 alloc] initWithRoom:self.room];
         [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(recordGiftMessage:) name:DyyinLANativeMessageNotification object:nil];
     } else {
         [NSNotificationCenter.defaultCenter removeObserver:self name:DyyinLANativeMessageNotification object:nil];
@@ -553,13 +553,13 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
 - (void)show {
     if (self.overlay || ![self contextValid] || DyyinLiveOverlaysHidden(self.host)) return;
     UIViewController *top=DyyinTopController(); if (!top || top.presentedViewController || top.isBeingDismissed || ![top.viewIfLoaded.window isEqual:self.host.viewIfLoaded.window]) return;
-    if (!self.board) self.board=[[DyyinLABoard alloc] initWithRoom:self.room seed:LASeed(self.host,self.room)];
+    if (!self.board) self.board=[[DyyinLABoardV103 alloc] initWithRoom:self.room seed:LASeed(self.host,self.room)];
     else [self.board updateSeed:LASeed(self.host,self.room)];
-    DyyinLAPanel *page=[DyyinLAPanel new]; page.entry=self; self.panel=page;
-    DyyinLAOverlay *overlay=[[DyyinLAOverlay alloc] initWithPage:page]; self.overlay=overlay;
-    __weak typeof(self) weak=self; __weak DyyinLAPanel *weakPage=page;
+    DyyinLAPanelV103 *page=[DyyinLAPanelV103 new]; page.entry=self; self.panel=page;
+    DyyinLAOverlayV103 *overlay=[[DyyinLAOverlayV103 alloc] initWithPage:page]; self.overlay=overlay;
+    __weak typeof(self) weak=self; __weak DyyinLAPanelV103 *weakPage=page;
     overlay.willClose=^{ [weakPage stop]; };
-    overlay.didClose=^{ DyyinLAEntry *entry=weak; if (!entry || entry.panel!=weakPage) return;
+    overlay.didClose=^{ DyyinLAEntryV103 *entry=weak; if (!entry || entry.panel!=weakPage) return;
         entry.overlay=nil; entry.panel=nil;
         if (entry.button.superview && [entry contextValid]) DyyinLiveAnalysisRefresh(entry.host,entry.room);
     };
@@ -570,17 +570,17 @@ static void LATransferRoom(UIViewController *host, NSString *room, NSDictionary 
 }
 @end
 static char LAEntryKey;
-static NSHashTable<DyyinLAEntry *> *LAEntries;
-static NSDictionary<NSString *,DyyinLAEntry *> *LAEntriesForHost(UIViewController *host) {
+static NSHashTable<DyyinLAEntryV103 *> *LAEntries;
+static NSDictionary<NSString *,DyyinLAEntryV103 *> *LAEntriesForHost(UIViewController *host) {
     id stored=objc_getAssociatedObject(host,&LAEntryKey);
     if ([stored isKindOfClass:NSDictionary.class]) return stored;
-    if ([stored isKindOfClass:DyyinLAEntry.class]) {
-        DyyinLAEntry *entry=stored;
+    if ([stored isKindOfClass:DyyinLAEntryV103.class]) {
+        DyyinLAEntryV103 *entry=stored;
         return @{(entry.kind ?: @"data"):entry};
     }
     return @{};
 }
-static void LARemoveEntry(DyyinLAEntry *entry) {
+static void LARemoveEntry(DyyinLAEntryV103 *entry) {
     if (!entry) return;
     [entry recordGifts:NO];
     [entry.pkBar stop]; entry.pkBar=nil;
@@ -590,7 +590,7 @@ static void LAInstallCredentialObserver(void) {
     static dispatch_once_t once;
     dispatch_once(&once,^{
         [NSNotificationCenter.defaultCenter addObserverForName:DyyinLAWillInvalidateCredentialsNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
-            for (DyyinLAEntry *entry in LAEntries.allObjects) DyyinLiveAnalysisDeactivate(entry.host);
+            for (DyyinLAEntryV103 *entry in LAEntries.allObjects) DyyinLiveAnalysisDeactivate(entry.host);
         }];
     });
 }
@@ -607,8 +607,8 @@ static BOOL LAAudienceWindowsMatch(UIWindow *source,UIWindow *popup) {
 }
 NSDictionary *DyyinLAAudienceContextForWindow(UIWindow *popupWindow,NSString *expectedRoom) {
     if (![popupWindow isKindOfClass:UIWindow.class]) return nil;
-    DyyinLAEntry *match=nil;
-    for (DyyinLAEntry *entry in LAEntries.allObjects) {
+    DyyinLAEntryV103 *match=nil;
+    for (DyyinLAEntryV103 *entry in LAEntries.allObjects) {
         UIWindow *window=entry.host.viewIfLoaded.window;
         if (!LAAudienceWindowsMatch(window,popupWindow) || (expectedRoom.length && ![expectedRoom isEqual:entry.room]) || ![entry contextValid]) continue;
         if (match && match.host!=entry.host) return nil;
@@ -622,10 +622,10 @@ NSDictionary *DyyinLAAudienceContextForWindow(UIWindow *popupWindow,NSString *ex
 NSDictionary *DyyinLAAudienceContext(UIView *sheet,NSString *expectedRoom) {
     return DyyinLAAudienceContextForWindow(sheet.window,expectedRoom);
 }
-DyyinLAGiftLedger *DyyinLARoomGifts(UIView *sheet,NSString *room) {
+DyyinLAGiftLedgerV103 *DyyinLARoomGifts(UIView *sheet,NSString *room) {
     if (!room.length || !sheet.window || !DyyinBool(@"liveAnalysis.localGiftRank")) return nil;
-    DyyinLAEntry *match=nil;
-    for (DyyinLAEntry *entry in LAEntries.allObjects) {
+    DyyinLAEntryV103 *match=nil;
+    for (DyyinLAEntryV103 *entry in LAEntries.allObjects) {
         if (![entry.room isEqual:room] || !LAAudienceWindowsMatch(entry.host.viewIfLoaded.window,sheet.window) || ![entry contextValid]) continue;
         if (match && match!=entry) return nil;
         match=entry;
@@ -635,7 +635,7 @@ DyyinLAGiftLedger *DyyinLARoomGifts(UIView *sheet,NSString *room) {
 static void LAClearEntries(UIViewController *host) {
     NSDictionary *entries=LAEntriesForHost(host); if (!entries.count) return;
     objc_setAssociatedObject(host,&LAEntryKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    for (DyyinLAEntry *entry in entries.allValues) LARemoveEntry(entry);
+    for (DyyinLAEntryV103 *entry in entries.allValues) LARemoveEntry(entry);
 }
 void DyyinLiveAnalysisDeactivate(UIViewController *host) {
     if (!host) return;
@@ -650,17 +650,17 @@ void DyyinLiveAnalysisRefresh(UIViewController *host,NSString *room) {
     DyyinLivePointsBind(host,room);
     if (!DyyinBool(@"liveAnalysis.enabled")) { LAClearEntries(host); return; }
     NSString *owner=DyyinCurrentAccountID() ?: @""; NSUInteger revision=DyyinLACredentialRevision();
-    NSDictionary<NSString *,DyyinLAEntry *> *old=LAEntriesForHost(host);
+    NSDictionary<NSString *,DyyinLAEntryV103 *> *old=LAEntriesForHost(host);
     NSArray<NSString *> *kinds=@[@"data"];
     if (!LAEntries) LAEntries=[NSHashTable weakObjectsHashTable];
-    NSMutableDictionary<NSString *,DyyinLAEntry *> *next=[NSMutableDictionary new];
+    NSMutableDictionary<NSString *,DyyinLAEntryV103 *> *next=[NSMutableDictionary new];
     for (NSString *kind in kinds) {
-        DyyinLAEntry *entry=old[kind];
+        DyyinLAEntryV103 *entry=old[kind];
         if (entry && (![entry.room isEqual:room] || ![entry.owner isEqual:owner] || entry.revision!=revision)) entry=nil;
         if (!entry) {
             DyyinLAInstallAudienceHooks();
-            entry=[DyyinLAEntry new]; [LAEntries addObject:entry]; entry.host=host; entry.room=room; entry.owner=owner; entry.revision=revision; entry.kind=kind;
-            entry.button=[[DyyinLiveFloatingButton alloc] initWithFrame:CGRectZero]; entry.button.overlayRole=DyyinLiveOverlayRoleAnalysis;
+            entry=[DyyinLAEntryV103 new]; [LAEntries addObject:entry]; entry.host=host; entry.room=room; entry.owner=owner; entry.revision=revision; entry.kind=kind;
+            entry.button=[[DyyinLiveFloatingButtonV103 alloc] initWithFrame:CGRectZero]; entry.button.overlayRole=DyyinLiveOverlayRoleAnalysis;
             entry.button.positionKey=@"liveAnalysis.entryPosition";
             entry.button.defaultPosition=CGPointMake(1,.35);
             entry.button.symbol.image=DyyinMenuIcon(@"chart.bar.fill"); entry.button.accessibilityLabel=@"直播数据";
@@ -670,8 +670,8 @@ void DyyinLiveAnalysisRefresh(UIViewController *host,NSString *room) {
         next[kind]=entry;
     }
     objc_setAssociatedObject(host,&LAEntryKey,[next copy],OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    for (DyyinLAEntry *entry in old.allValues) if (![next.allValues containsObject:entry]) LARemoveEntry(entry);
-    for (DyyinLAEntry *entry in next.allValues) {
+    for (DyyinLAEntryV103 *entry in old.allValues) if (![next.allValues containsObject:entry]) LARemoveEntry(entry);
+    for (DyyinLAEntryV103 *entry in next.allValues) {
         if (entry.button.superview!=host.view) [host.view addSubview:entry.button];
         entry.button.symbol.tintColor=[DyyinAccent() resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
         NSString *detail=@"数据";
@@ -685,7 +685,7 @@ void DyyinLiveAnalysisRefresh(UIViewController *host,NSString *room) {
         if (current && DyyinBool(@"livePK.enabled") && DyyinLAAccountReady()) {
             if (!entry.audienceUID.length) entry.audienceUID=DyyinLAIdentifier(LASeed(host,room)[@"uid"]);
             if (!entry.pkBar)
-                entry.pkBar=[[DyyinLivePKBar alloc] initWithHost:host room:room anchor:entry.audienceUID];
+                entry.pkBar=[[DyyinLivePKBarV103 alloc] initWithHost:host room:room anchor:entry.audienceUID];
             else [entry.pkBar updateAnchor:entry.audienceUID];
             [entry.pkBar refresh];
         } else if (entry.pkBar) {

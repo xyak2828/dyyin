@@ -46,36 +46,36 @@ static _Thread_local BOOL DyyinFeedUpdatingProgress;
 static _Thread_local BOOL DyyinFeedUpdatingController;
 static _Thread_local BOOL DyyinFeedSurfaceLayoutActive;
 
-@interface DyyinFeedGeometry : NSObject
+@interface DyyinFeedGeometryV103 : NSObject
 @property(nonatomic, weak) UIView *parent;
 @property(nonatomic, weak) UIWindow *window;
 @property(nonatomic) CGRect windowBounds;
 @property(nonatomic) CGRect original;
 @property(nonatomic) CGRect applied;
 @end
-@implementation DyyinFeedGeometry @end
+@implementation DyyinFeedGeometryV103 @end
 
-@interface DyyinFeedClipping : NSObject
+@interface DyyinFeedClippingV103 : NSObject
 @property(nonatomic) BOOL original;
 @property(nonatomic, strong) NSHashTable<UIView *> *owners;
 @end
-@implementation DyyinFeedClipping @end
+@implementation DyyinFeedClippingV103 @end
 
-@interface DyyinFeedDecoration : NSObject
+@interface DyyinFeedDecorationV103 : NSObject
 @property(nonatomic, weak) UIView *tabBar;
 @property(nonatomic, strong) CALayer *originalMask;
 @property(nonatomic, strong) CALayer *mask;
 @property(nonatomic, weak) UIView *view;
 @property(nonatomic, weak) UIView *anchor;
 @end
-@implementation DyyinFeedDecoration @end
+@implementation DyyinFeedDecorationV103 @end
 
-@interface DyyinFeedSnapshotState : NSObject
+@interface DyyinFeedSnapshotStateV103 : NSObject
 @property(nonatomic, weak) UIViewController *controller;
 @end
-@implementation DyyinFeedSnapshotState @end
+@implementation DyyinFeedSnapshotStateV103 @end
 
-@interface DyyinFeedSurface : NSObject
+@interface DyyinFeedSurfaceV103 : NSObject
 @property(nonatomic, weak) UIView *root;
 @property(nonatomic, weak) UIView *liveStream;
 @property(nonatomic) BOOL gradient;
@@ -83,15 +83,15 @@ static _Thread_local BOOL DyyinFeedSurfaceLayoutActive;
 @property(nonatomic) CGAffineTransform originalTransform;
 @property(nonatomic) CGAffineTransform appliedTransform;
 @end
-@implementation DyyinFeedSurface @end
+@implementation DyyinFeedSurfaceV103 @end
 
-@interface DyyinFeedRefreshBatch : NSObject
+@interface DyyinFeedRefreshBatchV103 : NSObject
 @property(nonatomic, weak) UIWindow *window;
 @property(nonatomic, strong) NSMutableArray<UIView *> *pendingViews;
 @property(nonatomic) NSUInteger visited;
 @property(nonatomic) NSUInteger generation;
 @end
-@implementation DyyinFeedRefreshBatch @end
+@implementation DyyinFeedRefreshBatchV103 @end
 
 static void DyyinFeedScheduleRefresh(void);
 static void DyyinFeedLayoutController(UIViewController *controller);
@@ -122,7 +122,7 @@ static _Thread_local SEL DyyinFeedAutoEnableRefreshSelector;
 static void DyyinFeedScheduleAvailableClassInstall(void);
 static void DyyinFeedInstallAvailableClasses(void);
 static void DyyinFeedStartWindowRefresh(UIWindow *window, BOOL forceRetry);
-static void DyyinFeedProcessWindowRefreshBatch(DyyinFeedRefreshBatch *batch);
+static void DyyinFeedProcessWindowRefreshBatch(DyyinFeedRefreshBatchV103 *batch);
 static void DyyinFeedRefreshVisibleControllers(UIWindow *window);
 static dispatch_queue_t DyyinFeedHookInstallQueue(void);
 
@@ -440,7 +440,7 @@ static BOOL DyyinFeedProgressActive(UIView *anchor) {
 }
 
 static CGRect DyyinFeedNativeFrame(UIView *view) {
-    DyyinFeedGeometry *saved = objc_getAssociatedObject(view, &DyyinFeedGeometryKey);
+    DyyinFeedGeometryV103 *saved = objc_getAssociatedObject(view, &DyyinFeedGeometryKey);
     if (saved && saved.parent == view.superview && saved.window == view.window &&
         CGRectEqualToRect(saved.windowBounds, view.window.bounds) && CGRectEqualToRect(saved.applied, view.frame))
         return saved.original;
@@ -449,7 +449,7 @@ static CGRect DyyinFeedNativeFrame(UIView *view) {
 
 static void DyyinFeedRememberFrame(UIView *view, CGRect original, CGRect applied) {
     if (CGRectEqualToRect(original, applied)) return;
-    DyyinFeedGeometry *saved = [DyyinFeedGeometry new];
+    DyyinFeedGeometryV103 *saved = [DyyinFeedGeometryV103 new];
     saved.parent = view.superview;
     saved.window = view.window;
     saved.windowBounds = view.window.bounds;
@@ -470,7 +470,7 @@ static void DyyinFeedApplyFrame(UIView *view, CGRect frame) {
 }
 
 static void DyyinFeedRestoreFrame(UIView *view) {
-    DyyinFeedGeometry *saved = objc_getAssociatedObject(view, &DyyinFeedGeometryKey);
+    DyyinFeedGeometryV103 *saved = objc_getAssociatedObject(view, &DyyinFeedGeometryKey);
     if (!saved) return;
     CGRect original = DyyinFeedNativeFrame(view);
     objc_setAssociatedObject(view, &DyyinFeedGeometryKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -527,7 +527,7 @@ static CGRect DyyinFeedViewportFrame(UIView *view, CGRect requested) {
 }
 
 static void DyyinFeedReleaseClipping(UIView *root, UIView *view) {
-    DyyinFeedClipping *saved = objc_getAssociatedObject(view, &DyyinFeedClippingKey);
+    DyyinFeedClippingV103 *saved = objc_getAssociatedObject(view, &DyyinFeedClippingKey);
     if (!saved) return;
     [saved.owners removeObject:root];
     if (saved.owners.count) return;
@@ -563,9 +563,9 @@ static void DyyinFeedAllowMediaOverflow(UIView *root, CGRect canvas) {
         [DyyinFeedChangedViews addObject:root];
     }
     for (UIView *view in needed) {
-        DyyinFeedClipping *saved = objc_getAssociatedObject(view, &DyyinFeedClippingKey);
+        DyyinFeedClippingV103 *saved = objc_getAssociatedObject(view, &DyyinFeedClippingKey);
         if (!saved) {
-            saved = [DyyinFeedClipping new];
+            saved = [DyyinFeedClippingV103 new];
             saved.original = view.clipsToBounds;
             saved.owners = [NSHashTable weakObjectsHashTable];
             objc_setAssociatedObject(view, &DyyinFeedClippingKey, saved, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -595,9 +595,9 @@ static UIView *DyyinFeedRenderRoot(UIView *view, UIView *root) {
 
 static void DyyinFeedTrackSurface(UIView *view, UIView *root, BOOL gradient) {
     if (![view isKindOfClass:UIView.class] || !root || view==root) return;
-    DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+    DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
     if (!surface) {
-        surface=[DyyinFeedSurface new];
+        surface=[DyyinFeedSurfaceV103 new];
         objc_setAssociatedObject(view,&DyyinFeedSurfaceKey,surface,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (surface.root!=root) {
@@ -612,7 +612,7 @@ static void DyyinFeedTrackSurface(UIView *view, UIView *root, BOOL gradient) {
 
 static BOOL DyyinFeedLiveControlHost(UIView *view) {
     if (![view isKindOfClass:UIView.class]) return NO;
-    UIView *stream=((DyyinFeedSurface *)objc_getAssociatedObject(view,&DyyinFeedSurfaceKey)).liveStream;
+    UIView *stream=((DyyinFeedSurfaceV103 *)objc_getAssociatedObject(view,&DyyinFeedSurfaceKey)).liveStream;
     if (!stream) return NO;
     if (view==stream) return YES;
 
@@ -654,7 +654,7 @@ static BOOL DyyinFeedLiveNativeLayout(UIView *stream, UIView *writingView, CGRec
 }
 
 static UIView *DyyinFeedLiveStreamForSurface(UIView *view) {
-    UIView *namedStream=((DyyinFeedSurface *)objc_getAssociatedObject(view,&DyyinFeedSurfaceKey)).liveStream;
+    UIView *namedStream=((DyyinFeedSurfaceV103 *)objc_getAssociatedObject(view,&DyyinFeedSurfaceKey)).liveStream;
     if (namedStream && [view isDescendantOfView:namedStream]) return namedStream;
     if (!DyyinFeedIsVideoRenderer(view)) return nil;
     for (UIView *stream=view.superview; stream; stream=stream.superview) {
@@ -679,7 +679,7 @@ static void DyyinFeedFillMediaPath(UIView *content, UIView *root) {
     if (content.superview && ![content isDescendantOfView:root]) return;
     DyyinFeedTrackSurface(content,root,NO);
     UIView *stream=DyyinFeedLiveStreamForSurface(content);
-    if (stream) ((DyyinFeedSurface *)objc_getAssociatedObject(content,&DyyinFeedSurfaceKey)).liveStream=stream;
+    if (stream) ((DyyinFeedSurfaceV103 *)objc_getAssociatedObject(content,&DyyinFeedSurfaceKey)).liveStream=stream;
     if (DyyinFeedLiveControlHost(content) || (stream && DyyinFeedLiveNativeLayout(stream,nil,(CGRect){0}))) {
         DyyinFeedRestoreRendererDrawables(content);
         DyyinFeedRestoreFrame(content); DyyinFeedRestoreClipping(content); return;
@@ -716,7 +716,7 @@ static void DyyinFeedFillMediaPath(UIView *content, UIView *root) {
 }
 
 static void DyyinFeedFillRenderer(UIView *render) {
-    DyyinFeedGeometry *geometry=objc_getAssociatedObject(render,&DyyinFeedGeometryKey);
+    DyyinFeedGeometryV103 *geometry=objc_getAssociatedObject(render,&DyyinFeedGeometryKey);
     if (!geometry || !DyyinFeedCanExpand(render) || !DyyinFeedIsVideoRenderer(render)) {
         DyyinFeedRestoreRendererDrawables(render);
         return;
@@ -761,7 +761,7 @@ static void DyyinFeedFillAlbumMedia(UIView *container, UIView *root) {
 }
 
 static void DyyinFeedRestoreGradient(UIView *view) {
-    DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+    DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
     if (!surface.shifted) return;
     BOOL writing=DyyinFeedWritingFrame;
     DyyinFeedWritingFrame=YES;
@@ -775,7 +775,7 @@ static void DyyinFeedRestoreGradient(UIView *view) {
 static void DyyinFeedAlignLiveGradient(UIView *gradient, UIView *root) {
     DyyinFeedTrackSurface(gradient,root,YES);
     if (![gradient isKindOfClass:UIView.class] || gradient==root) return;
-    DyyinFeedSurface *surface=objc_getAssociatedObject(gradient,&DyyinFeedSurfaceKey);
+    DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(gradient,&DyyinFeedSurfaceKey);
     UIView *stream=DyyinFeedLiveStreamForSurface(gradient);
     if (!DyyinFeedCanExpand(root) || ![gradient isDescendantOfView:root] || DyyinFeedLiveControlHost(gradient) ||
         (stream && DyyinFeedLiveNativeLayout(stream,nil,(CGRect){0}))) {
@@ -849,12 +849,12 @@ static void DyyinFeedFillPlayer(UIViewController *controller) {
         if (![background isKindOfClass:UIView.class] || background==root ||
             ![background isDescendantOfView:root]) continue;
         DyyinFeedHideDecoration(background);
-        ((DyyinFeedDecoration *)objc_getAssociatedObject(background,&DyyinFeedDecorationKey)).anchor=root;
+        ((DyyinFeedDecorationV103 *)objc_getAssociatedObject(background,&DyyinFeedDecorationKey)).anchor=root;
     }
 }
 
 static void DyyinFeedRestoreChrome(UIView *view) {
-    DyyinFeedDecoration *decoration = objc_getAssociatedObject(view, &DyyinFeedDecorationKey);
+    DyyinFeedDecorationV103 *decoration = objc_getAssociatedObject(view, &DyyinFeedDecorationKey);
     if (decoration) {
         objc_setAssociatedObject(view, &DyyinFeedDecorationKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(view.layer, &DyyinFeedDecorationKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -866,7 +866,7 @@ static void DyyinFeedRestoreChrome(UIView *view) {
     if (appearance && [view isKindOfClass:UITabBar.class]) {
         UITabBar *bar=(UITabBar *)view;
         if ([bar.standardAppearance isEqual:appearance[@"appliedStandard"]]) bar.standardAppearance=appearance[@"standard"];
-        if (@available(iOS 15.0,*)) {
+        if (DyyinOSAtLeast(15)) {
             if ([bar.scrollEdgeAppearance isEqual:appearance[@"appliedScroll"]])
                 bar.scrollEdgeAppearance=appearance[@"scroll"]==NSNull.null ? nil : appearance[@"scroll"];
         }
@@ -887,9 +887,9 @@ static void DyyinFeedRestoreChrome(UIView *view) {
 
 static void DyyinFeedHideDecoration(UIView *view) {
     if (![view isKindOfClass:UIView.class]) return;
-    DyyinFeedDecoration *saved = objc_getAssociatedObject(view, &DyyinFeedDecorationKey);
+    DyyinFeedDecorationV103 *saved = objc_getAssociatedObject(view, &DyyinFeedDecorationKey);
     if (!saved) {
-        saved = [DyyinFeedDecoration new];
+        saved = [DyyinFeedDecorationV103 new];
         saved.mask = [CALayer layer];
         saved.mask.opacity = 0;
         saved.view = view;
@@ -923,7 +923,7 @@ static void DyyinFeedClearBarAppearance(UITabBar *bar) {
     NSDictionary *saved=objc_getAssociatedObject(bar,&DyyinFeedBarAppearanceKey);
     UITabBarAppearance *standard=bar.standardAppearance;
     UITabBarAppearance *scroll=nil;
-    if (@available(iOS 15.0,*)) scroll=bar.scrollEdgeAppearance;
+    if (DyyinOSAtLeast(15)) scroll=bar.scrollEdgeAppearance;
     id nativeStandard=saved && [standard isEqual:saved[@"appliedStandard"]] ? saved[@"standard"] : standard;
     id nativeScroll=saved && [scroll isEqual:saved[@"appliedScroll"]] ? saved[@"scroll"] : scroll ?: NSNull.null;
     if (saved && [standard isEqual:saved[@"appliedStandard"]] &&
@@ -936,7 +936,7 @@ static void DyyinFeedClearBarAppearance(UITabBar *bar) {
     clearScroll.backgroundImage=nil; clearScroll.shadowColor=UIColor.clearColor; clearScroll.shadowImage=nil;
     bar.standardAppearance=clearStandard;
     id appliedScroll=NSNull.null;
-    if (@available(iOS 15.0,*)) { bar.scrollEdgeAppearance=clearScroll; appliedScroll=bar.scrollEdgeAppearance; }
+    if (DyyinOSAtLeast(15)) { bar.scrollEdgeAppearance=clearScroll; appliedScroll=bar.scrollEdgeAppearance; }
     objc_setAssociatedObject(bar,&DyyinFeedBarAppearanceKey,@{@"standard":nativeStandard,@"scroll":nativeScroll,
         @"appliedStandard":bar.standardAppearance,@"appliedScroll":appliedScroll},OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [DyyinFeedChangedViews addObject:bar];
@@ -1088,7 +1088,7 @@ static void DyyinFeedUpdateTabBar(UIView *bar) {
         DyyinFeedTransparent(bar, NO);
         for (UIView *view in backgrounds) {
             DyyinFeedHideDecoration(view);
-            ((DyyinFeedDecoration *)objc_getAssociatedObject(view,&DyyinFeedDecorationKey)).tabBar=bar;
+            ((DyyinFeedDecorationV103 *)objc_getAssociatedObject(view,&DyyinFeedDecorationKey)).tabBar=bar;
         }
     } else {
         DyyinFeedRestoreChrome(bar);
@@ -1096,7 +1096,7 @@ static void DyyinFeedUpdateTabBar(UIView *bar) {
     }
     DyyinApplyTabBarStyle(bar,DyyinTabBarStyleMode());
     for (UIView *snapshot in DyyinFeedSnapshots.allObjects) {
-        DyyinFeedSnapshotState *state=objc_getAssociatedObject(snapshot,&DyyinFeedSnapshotKey);
+        DyyinFeedSnapshotStateV103 *state=objc_getAssociatedObject(snapshot,&DyyinFeedSnapshotKey);
         if (snapshot.window==bar.window) DyyinFeedUpdateSnapshot(state.controller);
     }
     } @finally { [CATransaction commit]; DyyinFeedUpdatingBar=NO; }
@@ -1118,16 +1118,16 @@ static void DyyinFeedUpdateSnapshot(UIViewController *controller) {
     UIView *snapshot=DyyinRead(controller,@"tabbarSnapshotView");
     UIView *root=controller.viewIfLoaded;
     if (![snapshot isKindOfClass:UIView.class] || snapshot==root) return;
-    DyyinFeedSnapshotState *state=objc_getAssociatedObject(snapshot,&DyyinFeedSnapshotKey);
+    DyyinFeedSnapshotStateV103 *state=objc_getAssociatedObject(snapshot,&DyyinFeedSnapshotKey);
     if (!state && DyyinFeedFullscreenEnabled) {
-        state=[DyyinFeedSnapshotState new]; state.controller=controller;
+        state=[DyyinFeedSnapshotStateV103 new]; state.controller=controller;
         objc_setAssociatedObject(snapshot,&DyyinFeedSnapshotKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [DyyinFeedSnapshots addObject:snapshot];
     }
 
     if (DyyinFeedSnapshotCovered(snapshot,root)) {
         DyyinFeedHideDecoration(snapshot);
-        ((DyyinFeedDecoration *)objc_getAssociatedObject(snapshot,&DyyinFeedDecorationKey)).anchor=root;
+        ((DyyinFeedDecorationV103 *)objc_getAssociatedObject(snapshot,&DyyinFeedDecorationKey)).anchor=root;
     } else DyyinFeedRestoreChrome(snapshot);
 }
 
@@ -1140,12 +1140,12 @@ static void DyyinFeedUpdateProgressBacking(id progress, UIView *backing) {
     id interaction = DyyinRead(progress, @"interactionController");
     UIView *anchor = [interaction isKindOfClass:UIViewController.class] ? [interaction viewIfLoaded] : nil;
     if (!anchor.window && backing.superview.window) anchor=backing.superview;
-    if (!anchor) anchor=backing.superview ?: ((DyyinFeedDecoration *)objc_getAssociatedObject(backing,&DyyinFeedDecorationKey)).anchor;
+    if (!anchor) anchor=backing.superview ?: ((DyyinFeedDecorationV103 *)objc_getAssociatedObject(backing,&DyyinFeedDecorationKey)).anchor;
     BOOL active=DyyinFeedProgressActive(anchor);
 
     if (active) {
         DyyinFeedHideDecoration(backing);
-        DyyinFeedDecoration *state=objc_getAssociatedObject(backing,&DyyinFeedDecorationKey);
+        DyyinFeedDecorationV103 *state=objc_getAssociatedObject(backing,&DyyinFeedDecorationKey);
         state.anchor=anchor;
     }
     else DyyinFeedRestoreChrome(backing);
@@ -1228,7 +1228,7 @@ static void DyyinFeedLayoutController(UIViewController *controller) {
                 if (![surface isKindOfClass:UIView.class] || surface==root ||
                     (surface.superview && ![surface isDescendantOfView:root])) continue;
                 DyyinFeedTrackSurface(surface,root,[key isEqual:@"bottomGradientView"]);
-                ((DyyinFeedSurface *)objc_getAssociatedObject(surface,&DyyinFeedSurfaceKey)).liveStream=stream;
+                ((DyyinFeedSurfaceV103 *)objc_getAssociatedObject(surface,&DyyinFeedSurfaceKey)).liveStream=stream;
                 if ([key isEqual:@"bottomGradientView"]) DyyinFeedAlignLiveGradient(surface,root);
                 else DyyinFeedFillMediaPath(surface,root);
             }
@@ -1428,12 +1428,12 @@ static BOOL DyyinFeedChromeActive(UIView *view) {
     for (UIView *ancestor=view;ancestor;ancestor=ancestor.superview)
         if (DyyinFeedIsClass(ancestor,@"AWENormalModeTabBar"))
             return DyyinFeedTabChromeActive(ancestor);
-    DyyinFeedDecoration *decoration=objc_getAssociatedObject(view,&DyyinFeedDecorationKey);
+    DyyinFeedDecorationV103 *decoration=objc_getAssociatedObject(view,&DyyinFeedDecorationKey);
 
     UIView *bar=decoration.tabBar;
     if (bar && bar.window && bar.window==view.window) return DyyinFeedTabChromeActive(bar);
     if (!DyyinFeedFullscreenEnabled) return NO;
-    DyyinFeedSnapshotState *snapshot=objc_getAssociatedObject(view,&DyyinFeedSnapshotKey);
+    DyyinFeedSnapshotStateV103 *snapshot=objc_getAssociatedObject(view,&DyyinFeedSnapshotKey);
     if (snapshot) return DyyinFeedSnapshotCovered(view,snapshot.controller.viewIfLoaded);
     if (objc_getAssociatedObject(view,&DyyinFeedProgressBackingKey) && decoration.anchor)
         return DyyinFeedProgressActive(decoration.anchor);
@@ -1452,17 +1452,17 @@ static BOOL DyyinFeedChromeActive(UIView *view) {
     return DyyinFeedProgressActive(DyyinFeedControllerForView(view).viewIfLoaded);
 }
 
-static BOOL DyyinFeedNeedsOverflow(DyyinFeedClipping *saved) {
+static BOOL DyyinFeedNeedsOverflow(DyyinFeedClippingV103 *saved) {
     if (!DyyinFeedFullscreenEnabled || !NSThread.isMainThread) return NO;
     for (UIView *owner in saved.owners.allObjects) {
-        DyyinFeedSurface *surface=objc_getAssociatedObject(owner,&DyyinFeedSurfaceKey);
+        DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(owner,&DyyinFeedSurfaceKey);
         UIView *stream=surface.liveStream;
         if (stream && DyyinFeedLiveNativeLayout(stream,nil,(CGRect){0})) continue;
         if (surface.gradient && surface.shifted && DyyinFeedCanExpand(surface.root) &&
             [owner isDescendantOfView:surface.root] &&
             fabs(CGRectGetMaxY([owner convertRect:owner.bounds toView:owner.window])-CGRectGetMaxY(owner.window.bounds))<=1)
             return YES;
-        DyyinFeedGeometry *geometry=objc_getAssociatedObject(owner,&DyyinFeedGeometryKey);
+        DyyinFeedGeometryV103 *geometry=objc_getAssociatedObject(owner,&DyyinFeedGeometryKey);
         if ((UIApplication.sharedApplication.applicationState!=UIApplicationStateActive || DyyinFeedHorizontalPage(owner)) && geometry &&
             geometry.parent==owner.superview && geometry.window==owner.window &&
             CGRectEqualToRect(geometry.windowBounds,owner.window.bounds) &&
@@ -1480,12 +1480,12 @@ static BOOL DyyinFeedNeedsOverflow(DyyinFeedClipping *saved) {
 
 static void DyyinFeedMaskTip(UIView *view, BOOL hide) {
     CALayer *layer=view.layer;
-    DyyinFeedDecoration *state=objc_getAssociatedObject(layer,&DyyinFeedTipMaskKey);
+    DyyinFeedDecorationV103 *state=objc_getAssociatedObject(layer,&DyyinFeedTipMaskKey);
     if (!view || (hide == (state!=nil))) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     if (hide) {
-        state=[DyyinFeedDecoration new];
+        state=[DyyinFeedDecorationV103 new];
         state.originalMask=layer.mask;
         state.mask=[CALayer layer];
         state.mask.opacity=0;
@@ -1572,7 +1572,7 @@ static void DyyinFeedInstallChromeWrites(void) {
         BOOL pageRoot = objc_getAssociatedObject(view, &DyyinFeedPageRootKey) != nil;
         BOOL wasTransformed = pageRoot && !CGAffineTransformIsIdentity(view.transform);
         ((void (*)(id, SEL, CGAffineTransform))transformOriginal)(view, @selector(setTransform:), transform);
-        DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+        DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
         if (surface.gradient && !DyyinFeedWritingFrame && NSThread.isMainThread)
             DyyinFeedAlignLiveGradient(view,surface.root);
         if (wasTransformed && CGAffineTransformIsIdentity(transform)) {
@@ -1590,7 +1590,7 @@ static void DyyinFeedInstallChromeWrites(void) {
         }
     });
     IMP clipsHook = imp_implementationWithBlock(^(UIView *view, BOOL clips) {
-        DyyinFeedClipping *saved = objc_getAssociatedObject(view, &DyyinFeedClippingKey);
+        DyyinFeedClippingV103 *saved = objc_getAssociatedObject(view, &DyyinFeedClippingKey);
         if (saved && !DyyinFeedWritingClipping && NSThread.isMainThread) {
             saved.original = clips;
             if (DyyinFeedNeedsOverflow(saved)) clips = NO;
@@ -1601,7 +1601,7 @@ static void DyyinFeedInstallChromeWrites(void) {
         @finally { DyyinFeedWritingClipping = writing; }
     });
     IMP masksHook = imp_implementationWithBlock(^(CALayer *layer, BOOL clips) {
-        DyyinFeedClipping *saved = objc_getAssociatedObject(layer, &DyyinFeedClippingKey);
+        DyyinFeedClippingV103 *saved = objc_getAssociatedObject(layer, &DyyinFeedClippingKey);
         if (saved && !DyyinFeedWritingClipping && NSThread.isMainThread) {
             saved.original = clips;
             if (DyyinFeedNeedsOverflow(saved)) clips = NO;
@@ -1609,9 +1609,9 @@ static void DyyinFeedInstallChromeWrites(void) {
         ((void (*)(id, SEL, BOOL))masksOriginal)(layer, @selector(setMasksToBounds:), clips);
     });
     IMP maskHook=imp_implementationWithBlock(^(CALayer *layer,CALayer *mask) {
-        DyyinFeedDecoration *tip=objc_getAssociatedObject(layer,&DyyinFeedTipMaskKey);
+        DyyinFeedDecorationV103 *tip=objc_getAssociatedObject(layer,&DyyinFeedTipMaskKey);
         if (tip && mask!=tip.mask) { tip.originalMask=mask; mask=tip.mask; }
-        DyyinFeedDecoration *saved=objc_getAssociatedObject(layer,&DyyinFeedDecorationKey);
+        DyyinFeedDecorationV103 *saved=objc_getAssociatedObject(layer,&DyyinFeedDecorationKey);
         if (saved && mask!=saved.mask && DyyinFeedChromeActive(saved.view)) {
             saved.originalMask=mask;
             mask=saved.mask;
@@ -1648,7 +1648,7 @@ static UIViewController *DyyinFeedMediaOwner(UIView *view) {
 }
 
 static void DyyinFeedWriteMediaFrame(UIView *view, CGRect requested, UIView *root, void (^write)(CGRect)) {
-    DyyinFeedGeometry *saved=objc_getAssociatedObject(view,&DyyinFeedGeometryKey);
+    DyyinFeedGeometryV103 *saved=objc_getAssociatedObject(view,&DyyinFeedGeometryKey);
     if (saved && CGRectEqualToRect(requested,saved.applied) && CGRectEqualToRect(view.frame,saved.applied))
         requested=DyyinFeedNativeFrame(view);
     CGRect target=requested;
@@ -1680,11 +1680,11 @@ static void DyyinFeedInstallSurfaceWrites(void) {
     if ([DyyinFeedInstalledHooks containsObject:key]) return;
     __block IMP frameOriginal=NULL,boundsOriginal=NULL,centerOriginal=NULL,windowOriginal=NULL,parentOriginal=NULL,attachedOriginal=NULL;
     IMP frameHook=imp_implementationWithBlock(^(UIView *view,CGRect frame) {
-        DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+        DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
         if (!surface || DyyinFeedWritingFrame || !NSThread.isMainThread) {
             ((void (*)(id,SEL,CGRect))frameOriginal)(view,@selector(setFrame:),frame);
             if (NSThread.isMainThread && !DyyinFeedWritingFrame) {
-                DyyinFeedSnapshotState *snapshot=objc_getAssociatedObject(view,&DyyinFeedSnapshotKey);
+                DyyinFeedSnapshotStateV103 *snapshot=objc_getAssociatedObject(view,&DyyinFeedSnapshotKey);
                 if (snapshot) DyyinFeedUpdateSnapshot(snapshot.controller);
             }
             return;
@@ -1704,7 +1704,7 @@ static void DyyinFeedInstallSurfaceWrites(void) {
         });
     });
     IMP boundsHook=imp_implementationWithBlock(^(UIView *view,CGRect bounds) {
-        DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+        DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
         if (!surface || surface.gradient || DyyinFeedWritingFrame || !NSThread.isMainThread ||
             !CGAffineTransformIsIdentity(view.transform)) {
             ((void (*)(id,SEL,CGRect))boundsOriginal)(view,@selector(setBounds:),bounds);
@@ -1713,7 +1713,7 @@ static void DyyinFeedInstallSurfaceWrites(void) {
             return;
         }
         CGRect native=DyyinFeedNativeFrame(view),requested=native;
-        DyyinFeedGeometry *saved=objc_getAssociatedObject(view,&DyyinFeedGeometryKey);
+        DyyinFeedGeometryV103 *saved=objc_getAssociatedObject(view,&DyyinFeedGeometryKey);
         if (saved && CGRectEqualToRect(view.frame,saved.applied) &&
             CGSizeEqualToSize(bounds.size,saved.applied.size)) bounds.size=native.size;
         requested.origin.x+=(native.size.width-bounds.size.width)/2;
@@ -1726,7 +1726,7 @@ static void DyyinFeedInstallSurfaceWrites(void) {
         });
     });
     IMP centerHook=imp_implementationWithBlock(^(UIView *view,CGPoint center) {
-        DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+        DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
         if (!surface || surface.gradient || DyyinFeedWritingFrame || !NSThread.isMainThread ||
             !CGAffineTransformIsIdentity(view.transform)) {
             ((void (*)(id,SEL,CGPoint))centerOriginal)(view,@selector(setCenter:),center);
@@ -1735,7 +1735,7 @@ static void DyyinFeedInstallSurfaceWrites(void) {
             return;
         }
         CGRect requested=DyyinFeedNativeFrame(view);
-        DyyinFeedGeometry *saved=objc_getAssociatedObject(view,&DyyinFeedGeometryKey);
+        DyyinFeedGeometryV103 *saved=objc_getAssociatedObject(view,&DyyinFeedGeometryKey);
         if (saved && CGRectEqualToRect(view.frame,saved.applied) &&
             CGPointEqualToPoint(center,CGPointMake(CGRectGetMidX(saved.applied),CGRectGetMidY(saved.applied))))
             center=CGPointMake(CGRectGetMidX(requested),CGRectGetMidY(requested));
@@ -1749,9 +1749,9 @@ static void DyyinFeedInstallSurfaceWrites(void) {
     IMP windowHook=imp_implementationWithBlock(^(UIView *view) {
         ((void (*)(id,SEL))windowOriginal)(view,@selector(didMoveToWindow));
         if (!NSThread.isMainThread) return;
-        DyyinFeedSnapshotState *snapshot=objc_getAssociatedObject(view,&DyyinFeedSnapshotKey);
+        DyyinFeedSnapshotStateV103 *snapshot=objc_getAssociatedObject(view,&DyyinFeedSnapshotKey);
         if (snapshot) DyyinFeedUpdateSnapshot(snapshot.controller);
-        DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+        DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
         if (!view.window) {
             if (surface) DyyinFeedRestoreClipping(view);
             return;
@@ -1774,7 +1774,7 @@ static void DyyinFeedInstallSurfaceWrites(void) {
             if (objc_getAssociatedObject(view,&DyyinFeedPageRootKey) || objc_getAssociatedObject(view,&DyyinFeedAlbumRootKey))
                 DyyinFeedRestoreSubtree(view);
             else if (objc_getAssociatedObject(view,&DyyinFeedSurfaceKey)) {
-                DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+                DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
                 DyyinFeedRestoreRendererDrawables(view);
                 DyyinFeedRestoreFrame(view);
                 DyyinFeedRestoreGradient(view);
@@ -1788,7 +1788,7 @@ static void DyyinFeedInstallSurfaceWrites(void) {
     IMP attachedHook=imp_implementationWithBlock(^(UIView *view) {
         ((void (*)(id,SEL))attachedOriginal)(view,@selector(didMoveToSuperview));
         if (!NSThread.isMainThread) return;
-        DyyinFeedSurface *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
+        DyyinFeedSurfaceV103 *surface=objc_getAssociatedObject(view,&DyyinFeedSurfaceKey);
         if (surface.liveStream && view.superview && ![view isDescendantOfView:surface.liveStream])
             objc_setAssociatedObject(view,&DyyinFeedSurfaceKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (!DyyinFeedFullscreenEnabled || !view.window || DyyinFeedUpdatingController) return;
@@ -2160,7 +2160,7 @@ static void DyyinFeedUpdateDetailBottom(id coordinator) {
         (detail ? DyyinFeedTransitionContext(detail) : DyyinFeedNormalContext(DyyinFeedControllerForView(container)));
     if (active) {
         DyyinFeedHideDecoration(background);
-        DyyinFeedDecoration *decoration=objc_getAssociatedObject(background,&DyyinFeedDecorationKey);
+        DyyinFeedDecorationV103 *decoration=objc_getAssociatedObject(background,&DyyinFeedDecorationKey);
         decoration.anchor=container;
     } else DyyinFeedRestoreChrome(background);
     id bar=DyyinRead(DyyinRead(coordinator,@"activeBottomBarController"),@"bottomBarView");
@@ -2795,14 +2795,14 @@ static void DyyinFeedStartWindowRefresh(UIWindow *window, BOOL forceRetry) {
         return;
     }
     DyyinFeedTreeRefreshPending = YES;
-    DyyinFeedRefreshBatch *batch = [DyyinFeedRefreshBatch new];
+    DyyinFeedRefreshBatchV103 *batch = [DyyinFeedRefreshBatchV103 new];
     batch.window = window;
     batch.pendingViews = [NSMutableArray arrayWithObject:window];
     batch.generation = ++DyyinFeedTreeRefreshGeneration;
     dispatch_async(dispatch_get_main_queue(), ^{ DyyinFeedProcessWindowRefreshBatch(batch); });
 }
 
-static void DyyinFeedProcessWindowRefreshBatch(DyyinFeedRefreshBatch *batch) {
+static void DyyinFeedProcessWindowRefreshBatch(DyyinFeedRefreshBatchV103 *batch) {
     if (batch.generation != DyyinFeedTreeRefreshGeneration) return;
     if (!DyyinFeedHideLiveTip) {
         DyyinFeedTreeRefreshPending = NO;
