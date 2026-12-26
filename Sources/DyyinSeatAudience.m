@@ -11,7 +11,7 @@
 #include <math.h>
 #include <string.h>
 
-@interface DyyinSeatAudienceBinding : NSObject
+@interface DyyinSeatAudienceBindingV103 : NSObject
 @property(nonatomic, weak) UIView *seat;
 @property(nonatomic, weak) UIView *gift;
 @property(nonatomic, copy) NSArray<UIView *> *avoid;
@@ -20,15 +20,15 @@
 @property(nonatomic, copy) NSString *roomID;
 @property(nonatomic, strong) id room;
 @end
-@implementation DyyinSeatAudienceBinding
+@implementation DyyinSeatAudienceBindingV103
 @end
 
-@interface DyyinSeatAudienceState : NSObject
+@interface DyyinSeatAudienceStateV103 : NSObject
 @property(nonatomic, weak) UIViewController *owner;
 @property(nonatomic, weak) id provider;
 @property(nonatomic, copy) NSString *roomID;
 @property(nonatomic, copy) NSString *accountID;
-@property(nonatomic, strong) NSMutableDictionary<NSString *, DyyinSeatAudienceReading *> *readings;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, DyyinSeatAudienceReadingV103 *> *readings;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, UILabel *> *badges;
 @property(nonatomic) NSTimeInterval layoutAt, nextTrackSearch;
 @property(nonatomic, weak) UIView *pkTrack;
@@ -39,7 +39,7 @@
 - (void)clear;
 @end
 
-static NSHashTable<DyyinSeatAudienceState *> *SeatStates;
+static NSHashTable<DyyinSeatAudienceStateV103 *> *SeatStates;
 static NSHashTable *SeatDynamicComponents;
 static char SeatStateKey;
 static BOOL SeatInstalled;
@@ -108,7 +108,7 @@ static id SeatResolveProvider(UIViewController *owner, NSString *roomID) {
     return nil;
 }
 
-static id SeatDynamicProvider(DyyinSeatAudienceState *state) {
+static id SeatDynamicProvider(DyyinSeatAudienceStateV103 *state) {
     id provider = state.provider;
     if (!DyyinSeatResolveRoomModel(DyyinLiveRoomValue(provider, @"room"), state.roomID)) {
         provider = SeatResolveProvider(state.owner, state.roomID);
@@ -117,13 +117,13 @@ static id SeatDynamicProvider(DyyinSeatAudienceState *state) {
     return provider;
 }
 
-static id SeatViewingRoom(DyyinSeatAudienceState *state) {
+static id SeatViewingRoom(DyyinSeatAudienceStateV103 *state) {
     id room = DyyinSeatResolveRoomModel(state.owner,state.roomID);
     if (room) return room;
     return DyyinSeatResolveRoomModel(DyyinLiveRoomValue(SeatDynamicProvider(state),@"room"),state.roomID);
 }
 
-static BOOL SeatCollectDynamic(DyyinSeatAudienceState *state, void (^emit)(UIView *, UIView *, UIView *, id, CGRect, NSArray<UIView *> *)) {
+static BOOL SeatCollectDynamic(DyyinSeatAudienceStateV103 *state, void (^emit)(UIView *, UIView *, UIView *, id, CGRect, NSArray<UIView *> *)) {
     id provider = SeatDynamicProvider(state);
     id inRoom=DyyinLiveRoomValue(provider, @"isInRoom");
     id layout = DyyinLiveRoomValue(provider, @"getLayout");
@@ -166,7 +166,7 @@ static BOOL SeatIsGiftChip(UIView *v) {
         ([text containsString:@"礼物"] || [text rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].location!=NSNotFound);
 }
 
-static NSArray<UIView *> *SeatControls(DyyinSeatAudienceState *state, NSArray<DyyinSeatAudienceBinding *> *bindings, NSTimeInterval now) {
+static NSArray<UIView *> *SeatControls(DyyinSeatAudienceStateV103 *state, NSArray<DyyinSeatAudienceBindingV103 *> *bindings, NSTimeInterval now) {
     UIView *root=state.owner.viewIfLoaded;
     if (now>=state.nextTrackSearch) {
         state.nextTrackSearch=now+.75;
@@ -192,14 +192,14 @@ static NSArray<UIView *> *SeatControls(DyyinSeatAudienceState *state, NSArray<Dy
         [controls addObject:SeatOnscreen(chip,root) ? chip : ticket];
     }
 
-    for (DyyinSeatAudienceBinding *binding in bindings) {
+    for (DyyinSeatAudienceBindingV103 *binding in bindings) {
         if (binding.gift) [controls addObject:binding.gift];
         if (binding.avoid) [controls addObjectsFromArray:binding.avoid];
     }
     return controls.array;
 }
 
-static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBinding *binding, NSString *value,
+static NSString *SeatDraw(DyyinSeatAudienceStateV103 *state, DyyinSeatAudienceBindingV103 *binding, NSString *value,
                      NSMutableSet<NSString *> *rendered) {
     UIView *seat = binding.seat, *root = state.owner.viewIfLoaded;
     if (!value) return @"no_value";
@@ -265,7 +265,7 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
     return nil;
 }
 
-@implementation DyyinSeatAudienceState
+@implementation DyyinSeatAudienceStateV103
 
 - (void)dealloc {
     for (UILabel *badge in self.badges.allValues) [badge removeFromSuperview];
@@ -283,14 +283,14 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
         [self.accountID isEqual:(DyyinCurrentAccountID() ?: @"")] && DyyinLiveToolsOwnerIsCurrent(self.owner, self.roomID);
 }
 
-- (void)request:(DyyinSeatAudienceReading *)reading at:(NSTimeInterval)now {
+- (void)request:(DyyinSeatAudienceReadingV103 *)reading at:(NSTimeInterval)now {
     Class cls = NSClassFromString(@"HTSLiveRoomAPI");
     if (!DyyinLiveRoomAPIAvailable(cls)) {
 
         return;
     }
     NSNumber *roomNumber = @([reading.roomID longLongValue]);
-    id<DyyinNativeRoomAPI> api = [(id<DyyinNativeRoomAPI>)[cls alloc] initWithRoomID:roomNumber];
+    id<DyyinNativeRoomAPIV103> api = [(id<DyyinNativeRoomAPIV103>)[cls alloc] initWithRoomID:roomNumber];
     if (!api) {
 
         return;
@@ -298,13 +298,13 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
 
     [reading begin:api at:now];
     __weak typeof(self) weakSelf = self;
-    __weak DyyinSeatAudienceReading *weakReading = reading;
+    __weak DyyinSeatAudienceReadingV103 *weakReading = reading;
     __weak id weakAPI = api;
     @try {
         [api fetchRoomInfoWithRoomID:roomNumber completion:^(id room, __unused id serverTime, id error) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                DyyinSeatAudienceState *state = weakSelf;
-                DyyinSeatAudienceReading *pending = weakReading;
+                DyyinSeatAudienceStateV103 *state = weakSelf;
+                DyyinSeatAudienceReadingV103 *pending = weakReading;
                 id request = weakAPI;
                 if (!pending || ![state isCurrent] || state.readings[pending.roomID] != pending) {
 
@@ -339,14 +339,14 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
         [self clear]; return;
     }
     NSTimeInterval now = CACurrentMediaTime();
-    NSMutableArray<DyyinSeatAudienceBinding *> *bindings = [NSMutableArray new];
+    NSMutableArray<DyyinSeatAudienceBindingV103 *> *bindings = [NSMutableArray new];
     void (^emit)(UIView *, UIView *, UIView *, id, CGRect, NSArray<UIView *> *) =
         ^(UIView *seat, UIView *gift, UIView *name, id participant, CGRect bounds, NSArray<UIView *> *avoid) {
 
         if (bindings.count >= 32 || !SeatOnscreen(seat, root) || CGRectIsEmpty(SeatVisibleBounds(seat, bounds, root))) return;
         NSString *target = DyyinSeatCandidateRoom(participant, viewingRoom, self.roomID);
         if (!target) return;
-        DyyinSeatAudienceBinding *binding = [DyyinSeatAudienceBinding new];
+        DyyinSeatAudienceBindingV103 *binding = [DyyinSeatAudienceBindingV103 new];
         binding.seat = seat;
         binding.gift = gift;
         binding.avoid = name ? [(avoid ?: @[]) arrayByAddingObject:name] : avoid;
@@ -368,10 +368,10 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
     explicitMode |= nativePKMode;
 
     for (NSUInteger i=dynamicCount;i<bindings.count;i++) {
-        DyyinSeatAudienceBinding *video=bindings[i];
+        DyyinSeatAudienceBindingV103 *video=bindings[i];
         if (CGRectEqualToRect(video.seat.bounds,video.bounds)) continue;
         for (NSUInteger j=0;j<dynamicCount;j++) {
-            DyyinSeatAudienceBinding *other=bindings[j];
+            DyyinSeatAudienceBindingV103 *other=bindings[j];
             if (![video.uid isEqual:other.uid] || ![video.roomID isEqual:other.roomID]) continue;
             [bindings exchangeObjectAtIndex:i withObjectAtIndex:j]; break;
         }
@@ -379,7 +379,7 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
 
     NSMutableDictionary<NSString *, NSString *> *owners = [NSMutableDictionary new];
     NSMutableSet<NSString *> *conflicts = [NSMutableSet new];
-    for (DyyinSeatAudienceBinding *binding in bindings) {
+    for (DyyinSeatAudienceBindingV103 *binding in bindings) {
         NSString *uid = owners[binding.roomID];
         if (uid && ![uid isEqual:binding.uid]) [conflicts addObject:binding.roomID];
         owners[binding.roomID] = binding.uid;
@@ -394,15 +394,15 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
     for (NSString *key in self.readings.allKeys)
         if (![self.readings[key].uid isEqual:owners[key]]) [self.readings removeObjectForKey:key];
 
-    NSMutableArray<DyyinSeatAudienceReading *> *pending = [NSMutableArray new];
+    NSMutableArray<DyyinSeatAudienceReadingV103 *> *pending = [NSMutableArray new];
     NSMutableSet<NSString *> *seen = [NSMutableSet new];
     NSUInteger running = 0;
     BOOL confirmedMode = explicitMode;
-    for (DyyinSeatAudienceBinding *binding in bindings) {
+    for (DyyinSeatAudienceBindingV103 *binding in bindings) {
         NSString *key = binding.roomID;
         if (!owners[key]) continue;
-        DyyinSeatAudienceReading *reading = self.readings[key];
-        if (!reading) self.readings[key] = reading = [[DyyinSeatAudienceReading alloc] initWithUser:binding.uid room:key];
+        DyyinSeatAudienceReadingV103 *reading = self.readings[key];
+        if (!reading) self.readings[key] = reading = [[DyyinSeatAudienceReadingV103 alloc] initWithUser:binding.uid room:key];
         reading.refreshInterval=DyyinNumber(@"seatAudience.refresh");
         [reading observeRoom:binding.room visibleOwner:[key isEqual:self.roomID] at:now];
         if (![key isEqual:self.roomID] && reading.verifiedLive) confirmedMode = YES;
@@ -411,7 +411,7 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
         if ([reading readyAt:now]) [pending addObject:reading];
         if (reading.request) ++running;
     }
-    for (DyyinSeatAudienceReading *reading in pending) {
+    for (DyyinSeatAudienceReadingV103 *reading in pending) {
         if (running >= 2) break;
         if (!confirmedMode && [reading.roomID isEqual:self.roomID]) continue;
         [self request:reading at:now];
@@ -420,7 +420,7 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
     NSMutableSet<NSString *> *rendered = [NSMutableSet new];
     NSArray *controls=SeatControls(self,bindings,now);
     NSMutableSet<NSString *> *shown = [NSMutableSet new];
-    for (DyyinSeatAudienceBinding *binding in bindings) {
+    for (DyyinSeatAudienceBindingV103 *binding in bindings) {
         if (!confirmedMode || [shown containsObject:binding.uid]) {
 
             continue;
@@ -444,7 +444,7 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
 void DyyinSeatAudienceRefresh(UIViewController *owner, NSString *roomID) {
     if (owner && roomID.length) { SeatLastOwner = owner; SeatLastRoom = [roomID copy]; }
     if (!SeatInstalled || !owner) { return; }
-    DyyinSeatAudienceState *state = objc_getAssociatedObject(owner, &SeatStateKey);
+    DyyinSeatAudienceStateV103 *state = objc_getAssociatedObject(owner, &SeatStateKey);
     if (!SeatActive || !DyyinBool(@"seatAudience.enabled") || !roomID.length ||
         !DyyinLiveToolsOwnerIsCurrent(owner, roomID)) {
         if (state) DyyinSeatAudienceStop(owner);
@@ -453,7 +453,7 @@ void DyyinSeatAudienceRefresh(UIViewController *owner, NSString *roomID) {
     NSString *account = DyyinCurrentAccountID() ?: @"";
     if (![state.roomID isEqual:roomID] || ![state.accountID isEqual:account]) {
         DyyinSeatAudienceStop(owner);
-        state = [DyyinSeatAudienceState new];
+        state = [DyyinSeatAudienceStateV103 new];
         state.owner = owner;
         state.roomID = roomID;
         state.accountID = account;
@@ -469,7 +469,7 @@ void DyyinSeatAudienceRefresh(UIViewController *owner, NSString *roomID) {
 
 void DyyinSeatAudienceStop(UIViewController *owner) {
     if (!owner || !SeatInstalled) return;
-    DyyinSeatAudienceState *state = objc_getAssociatedObject(owner, &SeatStateKey);
+    DyyinSeatAudienceStateV103 *state = objc_getAssociatedObject(owner, &SeatStateKey);
     if (!state) return;
     [state clear];
     [SeatStates removeObject:state];
@@ -479,12 +479,12 @@ void DyyinSeatAudienceStop(UIViewController *owner) {
 void DyyinSeatAudienceInvalidateLayout(void) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinSeatAudienceInvalidateLayout(); }); return; }
     if (!SeatActive || !DyyinBool(@"seatAudience.enabled")) return;
-    for (DyyinSeatAudienceState *state in SeatStates.allObjects) {
+    for (DyyinSeatAudienceStateV103 *state in SeatStates.allObjects) {
         if (state.updatePending) continue;
         state.updatePending = YES;
-        __weak DyyinSeatAudienceState *weakState = state;
+        __weak DyyinSeatAudienceStateV103 *weakState = state;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.08 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            DyyinSeatAudienceState *current = weakState;
+            DyyinSeatAudienceStateV103 *current = weakState;
             current.updatePending = NO;
             [current refresh];
         });
@@ -494,7 +494,7 @@ void DyyinSeatAudienceInvalidateLayout(void) {
 static void SeatPreferencesChanged(NSString *key) {
     if (key.length && ![key hasPrefix:@"seatAudience."]) return;
     if (!DyyinBool(@"seatAudience.enabled")) {
-        for (DyyinSeatAudienceState *state in SeatStates.allObjects) DyyinSeatAudienceStop(state.owner);
+        for (DyyinSeatAudienceStateV103 *state in SeatStates.allObjects) DyyinSeatAudienceStop(state.owner);
     } else if (!SeatStates.allObjects.count && SeatLastOwner && DyyinLiveToolsOwnerIsCurrent(SeatLastOwner,SeatLastRoom)) {
         DyyinSeatAudienceRefresh(SeatLastOwner,SeatLastRoom);
     } else {
@@ -508,7 +508,7 @@ static void SeatComponentChange(id object, BOOL remove) {
     }
     if (remove) [SeatDynamicComponents removeObject:object];
     else [SeatDynamicComponents addObject:object];
-    for (DyyinSeatAudienceState *state in SeatStates.allObjects) state.provider = nil;
+    for (DyyinSeatAudienceStateV103 *state in SeatStates.allObjects) state.provider = nil;
     DyyinSeatAudienceInvalidateLayout();
 }
 
@@ -558,7 +558,7 @@ void DyyinInstallSeatAudience(void) {
     [notifications addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue
         usingBlock:^(__unused NSNotification *notification) {
         SeatActive = NO;
-        for (DyyinSeatAudienceState *state in SeatStates.allObjects) DyyinSeatAudienceStop(state.owner);
+        for (DyyinSeatAudienceStateV103 *state in SeatStates.allObjects) DyyinSeatAudienceStop(state.owner);
     }];
     [notifications addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue
         usingBlock:^(__unused NSNotification *notification) { SeatActive = YES; }];

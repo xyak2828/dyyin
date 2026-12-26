@@ -3,7 +3,7 @@
 #import <WebKit/WebKit.h>
 
 NS_ASSUME_NONNULL_BEGIN
-@interface DyyinREWebPage : NSObject
+@interface DyyinREWebPageV103 : NSObject
 @property(nonatomic, weak, readonly, nullable) WKWebView *webView;
 @property(nonatomic, copy, readonly) NSString *box, *room, *text, *conditionText;
 @property(nonatomic, copy, readonly) NSString *fingerprint, *documentToken, *reason, *errorText;
@@ -15,11 +15,11 @@ NS_ASSUME_NONNULL_BEGIN
 FOUNDATION_EXPORT WKWebView * _Nullable DyyinREFindWebView(UIView * _Nullable root);
 
 FOUNDATION_EXPORT void DyyinREReadWebPage(WKWebView * _Nullable webView,
-    NSString *box, NSString *room, void (^completion)(DyyinREWebPage *page));
+    NSString *box, NSString *room, void (^completion)(DyyinREWebPageV103 *page));
 
-FOUNDATION_EXPORT void DyyinREClaimWebPage(DyyinREWebPage *page, void (^completion)(BOOL delivered));
+FOUNDATION_EXPORT void DyyinREClaimWebPage(DyyinREWebPageV103 *page, void (^completion)(BOOL delivered));
 
-FOUNDATION_EXPORT void DyyinREConfirmTicket(DyyinREWebPage *page, void (^completion)(BOOL delivered));
+FOUNDATION_EXPORT void DyyinREConfirmTicket(DyyinREWebPageV103 *page, void (^completion)(BOOL delivered));
 
-FOUNDATION_EXPORT void DyyinRECancelWebPage(DyyinREWebPage *page);
+FOUNDATION_EXPORT void DyyinRECancelWebPage(DyyinREWebPageV103 *page);
 NS_ASSUME_NONNULL_END

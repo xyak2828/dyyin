@@ -15,7 +15,7 @@ FOUNDATION_EXPORT BOOL DyyinSeatRoomEnded(id room);
 FOUNDATION_EXPORT NSString *DyyinSeatOnlineText(id room);
 FOUNDATION_EXPORT NSString *DyyinSeatFormatCount(NSString *value, BOOL compact);
 
-@interface DyyinSeatAudienceReading : NSObject
+@interface DyyinSeatAudienceReadingV103 : NSObject
 @property(nonatomic, copy, readonly) NSString *uid;
 @property(nonatomic, copy, readonly) NSString *roomID;
 @property(nonatomic, strong, readonly) id request;

@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <UIKit/UIKit.h>
 
-@interface DyyinREQuietSession : NSObject
+@interface DyyinREQuietSessionV103 : NSObject
 @property(nonatomic, readonly, strong) UIViewController *controller;
 @property(nonatomic, readonly, strong) UIView *rootView;
 @property(nonatomic, readonly) BOOL stopped;

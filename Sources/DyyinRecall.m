@@ -34,7 +34,7 @@ static _Thread_local DyyinRecallFrame *DyyinRecallFrames;
 static _Thread_local BOOL DyyinNativeRestoreInProgress;
 static char kDyyinVMRestoredState, kDyyinCanonicalMessageKey;
 static char kDyyinFastState;
-@interface DyyinRecallFastState : NSObject {
+@interface DyyinRecallFastStateV103 : NSObject {
 @public atomic_bool queued;
 @public atomic_uint nativeMutations;
 }
@@ -54,9 +54,9 @@ static char kDyyinFastState;
 @property(atomic) NSUInteger displayRevision;
 @property(atomic) BOOL profileRequested;
 @end
-@implementation DyyinRecallFastState
+@implementation DyyinRecallFastStateV103
 @end
-@interface DyyinVMRestoredState : NSObject
+@interface DyyinVMRestoredStateV103 : NSObject
 @property(nonatomic, weak) id message;
 @property(nonatomic) NSUInteger revision;
 @property(nonatomic) NSUInteger attempts;
@@ -64,8 +64,8 @@ static char kDyyinFastState;
 @property(nonatomic) BOOL waitingForBuild;
 @property(nonatomic) NSTimeInterval nextAttempt;
 @end
-@implementation DyyinVMRestoredState @end
-static void DyyinPublishRecallSnapshot(DyyinRecallFastState *state, NSDictionary *record) {
+@implementation DyyinVMRestoredStateV103 @end
+static void DyyinPublishRecallSnapshot(DyyinRecallFastStateV103 *state, NSDictionary *record) {
     NSDictionary *old = state.snapshot;
     BOOL changed = [old[@"available"] boolValue] != [record[@"available"] boolValue] || [old[@"recalled"] boolValue] != [record[@"recalled"] boolValue] || ![old[@"content"] isEqual:record[@"content"]];
     state.snapshot = record;
@@ -81,18 +81,18 @@ static NSHashTable *DyyinKnownMessageStates(void) {
     dispatch_once(&once, ^{ states = [NSHashTable weakObjectsHashTable]; });
     return states; // 仅在 DyyinObservationQueue 上访问。
 }
-static DyyinRecallFastState *DyyinFastState(id message, BOOL create) {
+static DyyinRecallFastStateV103 *DyyinFastState(id message, BOOL create) {
     static os_unfair_lock creationLock = OS_UNFAIR_LOCK_INIT;
-    DyyinRecallFastState *state = objc_getAssociatedObject(message, &kDyyinFastState);
+    DyyinRecallFastStateV103 *state = objc_getAssociatedObject(message, &kDyyinFastState);
     if (!state && create && message) {
         os_unfair_lock_lock(&creationLock);
         state = objc_getAssociatedObject(message, &kDyyinFastState);
-        if (!state) { state = [DyyinRecallFastState new]; objc_setAssociatedObject(message, &kDyyinFastState, state, OBJC_ASSOCIATION_RETAIN); }
+        if (!state) { state = [DyyinRecallFastStateV103 new]; objc_setAssociatedObject(message, &kDyyinFastState, state, OBJC_ASSOCIATION_RETAIN); }
         os_unfair_lock_unlock(&creationLock);
     }
     return state;
 }
-static BOOL DyyinFastAllowed(DyyinRecallFastState *state) {
+static BOOL DyyinFastAllowed(DyyinRecallFastStateV103 *state) {
     return atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) && state.allowed &&
         state.account.length && [state.account isEqual:DyyinAccountScopeKnownID()];
 }
@@ -103,7 +103,7 @@ static void DyyinInvalidateRecallSnapshots(NSSet<NSString *> *keys) {
     if (!keys.count) return;
     dispatch_async(DyyinObservationQueue(), ^{
         BOOL changed = NO;
-        for (DyyinRecallFastState *state in DyyinKnownMessageStates().allObjects) if ([keys containsObject:state.key]) {
+        for (DyyinRecallFastStateV103 *state in DyyinKnownMessageStates().allObjects) if ([keys containsObject:state.key]) {
             state.allowed = NO; state.snapshot = nil; state.invalidated = YES; changed = YES;
         }
         if (changed) DyyinScheduleRecallNotification();
@@ -114,7 +114,7 @@ static void DyyinPublishPersistedRecall(NSDictionary *record) {
     if (![record[@"recalled"] boolValue] || [record[@"systemRecallNotice"] boolValue]) return;
     dispatch_async(DyyinObservationQueue(), ^{
         BOOL changed = NO;
-        for (DyyinRecallFastState *state in DyyinKnownMessageStates().allObjects) {
+        for (DyyinRecallFastStateV103 *state in DyyinKnownMessageStates().allObjects) {
             if (![state.account isEqual:record[@"account"]] || ![state.conversation isEqual:record[@"conversation"]]) continue;
             if (![state.key isEqual:record[@"key"]] && !(state.serverID.length && ![state.serverID isEqual:@"0"] && [state.serverID isEqual:record[@"serverID"]])) continue;
             if (state.invalidated || !DyyinFastAllowed(state)) continue;
@@ -140,13 +140,13 @@ static void DyyinScheduleRecallNotification(void) {
         [NSNotificationCenter.defaultCenter postNotificationName:DyyinRecallChangedNotification object:nil];
     });
 }
-@interface DyyinRecallSaveLease : NSObject
+@interface DyyinRecallSaveLeaseV103 : NSObject
 @property(nonatomic) UIBackgroundTaskIdentifier identifier;
 @property(nonatomic) BOOL ended;
 - (void)begin;
 - (void)finish;
 @end
-@implementation DyyinRecallSaveLease
+@implementation DyyinRecallSaveLeaseV103
 - (instancetype)init { if ((self = [super init])) _identifier = UIBackgroundTaskInvalid; return self; }
 - (void)begin {
     dispatch_async(dispatch_get_main_queue(), ^{
@@ -162,7 +162,7 @@ static void DyyinScheduleRecallNotification(void) {
     });
 }
 @end
-@protocol DyyinChatSettingsInitializable <NSObject>
+@protocol DyyinChatSettingsInitializableV103 <NSObject>
 - (instancetype)initWithIdentifier:(NSString *)identifier;
 @end
 static NSString *const DyyinChatItemIdentifier = @"com.dyyin.recalled-messages";
@@ -348,7 +348,7 @@ static NSArray *DyyinMessageMedia(id message, NSDictionary *content) {
 static NSString *DyyinRecordSummary(NSDictionary *record) {
     return DyyinRecallSummary(record);
 }
-@interface DyyinRecallStore : NSObject
+@interface DyyinRecallStoreV103 : NSObject
 @property(nonatomic) sqlite3 *database;
 @property(nonatomic, strong) dispatch_queue_t queue;
 @property(nonatomic, strong) NSURL *root;
@@ -393,9 +393,9 @@ static NSDictionary *DyyinDecodeRow(sqlite3_stmt *statement) {
     return DyyinRecallEnrichRecord(object);
 }
 
-@implementation DyyinRecallStore
+@implementation DyyinRecallStoreV103
 + (instancetype)shared {
-    static DyyinRecallStore *store; static dispatch_once_t once;
+    static DyyinRecallStoreV103 *store; static dispatch_once_t once;
     dispatch_once(&once, ^{ store = [self new]; });
     return store;
 }
@@ -581,7 +581,7 @@ static NSDictionary *DyyinDecodeRow(sqlite3_stmt *statement) {
         }
         BOOL shouldNotify = !DyyinRecallRecordShouldHide(snapshot) && [snapshot[@"_liveRecall"] boolValue] && wasRecalled && ![self.notifiedKeys containsObject:key];
         [snapshot removeObjectForKey:@"_liveRecall"];
-        DyyinRecallSaveLease *lease = shouldNotify ? [DyyinRecallSaveLease new] : nil; [lease begin];
+        DyyinRecallSaveLeaseV103 *lease = shouldNotify ? [DyyinRecallSaveLeaseV103 new] : nil; [lease begin];
         NSDictionary *captured = [snapshot copy];
         self.pendingRecords[key] = captured;
         dispatch_async(self.queue, ^{
@@ -900,9 +900,9 @@ static void DyyinRefreshRecallPolicy(void) {
     atomic_store_explicit(&DyyinRecallSwitch, DyyinBool(@"recall.enabled"), memory_order_relaxed);
     dispatch_async(DyyinObservationQueue(), ^{
         NSString *activeAccount = DyyinCurrentAccountID(); BOOL changed = NO;
-        for (DyyinRecallFastState *state in DyyinKnownMessageStates().allObjects) {
+        for (DyyinRecallFastStateV103 *state in DyyinKnownMessageStates().allObjects) {
             BOOL allowed = !state.invalidated && [state.account isEqual:activeAccount] && DyyinRecallEnabledForAccountConversation(state.account, state.conversation)
-                && ![[DyyinRecallStore shared] isForgotten:state.key];
+                && ![[DyyinRecallStoreV103 shared] isForgotten:state.key];
             if (state.allowed != allowed) { state.allowed = allowed; changed = YES; }
         }
         if (changed) DyyinScheduleRecallNotification();
@@ -923,7 +923,7 @@ static void DyyinRememberConversation(id conversation, id peer, NSString *accoun
     NSString *name = group ? DyyinFirstString(conversation, @[@"name", @"alias"]) : person[@"name"];
     if (!name.length) name = DyyinFirstString(conversation, @[@"alias", @"name"]);
     NSString *avatar = group ? DyyinRemoteURL(DyyinRead(conversation, @"avatar") ?: DyyinRead(conversation, @"icon"), 0) : person[@"avatar"];
-    [[DyyinRecallStore shared] updateProfile:@{@"name": name ?: @"", @"avatar": avatar ?: @"", @"group": @(group)} account:account conversation:identifier];
+    [[DyyinRecallStoreV103 shared] updateProfile:@{@"name": name ?: @"", @"avatar": avatar ?: @"", @"group": @(group)} account:account conversation:identifier];
 }
 static void DyyinAddSharedURL(NSMutableArray *media, id value, NSString *kind, NSString *name) {
     for (NSString *url in DyyinAvatarURLs(value)) {
@@ -1107,7 +1107,7 @@ static void DyyinObserveMessageContextNow(id viewModel) {
 void DyyinObserveMessageContext(id viewModel) {
     DyyinObserveEditContext(viewModel);
     if (!viewModel || !atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed)) return;
-    DyyinRecallFastState *state = DyyinFastState(viewModel, YES);
+    DyyinRecallFastStateV103 *state = DyyinFastState(viewModel, YES);
     if (atomic_exchange_explicit(&state->queued, true, memory_order_acq_rel)) return;
     dispatch_async(DyyinObservationQueue(), ^{
         atomic_store_explicit(&state->queued, false, memory_order_release);
@@ -1136,14 +1136,14 @@ static NSDictionary *DyyinBuildSnapshot(id message, NSDictionary *content, BOOL 
     NSString *identifier = DyyinIdentifier(DyyinRead(message, @"identifier"));
     if (!identifier.length) identifier = DyyinIdentifier(DyyinRead(message, @"serverMessageID"));
     NSString *key = DyyinKeyForMessage(message);
-    if (!key || [[DyyinRecallStore shared] isForgotten:key]) return nil;
+    if (!key || [[DyyinRecallStoreV103 shared] isForgotten:key]) return nil;
     NSDictionary *old = objc_getAssociatedObject(message, &kDyyinMessageSnapshot);
     if (![old[@"key"] isEqual:key]) old = nil;
-    if (!old) old = [[DyyinRecallStore shared] cachedRecord:key];
+    if (!old) old = [[DyyinRecallStoreV103 shared] cachedRecord:key];
     if ([old[@"recalled"] boolValue] && [old[@"available"] boolValue]) content = old[@"content"];
     if (!DyyinContentAvailable(content) && [old[@"available"] boolValue]) content = old[@"content"];
     if (!DyyinContentAvailable(content)) {
-        NSDictionary *stored = [[DyyinRecallStore shared] cachedRecord:key];
+        NSDictionary *stored = [[DyyinRecallStoreV103 shared] cachedRecord:key];
         if ([stored[@"available"] boolValue]) { old = stored; content = stored[@"content"]; }
     }
     BOOL available = DyyinContentAvailable(content);
@@ -1167,7 +1167,7 @@ static NSDictionary *DyyinBuildSnapshot(id message, NSDictionary *content, BOOL 
         record[@"comment"] = savedComment;
     }
     if ([old[@"available"] boolValue] && [old[@"presentationClass"] length] && ![old[@"presentationClass"] isEqual:@"AWEIMRecallMessage"]) record[@"presentationClass"] = old[@"presentationClass"];
-    NSDictionary *profile = [[DyyinRecallStore shared] profileForAccount:account conversation:conversation];
+    NSDictionary *profile = [[DyyinRecallStoreV103 shared] profileForAccount:account conversation:conversation];
     record[@"conversationName"] = profile[@"name"] ?: old[@"conversationName"] ?: @"";
     record[@"conversationAvatar"] = profile[@"avatar"] ?: old[@"conversationAvatar"] ?: @"";
     if ([old[@"recalled"] boolValue] && [old[@"identityCaptured"] boolValue]) for (NSString *field in @[@"senderName", @"senderAvatar", @"senderRemark", @"conversationName", @"conversationAvatar"]) if ([old[field] length]) record[field] = old[field];
@@ -1197,12 +1197,12 @@ static void DyyinRememberMessage(id message, NSDictionary *content, BOOL recalle
     if (!message || !DyyinRecallEnabledForMessage(message) || !DyyinIncomingMessage(message)) return;
     NSDictionary *record = DyyinBuildSnapshot(message, content, recalled);
     if (!record) return;
-    NSDictionary *old = objc_getAssociatedObject(message, &kDyyinMessageSnapshot) ?: [[DyyinRecallStore shared] cachedRecord:record[@"key"]];
+    NSDictionary *old = objc_getAssociatedObject(message, &kDyyinMessageSnapshot) ?: [[DyyinRecallStoreV103 shared] cachedRecord:record[@"key"]];
     BOOL initialSnapshot = !DyyinFastState(message, NO).snapshot;
     DyyinRecallDecision decision = DyyinRecallDecide(YES, old != nil, DyyinRecordEquivalent(old, record),
         [old[@"recalled"] boolValue], [record[@"recalled"] boolValue], [old[@"available"] boolValue], [record[@"available"] boolValue]);
     objc_setAssociatedObject(message, &kDyyinMessageSnapshot, record, OBJC_ASSOCIATION_RETAIN);
-    DyyinRecallFastState *state = DyyinFastState(message, YES); DyyinPublishRecallSnapshot(state, record);
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, YES); DyyinPublishRecallSnapshot(state, record);
     if ([record[@"recalled"] boolValue]) state.recalled = YES;
     if (!state.profileRequested && ![record[@"identityCaptured"] boolValue] && [record[@"sender"] length]) {
         state.profileRequested = YES; __weak id weakMessage = message; NSString *key = record[@"key"];
@@ -1210,9 +1210,9 @@ static void DyyinRememberMessage(id message, NSDictionary *content, BOOL recalle
         DyyinGetLocalUserProfile(record[@"account"], record[@"sender"], ^(NSDictionary *profile) {
             if (![profile[@"name"] length] && ![profile[@"avatar"] length]) return;
             dispatch_async(DyyinObservationQueue(), ^{
-                id live = weakMessage; DyyinRecallFastState *current = DyyinFastState(live, NO);
+                id live = weakMessage; DyyinRecallFastStateV103 *current = DyyinFastState(live, NO);
                 if (!live || !DyyinFastAllowed(current) || ![key isEqual:current.key] ||
-                    !DyyinAccountScopeMatches(record[@"account"],profileGeneration) || [[DyyinRecallStore shared] isForgotten:key]) return;
+                    !DyyinAccountScopeMatches(record[@"account"],profileGeneration) || [[DyyinRecallStoreV103 shared] isForgotten:key]) return;
                 NSDictionary *prior = current.snapshot;
                 if ([prior[@"recalled"] boolValue] && [prior[@"identityCaptured"] boolValue]) return;
                 NSMutableDictionary *updated = [prior mutableCopy]; if (!updated) return;
@@ -1220,30 +1220,30 @@ static void DyyinRememberMessage(id message, NSDictionary *content, BOOL recalle
                 if ([profile[@"avatar"] length]) { updated[@"senderAvatar"] = profile[@"avatar"]; updated[@"senderAvatarURLs"] = profile[@"avatarURLs"] ?: @[]; }
                 if ([profile[@"remark"] length]) updated[@"senderRemark"] = profile[@"remark"];
                 updated[@"identityCaptured"] = @YES;
-                NSDictionary *conversation = [[DyyinRecallStore shared] profileForAccount:prior[@"account"] conversation:prior[@"conversation"]];
+                NSDictionary *conversation = [[DyyinRecallStoreV103 shared] profileForAccount:prior[@"account"] conversation:prior[@"conversation"]];
                 if (conversation && ![conversation[@"group"] boolValue]) {
                     if ([profile[@"name"] length]) updated[@"conversationName"] = profile[@"name"];
                     if ([profile[@"avatar"] length]) updated[@"conversationAvatar"] = profile[@"avatar"];
-                    [[DyyinRecallStore shared] updateProfile:profile account:prior[@"account"] conversation:prior[@"conversation"]];
+                    [[DyyinRecallStoreV103 shared] updateProfile:profile account:prior[@"account"] conversation:prior[@"conversation"]];
                 }
                 objc_setAssociatedObject(live, &kDyyinMessageSnapshot, updated, OBJC_ASSOCIATION_RETAIN); DyyinPublishRecallSnapshot(current, updated);
-                [[DyyinRecallStore shared] save:updated key:key recalled:[updated[@"recalled"] boolValue]]; DyyinScheduleRecallNotification();
+                [[DyyinRecallStoreV103 shared] save:updated key:key recalled:[updated[@"recalled"] boolValue]]; DyyinScheduleRecallNotification();
             });
         });
     }
     if (!decision.persist) { if (initialSnapshot) DyyinScheduleRecallNotification(); return; }
     NSMutableDictionary *toSave = [record mutableCopy];
     if ([objc_getAssociatedObject(message, &kDyyinLiveRecall) boolValue] && recalled) { toSave[@"_liveRecall"] = @YES; objc_setAssociatedObject(message, &kDyyinLiveRecall, nil, OBJC_ASSOCIATION_RETAIN); }
-    [[DyyinRecallStore shared] save:toSave key:record[@"key"] recalled:recalled];
+    [[DyyinRecallStoreV103 shared] save:toSave key:record[@"key"] recalled:recalled];
     if (decision.notify || initialSnapshot || ([record[@"recalled"] boolValue] && !DyyinRecordEquivalent(old, record))) DyyinScheduleRecallNotification();
 }
 static void DyyinObserveMessageNow(id message) {
     if (!message || [objc_getAssociatedObject(message, &kDyyinMessageGuard) boolValue]) return;
-    DyyinRecallFastState *current = DyyinFastState(message, NO);
+    DyyinRecallFastStateV103 *current = DyyinFastState(message, NO);
     if (current && atomic_load_explicit(&current->nativeMutations, memory_order_acquire)) return;
     objc_setAssociatedObject(message, &kDyyinMessageGuard, @YES, OBJC_ASSOCIATION_RETAIN);
     @try {
-        DyyinRecallFastState *state = DyyinFastState(message, YES);
+        DyyinRecallFastStateV103 *state = DyyinFastState(message, YES);
         BOOL previouslyAllowed = state.allowed;
         state.allowed = !state.invalidated && DyyinEvaluateMessagePolicy(message) && DyyinIncomingMessage(message);
         if (!state.allowed) { if (previouslyAllowed) DyyinScheduleRecallNotification(); return; }
@@ -1251,12 +1251,12 @@ static void DyyinObserveMessageNow(id message) {
         state.account = DyyinMessageAccountID(message);
         state.conversation = DyyinIdentifier(DyyinRead(message, @"belongingConversationIdentifier")) ?: DyyinIdentifier(DyyinRead(message, @"conversationID"));
         [DyyinKnownMessageStates() addObject:state];
-        if ([[DyyinRecallStore shared] isForgotten:key]) { state.allowed = NO; return; }
+        if ([[DyyinRecallStoreV103 shared] isForgotten:key]) { state.allowed = NO; return; }
         NSDictionary *rawContent = DyyinRead(message, @"content");
         NSDictionary *content = state.capturedContent ?: rawContent;
         BOOL rawRecalled = DyyinRawRecalled(message); state.rawRecalled = rawRecalled;
         if (rawContent) state.rawContent = rawContent;
-        BOOL recalled = [objc_getAssociatedObject(message, &kDyyinMessageRecalled) boolValue] || rawRecalled || [[DyyinRecallStore shared] isRecalled:key];
+        BOOL recalled = [objc_getAssociatedObject(message, &kDyyinMessageRecalled) boolValue] || rawRecalled || [[DyyinRecallStoreV103 shared] isRecalled:key];
         if (recalled) state.recalled = YES;
         if (recalled && !DyyinContentAvailable(content)) content = DyyinRead(message, @"recalledContent");
         NSNumber *hydration = objc_getAssociatedObject(message, &kDyyinHydrationRequested);
@@ -1270,15 +1270,15 @@ static void DyyinObserveMessageNow(id message) {
             NSString *legacyKey = DyyinRecordKey(state.account, state.conversation, DyyinIdentifier(DyyinRead(message, @"identifier")));
             NSString *hydrationAccount = state.account; NSUInteger hydrationGeneration = DyyinAccountScopeGeneration();
             __weak id weakMessage = message;
-            [[DyyinRecallStore shared] loadRecordForKey:key account:state.account conversation:state.conversation server:state.serverID legacyKey:legacyKey completion:^(NSDictionary *stored) {
+            [[DyyinRecallStoreV103 shared] loadRecordForKey:key account:state.account conversation:state.conversation server:state.serverID legacyKey:legacyKey completion:^(NSDictionary *stored) {
                 dispatch_async(DyyinObservationQueue(), ^{
-                    id live = weakMessage; DyyinRecallFastState *currentState = DyyinFastState(live, NO);
+                    id live = weakMessage; DyyinRecallFastStateV103 *currentState = DyyinFastState(live, NO);
                     if (!live || ![key isEqual:currentState.key]) return;
                     if (!DyyinAccountScopeMatches(hydrationAccount,hydrationGeneration)) {
                         objc_setAssociatedObject(live, &kDyyinHydrationRequested, nil, OBJC_ASSOCIATION_RETAIN); return;
                     }
                     objc_setAssociatedObject(live, &kDyyinHydrationRequested, @YES, OBJC_ASSOCIATION_RETAIN);
-                    if ([[DyyinRecallStore shared] isForgotten:key] || [[DyyinRecallStore shared] isForgotten:legacyKey]) { currentState.allowed = NO; return; }
+                    if ([[DyyinRecallStoreV103 shared] isForgotten:key] || [[DyyinRecallStoreV103 shared] isForgotten:legacyKey]) { currentState.allowed = NO; return; }
                     NSString *resolvedKey = stored[@"key"] ?: key;
                     objc_setAssociatedObject(live, &kDyyinCanonicalMessageKey, @{@"account": currentState.account, @"conversation": currentState.conversation, @"key": resolvedKey}, OBJC_ASSOCIATION_RETAIN);
                     currentState.key = resolvedKey;
@@ -1308,11 +1308,11 @@ static void DyyinObserveMessageNow(id message) {
     } @finally { objc_setAssociatedObject(message, &kDyyinMessageGuard, nil, OBJC_ASSOCIATION_RETAIN); }
 }
 void DyyinObserveMessage(id message) {
-    DyyinRecallFastState *editState = DyyinFastState(message, NO);
+    DyyinRecallFastStateV103 *editState = DyyinFastState(message, NO);
     if (editState && atomic_load_explicit(&editState->nativeMutations, memory_order_acquire)) return;
     DyyinObserveEditedMessage(message, editState.rawContent, editState.editInfo);
     if (!message || !atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed)) return;
-    DyyinRecallFastState *state = DyyinFastState(message, YES);
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, YES);
     if (atomic_exchange_explicit(&state->queued, true, memory_order_acq_rel)) return;
     NSUInteger accountGeneration = 0; NSString *account = DyyinAccountScopeCaptureKnownID(&accountGeneration);
     dispatch_async(DyyinObservationQueue(), ^{
@@ -1325,18 +1325,18 @@ void DyyinObserveMessage(id message) {
     });
 }
 BOOL DyyinMessageWasRecalled(id message) {
-    DyyinRecallFastState *state = DyyinFastState(message, NO);
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, NO);
     return DyyinFastAllowed(state) && ![state.snapshot[@"systemRecallNotice"] boolValue] && (state.recalled || [state.snapshot[@"recalled"] boolValue]);
 }
 NSDictionary *DyyinRecallRecordForMessage(id message) {
-    DyyinRecallFastState *state = DyyinFastState(message, NO);
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, NO);
     return DyyinFastAllowed(state) ? state.snapshot : nil;
 }
 static void (*DyyinOriginalSetEditInfo)(id, SEL, id);
 static void DyyinSetEditInfoHook(id message, SEL selector, id info) {
     if (DyyinRecallFrameContains(DyyinRecallFrames, (__bridge const void *)message, DyyinRecallWriteEdit)) return;
     DyyinRecallFrame frame = {(__bridge const void *)message, DyyinRecallWriteEdit, DyyinRecallFrames}; DyyinRecallFrames = &frame;
-    DyyinRecallFastState *state = DyyinFastState(message, DyyinEditCaptureEnabled());
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, DyyinEditCaptureEnabled());
     if (state) atomic_fetch_add_explicit(&state->nativeMutations, 1, memory_order_acq_rel);
     @try { if (state) state.editInfo = DyyinEditInfoSnapshot(info) ?: @{}; DyyinOriginalSetEditInfo(message, selector, info); }
     @finally { if (state) atomic_fetch_sub_explicit(&state->nativeMutations, 1, memory_order_release); DyyinRecallFrames = frame.previous; }
@@ -1345,10 +1345,10 @@ static void DyyinSetEditInfoHook(id message, SEL selector, id info) {
 static void DyyinSetContentHook(id message, SEL selector, id content) {
     if (DyyinRecallFrameContains(DyyinRecallFrames, (__bridge const void *)message, DyyinRecallWriteContent)) return;
     DyyinRecallFrame frame = {(__bridge const void *)message, DyyinRecallWriteContent, DyyinRecallFrames}; DyyinRecallFrames = &frame;
-    DyyinRecallFastState *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
+    DyyinRecallFastStateV103 *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
     if (mutation) atomic_fetch_add_explicit(&mutation->nativeMutations, 1, memory_order_acq_rel);
     @try {
-        DyyinRecallFastState *state = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
+        DyyinRecallFastStateV103 *state = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
         if (state) {
             state.rawContent = [content isKindOfClass:NSDictionary.class] ? content : nil;
             if (DyyinContentAvailable(content)) state.capturedContent = content;
@@ -1364,7 +1364,7 @@ static void DyyinSetContentHook(id message, SEL selector, id content) {
     DyyinObserveMessage(message);
 }
 static id DyyinContentHook(id message, SEL selector) {
-    DyyinRecallFastState *state = DyyinFastState(message, NO);
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, NO);
     if (state && DyyinRecallFrameIsMutating(DyyinRecallFrames, (__bridge const void *)message)) return state.rawContent;
     if (DyyinRecallFrameContains(DyyinRecallFrames, (__bridge const void *)message, DyyinRecallReadContent)) return state.rawContent;
     DyyinRecallFrame frame = {(__bridge const void *)message, DyyinRecallReadContent, DyyinRecallFrames}; DyyinRecallFrames = &frame;
@@ -1377,10 +1377,10 @@ static id DyyinContentHook(id message, SEL selector) {
 static void DyyinSetRecalledHook(id message, SEL selector, BOOL recalled) {
     if (DyyinRecallFrameContains(DyyinRecallFrames, (__bridge const void *)message, DyyinRecallWriteFlag)) return;
     DyyinRecallFrame frame = {(__bridge const void *)message, DyyinRecallWriteFlag, DyyinRecallFrames}; DyyinRecallFrames = &frame;
-    DyyinRecallFastState *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
+    DyyinRecallFastStateV103 *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
     if (mutation) atomic_fetch_add_explicit(&mutation->nativeMutations, 1, memory_order_acq_rel);
     @try {
-        DyyinRecallFastState *state = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
+        DyyinRecallFastStateV103 *state = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
         state.rawRecalled = recalled;
         if (recalled && state) {
             NSDictionary *prior = state.snapshot;
@@ -1392,7 +1392,7 @@ static void DyyinSetRecalledHook(id message, SEL selector, BOOL recalled) {
     DyyinObserveMessage(message);
 }
 static BOOL DyyinRecalledHook(id message, SEL selector) {
-    DyyinRecallFastState *state = DyyinFastState(message, NO);
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, NO);
     if (state && DyyinRecallFrameIsMutating(DyyinRecallFrames, (__bridge const void *)message)) return state.rawRecalled;
     if (DyyinRecallFrameContains(DyyinRecallFrames, (__bridge const void *)message, DyyinRecallReadFlag)) return state.rawRecalled;
     DyyinRecallFrame frame = {(__bridge const void *)message, DyyinRecallReadFlag, DyyinRecallFrames}; DyyinRecallFrames = &frame;
@@ -1404,10 +1404,10 @@ static BOOL DyyinRecalledHook(id message, SEL selector) {
 static void DyyinRecalledContentHook(id message, SEL selector, id content) {
     if (DyyinRecallFrameContains(DyyinRecallFrames, (__bridge const void *)message, DyyinRecallWriteOriginal)) return;
     DyyinRecallFrame frame = {(__bridge const void *)message, DyyinRecallWriteOriginal, DyyinRecallFrames}; DyyinRecallFrames = &frame;
-    DyyinRecallFastState *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
+    DyyinRecallFastStateV103 *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
     if (mutation) atomic_fetch_add_explicit(&mutation->nativeMutations, 1, memory_order_acq_rel);
     @try {
-        DyyinRecallFastState *state = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
+        DyyinRecallFastStateV103 *state = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
         if (state && DyyinContentAvailable(content)) { state.capturedContent = content; state.recalled = YES; objc_setAssociatedObject(message, &kDyyinMessageRecalled, @YES, OBJC_ASSOCIATION_RETAIN); }
         DyyinOriginalSetRecalledContent(message, selector, content);
     } @finally { if (mutation) atomic_fetch_sub_explicit(&mutation->nativeMutations, 1, memory_order_release); DyyinRecallFrames = frame.previous; }
@@ -1417,7 +1417,7 @@ static void DyyinApplyMessage(id message, SEL selector, id model, void (*origina
     unsigned int operation = original == DyyinOriginalApplyV2 ? DyyinRecallApplyV2 : DyyinRecallApply;
     if (DyyinRecallFrameContains(DyyinRecallFrames, (__bridge const void *)message, operation)) return;
     DyyinRecallFrame frame = {(__bridge const void *)message, operation, DyyinRecallFrames}; DyyinRecallFrames = &frame;
-    DyyinRecallFastState *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
+    DyyinRecallFastStateV103 *mutation = DyyinFastState(message, atomic_load_explicit(&DyyinRecallSwitch, memory_order_relaxed) || DyyinEditCaptureEnabled());
     if (mutation) atomic_fetch_add_explicit(&mutation->nativeMutations, 1, memory_order_acq_rel);
     id suppression = objc_getAssociatedObject(message, &kDyyinSuppressLive);
     if (!objc_getAssociatedObject(message, &kDyyinMessageSnapshot)) objc_setAssociatedObject(message, &kDyyinSuppressLive, @YES, OBJC_ASSOCIATION_RETAIN);
@@ -1430,17 +1430,17 @@ static void DyyinApplyV2Hook(id message, SEL selector, id model) { DyyinApplyMes
 void DyyinRecallWithBackupRead(void (^action)(void)) {
     if (!action || NSThread.isMainThread) return;
     if (dispatch_get_specific(DyyinStoreQueueKey)) { action(); return; }
-    dispatch_sync([DyyinRecallStore shared].queue, action);
+    dispatch_sync([DyyinRecallStoreV103 shared].queue, action);
 }
 void DyyinClearRecallArchive(void) {
     NSString *account = DyyinCurrentAccountID();
-    [[DyyinRecallStore shared] removeForAccount:account key:nil completion:nil];
+    [[DyyinRecallStoreV103 shared] removeForAccount:account key:nil completion:nil];
 }
 void DyyinClearConversationRecallArchive(NSString *conversationID) {
-    [[DyyinRecallStore shared] removeConversation:conversationID account:DyyinCurrentAccountID() completion:nil];
+    [[DyyinRecallStoreV103 shared] removeConversation:conversationID account:DyyinCurrentAccountID() completion:nil];
 }
 void DyyinRecallStorageStatistics(void (^completion)(NSDictionary *)) {
-    NSString *account = DyyinCurrentAccountID(); DyyinRecallStore *store = [DyyinRecallStore shared];
+    NSString *account = DyyinCurrentAccountID(); DyyinRecallStoreV103 *store = [DyyinRecallStoreV103 shared];
     dispatch_async(store.queue, ^{
         unsigned long long bytes = 0; NSUInteger count = 0; NSMutableSet *conversations = [NSMutableSet set]; sqlite3_stmt *statement = NULL;
         if (store.database && account.length && sqlite3_prepare_v2(store.database, "SELECT key,conversation,recalled FROM messages WHERE account=? AND hidden_notice=0", -1, &statement, NULL) == SQLITE_OK) {
@@ -1457,15 +1457,15 @@ void DyyinRecallStorageStatistics(void (^completion)(NSDictionary *)) {
         dispatch_async(dispatch_get_main_queue(), ^{ if (completion) completion(stats); });
     });
 }
-void DyyinRecallMaintenance(void) { [[DyyinRecallStore shared] maintenance]; }
+void DyyinRecallMaintenance(void) { [[DyyinRecallStoreV103 shared] maintenance]; }
 NSString *DyyinRecallStorageStatus(void) {
-    DyyinRecallStore *store = [DyyinRecallStore shared];
+    DyyinRecallStoreV103 *store = [DyyinRecallStoreV103 shared];
     @synchronized (store) { return store.status; }
 }
 NSUInteger DyyinRecallCount(void) {
     NSString *account = DyyinCurrentAccountID();
     if (!account.length) return 0;
-    DyyinRecallStore *store = [DyyinRecallStore shared];
+    DyyinRecallStoreV103 *store = [DyyinRecallStoreV103 shared];
     NSUInteger count = 0;
     @synchronized (store) {
         if ([store.clearingAccounts containsObject:account]) return 0;
@@ -1514,10 +1514,10 @@ static UITableViewCell *DyyinArchiveCell(NSString *title, NSString *detail, NSSt
     return cell;
 }
 
-@interface DyyinRawMessageController : UIViewController
+@interface DyyinRawMessageControllerV103 : UIViewController
 @property(nonatomic, copy) NSDictionary *record;
 @end
-@implementation DyyinRawMessageController
+@implementation DyyinRawMessageControllerV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"完整消息数据"; DyyinStyleController(self);
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(checkAccount) name:UIApplicationDidBecomeActiveNotification object:nil];
@@ -1547,7 +1547,7 @@ static UITableViewCell *DyyinArchiveCell(NSString *title, NSString *detail, NSSt
 }
 @end
 
-@interface DyyinArchiveDownload : NSObject <NSURLSessionDownloadDelegate>
+@interface DyyinArchiveDownloadV103 : NSObject <NSURLSessionDownloadDelegate>
 @property(nonatomic, strong) NSURLSession *session;
 @property(nonatomic, strong) NSURLSessionDownloadTask *task;
 @property(nonatomic, copy) void (^completion)(NSURL *, NSError *);
@@ -1556,7 +1556,7 @@ static UITableViewCell *DyyinArchiveCell(NSString *title, NSString *detail, NSSt
 - (void)start:(NSURL *)url completion:(void (^)(NSURL *, NSError *))completion;
 - (void)cancel;
 @end
-@implementation DyyinArchiveDownload
+@implementation DyyinArchiveDownloadV103
 - (void)start:(NSURL *)url completion:(void (^)(NSURL *, NSError *))completion {
     self.completion = completion;
     NSURLSessionConfiguration *configuration = NSURLSessionConfiguration.ephemeralSessionConfiguration;
@@ -1612,7 +1612,7 @@ static void DyyinOpenArchivedWork(UIViewController *source, NSDictionary *record
         DyyinShowNotice(source, @"暂时无法打开作品", @"当前作品入口不可用，请稍后重试。"); return;
     }
     UINavigationController *navigation = source.navigationController;
-    BOOL pluginNavigation = [navigation isKindOfClass:NSClassFromString(@"DyyinNavigationController")];
+    BOOL pluginNavigation = [navigation isKindOfClass:NSClassFromString(@"DyyinNavigationControllerV103")];
     UIViewController *presenter = pluginNavigation ? navigation.presentingViewController : nil;
     dispatch_block_t open = ^{
         if (![record[@"account"] isEqual:DyyinCurrentAccountID()]) return;
@@ -1628,20 +1628,20 @@ static void DyyinOpenArchivedWork(UIViewController *source, NSDictionary *record
     else if (!navigation.isBeingDismissed) open();
 }
 
-@interface DyyinArchiveBubbleCell : UITableViewCell
+@interface DyyinArchiveBubbleCellV103 : UITableViewCell
 @property(nonatomic, strong) UIImageView *portrait;
 @property(nonatomic, strong) UILabel *senderLabel;
 @property(nonatomic, strong) UILabel *bodyLabel;
 @property(nonatomic, strong) UILabel *timeLabel;
 @property(nonatomic, strong) UIView *bubble;
-@property(nonatomic, strong) DyyinRecallMediaView *mediaView;
+@property(nonatomic, strong) DyyinRecallMediaViewV103 *mediaView;
 @property(nonatomic, copy) void (^openMedia)(NSDictionary *media);
 @property(nonatomic, copy) dispatch_block_t openOriginal;
 @property(nonatomic, copy) dispatch_block_t openMessage;
 @property(nonatomic, copy) NSString *recordKey;
 - (void)configureRecord:(NSDictionary *)record full:(BOOL)full;
 @end
-@implementation DyyinArchiveBubbleCell
+@implementation DyyinArchiveBubbleCellV103
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if ((self = [super initWithStyle:style reuseIdentifier:identifier])) {
         self.backgroundColor = UIColor.clearColor; self.selectionStyle = UITableViewCellSelectionStyleNone;
@@ -1650,7 +1650,7 @@ static void DyyinOpenArchivedWork(UIViewController *source, NSDictionary *record
         _bodyLabel = [UILabel new]; _bodyLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; _bodyLabel.textColor = UIColor.labelColor; _bodyLabel.numberOfLines = 4; _bodyLabel.translatesAutoresizingMaskIntoConstraints = NO;
         _bubble = [UIView new]; _bubble.backgroundColor = DyyinCardBackground(); _bubble.layer.cornerRadius = 17; _bubble.layer.cornerCurve = kCACornerCurveContinuous; [_bubble addSubview:_bodyLabel];
         _timeLabel = [UILabel new]; _timeLabel.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption2]; _timeLabel.textColor = UIColor.systemOrangeColor; _timeLabel.numberOfLines = 0;
-        _mediaView = [DyyinRecallMediaView new]; _mediaView.hidden = YES;
+        _mediaView = [DyyinRecallMediaViewV103 new]; _mediaView.hidden = YES;
         __weak typeof(self) weakSelf = self; _mediaView.openMedia = ^(NSDictionary *media) { if (weakSelf.openMedia) weakSelf.openMedia(media); };
         _mediaView.openOriginal = ^{ if (weakSelf.openOriginal) weakSelf.openOriginal(); };
         _mediaView.openMessage = ^{ if (weakSelf.openMessage) weakSelf.openMessage(); };
@@ -1687,12 +1687,12 @@ static void DyyinOpenArchivedWork(UIViewController *source, NSDictionary *record
     });
 }
 @end
-@interface DyyinArchivePlayerController : AVPlayerViewController
+@interface DyyinArchivePlayerControllerV103 : AVPlayerViewController
 @property(nonatomic, copy) dispatch_block_t openMessage;
 @property(nonatomic) BOOL observing;
 @end
 static char kDyyinArchivePlayerStatus;
-@implementation DyyinArchivePlayerController
+@implementation DyyinArchivePlayerControllerV103
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated];
     if (!self.observing && self.player.currentItem) {
@@ -1716,18 +1716,18 @@ static char kDyyinArchivePlayerStatus;
     });
 }
 @end
-@interface DyyinRecallDetailController : UITableViewController <QLPreviewControllerDataSource>
+@interface DyyinRecallDetailControllerV103 : UITableViewController <QLPreviewControllerDataSource>
 @property(nonatomic, copy) NSDictionary *record;
 @property(nonatomic, strong) NSURL *previewURL;
 @property(nonatomic, strong) NSMutableArray<NSURL *> *temporaryFiles;
-@property(nonatomic, strong) DyyinArchiveDownload *download;
+@property(nonatomic, strong) DyyinArchiveDownloadV103 *download;
 @property(nonatomic, weak) UIViewController *mediaSource;
 @property(nonatomic, strong) AVURLAsset *pendingAsset;
 @property(nonatomic) NSUInteger mediaGeneration;
 @property(nonatomic, copy) NSString *activeMediaKey;
 - (void)openMedia:(NSDictionary *)media;
 @end
-@implementation DyyinRecallDetailController
+@implementation DyyinRecallDetailControllerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"撤回消息"; DyyinStyleController(self); self.record = DyyinRecallEnrichRecord(self.record);
@@ -1769,11 +1769,11 @@ static char kDyyinArchivePlayerStatus;
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     if (indexPath.section == 0) {
-        DyyinArchiveBubbleCell *cell = [[DyyinArchiveBubbleCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; [cell configureRecord:self.record full:YES]; return cell;
+        DyyinArchiveBubbleCellV103 *cell = [[DyyinArchiveBubbleCellV103 alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; [cell configureRecord:self.record full:YES]; return cell;
     }
     if (indexPath.section == 1) {
         UITableViewCell *cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; cell.backgroundColor = UIColor.clearColor; cell.selectionStyle = UITableViewCellSelectionStyleNone;
-        DyyinRecallMediaView *mediaView = [DyyinRecallMediaView new]; mediaView.translatesAutoresizingMaskIntoConstraints = NO; [cell.contentView addSubview:mediaView];
+        DyyinRecallMediaViewV103 *mediaView = [DyyinRecallMediaViewV103 new]; mediaView.translatesAutoresizingMaskIntoConstraints = NO; [cell.contentView addSubview:mediaView];
         [NSLayoutConstraint activateConstraints:@[[mediaView.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor], [mediaView.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor], [mediaView.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor], [mediaView.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor]]];
         __weak typeof(self) weakSelf = self; mediaView.openMedia = ^(NSDictionary *media) { [weakSelf openMedia:media]; }; mediaView.openOriginal = ^{ DyyinOpenArchivedWork(weakSelf, weakSelf.record); };
         mediaView.openMessage = ^{ DyyinArchiveLocateMessage(weakSelf, weakSelf.record); }; [mediaView configureRecord:self.record]; return cell;
@@ -1821,7 +1821,7 @@ static char kDyyinArchivePlayerStatus;
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
     if (indexPath.section == 4 && indexPath.row == 3 && DyyinArchiveCanLocate(self.record)) { DyyinArchiveLocateMessage(self, self.record); return; }
-    if (indexPath.section == 5) { DyyinRawMessageController *raw = [DyyinRawMessageController new]; raw.record = self.record; DyyinPresentController(self, raw); }
+    if (indexPath.section == 5) { DyyinRawMessageControllerV103 *raw = [DyyinRawMessageControllerV103 new]; raw.record = self.record; DyyinPresentController(self, raw); }
     if (indexPath.section != 2) return;
     [self openMedia:self.record[@"media"][indexPath.row]];
 }
@@ -1847,7 +1847,7 @@ static char kDyyinArchivePlayerStatus;
         [self preview:url media:media]; return;
     }
     DyyinToast(@"正在加载附件 · 再次点按可取消");
-    self.download = [DyyinArchiveDownload new];
+    self.download = [DyyinArchiveDownloadV103 new];
     NSUInteger generation = self.mediaGeneration; NSDictionary *record = self.record;
     __weak typeof(self) weakSelf = self;
     [self.download start:url completion:^(NSURL *result, NSError *error) {
@@ -1874,7 +1874,7 @@ static char kDyyinArchivePlayerStatus;
                 NSString *trackType = [media[@"kind"] isEqual:@"video"] ? AVMediaTypeVideo : AVMediaTypeAudio;
                 if (!source.view.window || source.presentedViewController) return;
                 if ([asset statusOfValueForKey:@"playable" error:nil] != AVKeyValueStatusLoaded || [asset statusOfValueForKey:@"tracks" error:nil] != AVKeyValueStatusLoaded || !asset.playable || ![asset tracksWithMediaType:trackType].count) { DyyinArchiveLocateMessage(source, record); return; }
-                DyyinArchivePlayerController *player = [DyyinArchivePlayerController new]; player.player = [AVPlayer playerWithPlayerItem:[AVPlayerItem playerItemWithAsset:asset]];
+                DyyinArchivePlayerControllerV103 *player = [DyyinArchivePlayerControllerV103 new]; player.player = [AVPlayer playerWithPlayerItem:[AVPlayerItem playerItemWithAsset:asset]];
                 __weak UIViewController *weakSource = source; player.openMessage = ^{ DyyinArchiveLocateMessage(weakSource, record); };
                 [source presentViewController:player animated:!UIAccessibilityIsReduceMotionEnabled() completion:^{ [player.player play]; }];
             });
@@ -1897,13 +1897,13 @@ static char kDyyinArchivePlayerStatus;
     __weak typeof(self) weakSelf = self;
     DyyinConfirm(self, @"删除这条记录？", @"仅删除抖音功能优化保存的本地消息记录，删除后无法恢复。", @"删除记录", YES, ^{
         typeof(self) self = weakSelf; if (!self) return;
-        [[DyyinRecallStore shared] removeForAccount:self.record[@"account"] key:self.record[@"key"] completion:^{
+        [[DyyinRecallStoreV103 shared] removeForAccount:self.record[@"account"] key:self.record[@"key"] completion:^{
             [self.navigationController popViewControllerAnimated:YES]; DyyinSuccessToast(@"记录已删除");
         }];
     });
 }
 @end
-@interface DyyinArchivePersonCell : UITableViewCell
+@interface DyyinArchivePersonCellV103 : UITableViewCell
 @property(nonatomic, strong) UIImageView *portrait;
 @property(nonatomic, strong) UILabel *nameLabel;
 @property(nonatomic, strong) UILabel *messageLabel;
@@ -1911,7 +1911,7 @@ static char kDyyinArchivePlayerStatus;
 @property(nonatomic, copy) NSString *conversationIdentity;
 - (void)configure:(NSDictionary *)person;
 @end
-@implementation DyyinArchivePersonCell
+@implementation DyyinArchivePersonCellV103
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)identifier {
     if ((self = [super initWithStyle:style reuseIdentifier:identifier])) {
         self.backgroundColor = DyyinCardBackground(); self.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
@@ -1942,27 +1942,27 @@ static char kDyyinArchivePlayerStatus;
 }
 @end
 
-@interface DyyinRecallArchiveController : UITableViewController <UISearchBarDelegate>
+@interface DyyinRecallArchiveControllerV103 : UITableViewController <UISearchBarDelegate>
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) NSString *conversationID;
 @property(nonatomic, copy) NSArray<NSDictionary *> *records;
 @property(nonatomic, copy) NSArray<NSDictionary *> *filtered;
-@property(nonatomic, strong) DyyinRecallDetailController *mediaPresenter;
+@property(nonatomic, strong) DyyinRecallDetailControllerV103 *mediaPresenter;
 @property(nonatomic, strong) UISearchBar *search;
 @property(nonatomic) NSUInteger loadGeneration;
 @property(nonatomic) BOOL loading;
 @property(nonatomic) BOOL more;
 @end
-@implementation DyyinRecallArchiveController
+@implementation DyyinRecallArchiveControllerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; DyyinStyleController(self);
     self.title = self.conversationID.length ? @"撤回记录" : @"撤回记录 · 联系人";
     self.tableView.backgroundColor = DyyinBackground(); self.tableView.rowHeight = UITableViewAutomaticDimension; self.tableView.estimatedRowHeight = 96;
     self.tableView.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag; self.tableView.showsVerticalScrollIndicator = NO;
-    [self.tableView registerClass:DyyinArchivePersonCell.class forCellReuseIdentifier:@"person"];
-    [self.tableView registerClass:DyyinArchiveBubbleCell.class forCellReuseIdentifier:@"message"];
-    self.mediaPresenter = [DyyinRecallDetailController new]; self.mediaPresenter.mediaSource = self;
+    [self.tableView registerClass:DyyinArchivePersonCellV103.class forCellReuseIdentifier:@"person"];
+    [self.tableView registerClass:DyyinArchiveBubbleCellV103.class forCellReuseIdentifier:@"message"];
+    self.mediaPresenter = [DyyinRecallDetailControllerV103 new]; self.mediaPresenter.mediaSource = self;
     self.search = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 0, CGRectGetWidth(self.tableView.bounds), 58)];
     self.search.delegate = self; self.search.searchBarStyle = UISearchBarStyleMinimal;
     self.search.placeholder = self.conversationID.length ? @"搜索已加载的消息" : @"搜索联系人、群名";
@@ -1982,7 +1982,7 @@ static char kDyyinArchivePlayerStatus;
     self.loading = NO; self.more = NO;
     if (self.conversationID.length) { self.records = @[]; [self loadMore]; return; }
     NSUInteger generation = ++self.loadGeneration; __weak typeof(self) weakSelf = self;
-    [[DyyinRecallStore shared] conversationSummaries:self.account completion:^(NSArray *records) {
+    [[DyyinRecallStoreV103 shared] conversationSummaries:self.account completion:^(NSArray *records) {
         typeof(self) self = weakSelf; if (!self || generation != self.loadGeneration || ![self.account isEqual:DyyinCurrentAccountID()]) return;
         self.records = records; [self.refreshControl endRefreshing]; [self applySearch];
     }];
@@ -1991,11 +1991,11 @@ static char kDyyinArchivePlayerStatus;
     if (self.loading || !self.conversationID.length) return;
     self.loading = YES; NSUInteger offset = self.records.count, generation = ++self.loadGeneration; NSString *account = self.account;
     __weak typeof(self) weakSelf = self;
-    [[DyyinRecallStore shared] recordsForAccount:account conversation:self.conversationID offset:offset completion:^(NSArray *records) {
+    [[DyyinRecallStoreV103 shared] recordsForAccount:account conversation:self.conversationID offset:offset completion:^(NSArray *records) {
         typeof(self) self = weakSelf; if (!self || generation != self.loadGeneration || ![account isEqual:DyyinCurrentAccountID()]) return;
         self.loading = NO; self.more = records.count == 100; self.records = [self.records ?: @[] arrayByAddingObjectsFromArray:records];
         [self.refreshControl endRefreshing];
-        NSDictionary *profile = [[DyyinRecallStore shared] profileForAccount:account conversation:self.conversationID];
+        NSDictionary *profile = [[DyyinRecallStoreV103 shared] profileForAccount:account conversation:self.conversationID];
         if ([profile[@"name"] length]) self.title = profile[@"name"];
         [self applySearch];
     }];
@@ -2021,8 +2021,8 @@ static char kDyyinArchivePlayerStatus;
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
     if ((NSUInteger)indexPath.row >= self.filtered.count) return DyyinArchiveCell(self.loading ? @"正在加载…" : @"加载更早记录", @"每次加载 100 条，不截断历史记录", @"arrow.down.circle");
     NSDictionary *record = self.filtered[indexPath.row];
-    if (!self.conversationID.length) { DyyinArchivePersonCell *cell = [tableView dequeueReusableCellWithIdentifier:@"person" forIndexPath:indexPath]; [cell configure:record]; return cell; }
-    DyyinArchiveBubbleCell *cell = [tableView dequeueReusableCellWithIdentifier:@"message" forIndexPath:indexPath];
+    if (!self.conversationID.length) { DyyinArchivePersonCellV103 *cell = [tableView dequeueReusableCellWithIdentifier:@"person" forIndexPath:indexPath]; [cell configure:record]; return cell; }
+    DyyinArchiveBubbleCellV103 *cell = [tableView dequeueReusableCellWithIdentifier:@"message" forIndexPath:indexPath];
     __weak typeof(self) weakSelf = self; cell.openMedia = ^(NSDictionary *media) { weakSelf.mediaPresenter.record = record; [weakSelf.mediaPresenter openMedia:media]; };
     cell.openOriginal = ^{ DyyinOpenArchivedWork(weakSelf, record); };
     cell.openMessage = ^{ DyyinArchiveLocateMessage(weakSelf, record); };
@@ -2034,7 +2034,7 @@ static char kDyyinArchivePlayerStatus;
     NSDictionary *record = self.filtered[indexPath.row];
     if (!self.conversationID.length) { DyyinPresentRecallArchive(self, record[@"conversation"]); return; }
     if (DyyinRecallWorkIdentifier(record).length) { DyyinOpenArchivedWork(self, record); return; }
-    DyyinRecallDetailController *detail = [DyyinRecallDetailController new]; detail.record = record; DyyinPresentController(self, detail);
+    DyyinRecallDetailControllerV103 *detail = [DyyinRecallDetailControllerV103 new]; detail.record = record; DyyinPresentController(self, detail);
 }
 - (UIContextMenuConfiguration *)tableView:(UITableView *)tableView contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point {
     if (!self.conversationID.length || (NSUInteger)indexPath.row >= self.filtered.count) return nil;
@@ -2042,7 +2042,7 @@ static char kDyyinArchivePlayerStatus;
     return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *suggested) {
         UIAction *detail = [UIAction actionWithTitle:@"查看撤回记录" image:[UIImage systemImageNamed:@"doc.text.magnifyingglass"] identifier:nil handler:^(__unused UIAction *action) {
             if (![record[@"account"] isEqual:DyyinCurrentAccountID()]) return;
-            DyyinRecallDetailController *controller = [DyyinRecallDetailController new]; controller.record = record; DyyinPresentController(self, controller);
+            DyyinRecallDetailControllerV103 *controller = [DyyinRecallDetailControllerV103 new]; controller.record = record; DyyinPresentController(self, controller);
         }];
         UIAction *locate = [UIAction actionWithTitle:@"在聊天中查看" image:[UIImage systemImageNamed:@"text.bubble"] identifier:nil handler:^(__unused UIAction *action) { DyyinArchiveLocateMessage(self, record); }];
         return [UIMenu menuWithTitle:@"" children:DyyinArchiveCanLocate(record) ? @[detail, locate] : @[detail]];
@@ -2056,8 +2056,8 @@ static char kDyyinArchivePlayerStatus;
         completion(NO); if (![account isEqual:DyyinCurrentAccountID()] || ![weakSelf.account isEqual:account]) return;
         DyyinConfirm(weakSelf, single ? @"删除这条记录？" : @"删除此会话全部记录？", @"将删除当前账号的本地消息记录。", @"删除", YES, ^{
             if (![account isEqual:DyyinCurrentAccountID()] || ![weakSelf.account isEqual:account]) return;
-            if (single) [[DyyinRecallStore shared] removeForAccount:account key:record[@"key"] completion:^{ [weakSelf reloadRecords]; }];
-            else [[DyyinRecallStore shared] removeConversation:record[@"conversation"] account:account completion:^{ [weakSelf reloadRecords]; }];
+            if (single) [[DyyinRecallStoreV103 shared] removeForAccount:account key:record[@"key"] completion:^{ [weakSelf reloadRecords]; }];
+            else [[DyyinRecallStoreV103 shared] removeConversation:record[@"conversation"] account:account completion:^{ [weakSelf reloadRecords]; }];
         });
     }]; UISwipeActionsConfiguration *configuration = [UISwipeActionsConfiguration configurationWithActions:@[remove]]; configuration.performsFirstActionWithFullSwipe = NO; return configuration;
 }
@@ -2070,7 +2070,7 @@ static char kDyyinArchivePlayerStatus;
 @end
 void DyyinPresentRecallArchive(UIViewController *source, NSString *conversationID) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinPresentRecallArchive(source, conversationID); }); return; }
-    DyyinRecallArchiveController *controller = [DyyinRecallArchiveController new]; controller.account = DyyinCurrentAccountID(); controller.conversationID = conversationID; DyyinPresentController(source ?: DyyinTopController(), controller);
+    DyyinRecallArchiveControllerV103 *controller = [DyyinRecallArchiveControllerV103 new]; controller.account = DyyinCurrentAccountID(); controller.conversationID = conversationID; DyyinPresentController(source ?: DyyinTopController(), controller);
 }
 static NSString *DyyinChatConversationID(id provider) {
     id context = DyyinRead(provider, @"context");
@@ -2084,7 +2084,7 @@ static id DyyinNewChatItem(Class itemClass, NSString *identifier) {
     if (!method || method_getNumberOfArguments(method) != 3) return nil;
     char returned[16]={0}, argument[16]={0}; method_getReturnType(method, returned, sizeof(returned)); method_getArgumentType(method, 2, argument, sizeof(argument));
     if (returned[0] != '@' || argument[0] != '@') return nil;
-    return [(id<DyyinChatSettingsInitializable>)[itemClass alloc] initWithIdentifier:identifier];
+    return [(id<DyyinChatSettingsInitializableV103>)[itemClass alloc] initWithIdentifier:identifier];
 }
 static id DyyinChatGroupedSection(Class sectionClass, NSArray *items, id templateSection) {
     if (!items.count) return nil;
@@ -2191,15 +2191,15 @@ static BOOL DyyinRestoreSignature(id target, SEL selector, char result, const ch
 }
 BOOL DyyinRestoreRecallPresentation(id viewModel, id message) {
     if (!NSThread.isMainThread || !viewModel || !message || DyyinNativeRestoreInProgress) return NO;
-    DyyinRecallFastState *state = DyyinFastState(message, NO); if (!state) return NO;
+    DyyinRecallFastStateV103 *state = DyyinFastState(message, NO); if (!state) return NO;
     NSDictionary *record = state.snapshot;
-    DyyinVMRestoredState *rendered = objc_getAssociatedObject(viewModel, &kDyyinVMRestoredState);
+    DyyinVMRestoredStateV103 *rendered = objc_getAssociatedObject(viewModel, &kDyyinVMRestoredState);
     if (!DyyinRecallShouldRestore(DyyinFastAllowed(state), state.recalled, [record[@"available"] boolValue], [record[@"systemRecallNotice"] boolValue], atomic_load_explicit(&state->nativeMutations, memory_order_acquire) > 0, rendered.message == message && rendered.succeeded, state.displayRevision, rendered.revision)) return NO;
     if (DyyinRead(viewModel, @"iesMessage") != message) return NO;
     id currentPresentation = DyyinRead(viewModel, @"message");
     if (currentPresentation && ![currentPresentation isKindOfClass:NSClassFromString(@"AWEIMRecallMessage")]) return NO;
     BOOL sameAttempt = rendered.message == message && rendered.revision == state.displayRevision;
-    DyyinVMRestoredState *attempt = sameAttempt ? rendered : [DyyinVMRestoredState new];
+    DyyinVMRestoredStateV103 *attempt = sameAttempt ? rendered : [DyyinVMRestoredStateV103 new];
     attempt.message = message; attempt.revision = state.displayRevision;
     objc_setAssociatedObject(viewModel, &kDyyinVMRestoredState, attempt, OBJC_ASSOCIATION_RETAIN);
     id componentContext = DyyinRead(viewModel, @"componentContext");
@@ -2207,10 +2207,10 @@ BOOL DyyinRestoreRecallPresentation(id viewModel, id message) {
         SEL wait = NSSelectorFromString(@"invokeAfterFirstBuild:");
         if (!attempt.waitingForBuild && DyyinRestoreSignature(viewModel, wait, 'v', "@")) {
             attempt.waitingForBuild = YES;
-            __weak id weakModel = viewModel; __weak id weakMessage = message; __weak DyyinVMRestoredState *weakAttempt = attempt;
+            __weak id weakModel = viewModel; __weak id weakMessage = message; __weak DyyinVMRestoredStateV103 *weakAttempt = attempt;
             void (^finished)(void) = ^{
                 dispatch_async(dispatch_get_main_queue(), ^{
-                    DyyinVMRestoredState *current = weakAttempt; id model = weakModel;
+                    DyyinVMRestoredStateV103 *current = weakAttempt; id model = weakModel;
                     if (!current || !model || objc_getAssociatedObject(model, &kDyyinVMRestoredState) != current) return;
                     current.waitingForBuild = NO;
                     if (DyyinRead(model, @"iesMessage") == weakMessage) DyyinScheduleRecallNotification();
@@ -2223,7 +2223,7 @@ BOOL DyyinRestoreRecallPresentation(id viewModel, id message) {
     if (attempt.attempts >= 3 || attempt.nextAttempt > NSDate.date.timeIntervalSince1970) return NO;
     attempt.attempts++; attempt.nextAttempt = NSDate.date.timeIntervalSince1970 + .3;
     if (attempt.attempts < 3) {
-        __weak DyyinVMRestoredState *weakAttempt = attempt;
+        __weak DyyinVMRestoredStateV103 *weakAttempt = attempt;
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(.35 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ if (weakAttempt && !weakAttempt.succeeded) DyyinScheduleRecallNotification(); });
     }
     Class converter = NSClassFromString(@"AWEIMMessageConventor"), messageClass = NSClassFromString(@"AWEIMMessage");
@@ -2272,7 +2272,7 @@ static BOOL DyyinRecallHookChecked(Class cls, NSString *selectorName, IMP replac
 }
 
 void DyyinInstallRecallHooks(void) {
-    [DyyinRecallStore shared];
+    [DyyinRecallStoreV103 shared];
     DyyinRefreshRecallPolicy();
     static dispatch_once_t observerOnce; dispatch_once(&observerOnce, ^{
         for (NSNotificationName name in @[DyyinPreferencesChangedNotification, DyyinRecallChangedNotification, UIApplicationDidBecomeActiveNotification, DyyinAccountScopeChangedNotification])

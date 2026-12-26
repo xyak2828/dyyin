@@ -2,10 +2,10 @@
 #import "DyyinRadarUI.h"
 #import "DyyinRadarNetwork.h"
 #import "DyyinRadarPolicy.h"
-@interface DyyinRadarSettingsController ()
+@interface DyyinRadarSettingsControllerV103 ()
 @property(nonatomic, copy) NSArray *people;
 @end
-@implementation DyyinRadarSettingsController
+@implementation DyyinRadarSettingsControllerV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = DyyinRadarName;
     if (self.navigationController.viewControllers.firstObject == self)
@@ -14,7 +14,7 @@
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateStatus) name:DyyinRadarMonitorStatusChanged object:nil];
 }
 - (void)close { [self.navigationController dismissViewControllerAnimated:YES completion:nil]; }
-- (void)refresh { self.people = DyyinRadarStore.shared.targets; [super refresh]; [self updateStatus]; }
+- (void)refresh { self.people = DyyinRadarStoreV103.shared.targets; [super refresh]; [self updateStatus]; }
 - (void)updateStatus {
     if (self.isViewLoaded && self.view.window) [self.tableView reloadSections:[NSIndexSet indexSetWithIndex:0] withRowAnimation:UITableViewRowAnimationNone];
 }
@@ -24,14 +24,14 @@
     return @[@"检测与提醒", @"添加关注对象", [NSString stringWithFormat:@"关注对象 · %lu / 20", (unsigned long)self.people.count], @"动态档案"][(NSUInteger)section];
 }
 - (NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section {
-    if (section == 0) return [NSString stringWithFormat:@"%@\n只在抖音前台检测；默认 300 秒，支持 30–300 秒。多人检测会依次排队；网络异常时自动减慢，不会补发后台期间的请求。", DyyinRadarStore.shared.storageError.length ? DyyinRadarStore.shared.storageError : DyyinRadarMonitor.shared.status];
+    if (section == 0) return [NSString stringWithFormat:@"%@\n只在抖音前台检测；默认 300 秒，支持 30–300 秒。多人检测会依次排队；网络异常时自动减慢，不会补发后台期间的请求。", DyyinRadarStoreV103.shared.storageError.length ? DyyinRadarStoreV103.shared.storageError : DyyinRadarMonitorV103.shared.status];
     if (section == 1) return @"可多选互关好友，也可输入未互关用户的抖音号，核对后添加。";
     if (section == 2) return @"获赞指对方收到的赞；喜欢指对方点赞的作品。四项数量和个人简介变化均会记录并提醒；首次成功读取仅建立基线。";
     if (section == 3) return @"仅保存文字和作品链接，不下载视频。自动清理在抖音前台执行；清空档案不会重置检测基线。";
     return @"适配抖音 39.9.0 / 41.4.0 接口 · iOS 14 及以上";
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)path {
-    NSDictionary *options = DyyinRadarStore.shared.options;
+    NSDictionary *options = DyyinRadarStoreV103.shared.options;
     if (path.section == 0) {
         if (path.row == 2) return DyyinRadarCell(@"刷新间隔", [NSString stringWithFormat:@"每 %.0f 秒 · 点击自定义", DyyinRadarInterval([options[@"interval"] doubleValue])], @"timer", YES);
         UITableViewCell *cell = DyyinRadarCell(path.row == 0 ? @"特别关注" : @"动态提醒", path.row == 0 ? @"退到后台即暂停" : @"关闭弹窗仍会保存动态", path.row == 0 ? @"waveform.path.ecg" : @"bell.badge", NO);
@@ -52,28 +52,28 @@
         return DyyinRadarPersonCell(person, detail, YES);
     }
     if (path.section == 3) {
-        if (path.row == 0) return DyyinRadarCell(@"查看动态档案", [NSString stringWithFormat:@"%lu 条 · 作品、数值与简介变化", (unsigned long)DyyinRadarStore.shared.records.count], @"clock.arrow.circlepath", YES);
+        if (path.row == 0) return DyyinRadarCell(@"查看动态档案", [NSString stringWithFormat:@"%lu 条 · 作品、数值与简介变化", (unsigned long)DyyinRadarStoreV103.shared.records.count], @"clock.arrow.circlepath", YES);
         if (path.row == 1) return DyyinRadarCell(@"自动清理", [options[@"retentionDays"] integerValue] ? [NSString stringWithFormat:@"保留最近 %@ 天", options[@"retentionDays"]] : @"不按时间清理，仍受条数上限约束", @"calendar.badge.clock", YES);
         if (path.row == 2) return DyyinRadarCell(@"记录上限", [NSString stringWithFormat:@"最多 %@ 条，超出自动移除最早记录", options[@"recordLimit"]], @"tray.full", YES);
-        if (path.row == 3) return DyyinRadarCell(@"一键清空档案", [NSString stringWithFormat:@"当前资料约 %@", [NSByteCountFormatter stringFromByteCount:(long long)DyyinRadarStore.shared.storageBytes countStyle:NSByteCountFormatterCountStyleFile]], @"trash", NO);
+        if (path.row == 3) return DyyinRadarCell(@"一键清空档案", [NSString stringWithFormat:@"当前资料约 %@", [NSByteCountFormatter stringFromByteCount:(long long)DyyinRadarStoreV103.shared.storageBytes countStyle:NSByteCountFormatterCountStyleFile]], @"trash", NO);
         return DyyinRadarCell(@"检查到期对象", @"仍遵守 30 秒最短间隔", @"arrow.clockwise", NO);
     }
-    return DyyinRadarCell(@"当前状态", DyyinRadarMonitor.shared.status, @"info.circle", NO);
+    return DyyinRadarCell(@"当前状态", DyyinRadarMonitorV103.shared.status, @"info.circle", NO);
 }
 - (void)toggle:(UISwitch *)toggle {
-    [DyyinRadarStore.shared setOption:toggle.tag == 0 ? @"enabled" : @"alerts" value:@(toggle.on)];
+    [DyyinRadarStoreV103.shared setOption:toggle.tag == 0 ? @"enabled" : @"alerts" value:@(toggle.on)];
     if (!toggle.on && toggle.tag == 1) DyyinRadarDismissNotice();
 }
 - (void)editInterval {
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"刷新间隔" message:@"输入 30–300 秒的整数。对象较多时，实际周期会包含排队时间。" preferredStyle:UIAlertControllerStyleAlert];
     alert.overrideUserInterfaceStyle = DyyinRadarStyle(); alert.view.tintColor = DyyinRadarAccent();
-    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { field.keyboardType = UIKeyboardTypeNumberPad; field.text = [DyyinRadarStore.shared.options[@"interval"] stringValue]; field.placeholder = @"默认 300 秒"; }];
+    [alert addTextFieldWithConfigurationHandler:^(UITextField *field) { field.keyboardType = UIKeyboardTypeNumberPad; field.text = [DyyinRadarStoreV103.shared.options[@"interval"] stringValue]; field.placeholder = @"默认 300 秒"; }];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     __weak UIAlertController *weakAlert = alert;
     [alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
         NSNumber *value = DyyinRadarCount(weakAlert.textFields.firstObject.text);
         if (!value || value.integerValue < 30 || value.integerValue > 300) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinRadarMessage(self, @"间隔不合适", @"请输入 30 到 300 之间的整数秒数。原设置已保留。"); }); return; }
-        [DyyinRadarStore.shared setOption:@"interval" value:value];
+        [DyyinRadarStoreV103.shared setOption:@"interval" value:value];
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -81,37 +81,37 @@
     [tableView deselectRowAtIndexPath:path animated:YES];
     if (path.section == 0 && path.row == 2) { [self editInterval]; return; }
     if (path.section == 1) {
-        [DyyinRadarMonitor.shared synchronizeAccount];
-        if (!DyyinRadarStore.shared.accountID.length) { DyyinRadarMessage(self, @"请先登录", @"登录抖音后即可选择好友或输入抖音号。"); return; }
-        [self.navigationController pushViewController:[DyyinRadarPeoplePicker new] animated:YES]; return;
+        [DyyinRadarMonitorV103.shared synchronizeAccount];
+        if (!DyyinRadarStoreV103.shared.accountID.length) { DyyinRadarMessage(self, @"请先登录", @"登录抖音后即可选择好友或输入抖音号。"); return; }
+        [self.navigationController pushViewController:[DyyinRadarPeoplePickerV103 new] animated:YES]; return;
     }
     if (path.section == 2 && self.people.count) {
-        DyyinRadarPersonController *person = [DyyinRadarPersonController new]; person.personID = self.people[(NSUInteger)path.row][@"uid"];
+        DyyinRadarPersonControllerV103 *person = [DyyinRadarPersonControllerV103 new]; person.personID = self.people[(NSUInteger)path.row][@"uid"];
         [self.navigationController pushViewController:person animated:YES]; return;
     }
     if (path.section == 3) {
-        if (path.row == 0) [self.navigationController pushViewController:[DyyinRadarHistoryController new] animated:YES];
-        if (path.row == 1) DyyinRadarSheet(self, @"自动清理", @[@"保留 1 天", @"保留 7 天（默认）", @"保留 30 天", @"不按时间清理"], ^(NSUInteger index) { [DyyinRadarStore.shared setOption:@"retentionDays" value:@[@1, @7, @30, @0][index]]; });
-        if (path.row == 2) DyyinRadarSheet(self, @"记录条数上限", @[@"100 条", @"500 条（默认）", @"1,000 条"], ^(NSUInteger index) { [DyyinRadarStore.shared setOption:@"recordLimit" value:@[@100, @500, @1000][index]]; });
-        if (path.row == 3) DyyinRadarConfirm(self, @"清空动态档案？", @"这会删除当前账号的所有档案。关注对象和检测基线会保留。", @"全部清空", ^{ [DyyinRadarStore.shared clearRecords]; });
-        if (path.row == 4) { [DyyinRadarMonitor.shared checkNow]; DyyinRadarMessage(self, @"已安排检测", @"到期对象会依次检查；尚未到期的对象按原间隔执行。"); }
+        if (path.row == 0) [self.navigationController pushViewController:[DyyinRadarHistoryControllerV103 new] animated:YES];
+        if (path.row == 1) DyyinRadarSheet(self, @"自动清理", @[@"保留 1 天", @"保留 7 天（默认）", @"保留 30 天", @"不按时间清理"], ^(NSUInteger index) { [DyyinRadarStoreV103.shared setOption:@"retentionDays" value:@[@1, @7, @30, @0][index]]; });
+        if (path.row == 2) DyyinRadarSheet(self, @"记录条数上限", @[@"100 条", @"500 条（默认）", @"1,000 条"], ^(NSUInteger index) { [DyyinRadarStoreV103.shared setOption:@"recordLimit" value:@[@100, @500, @1000][index]]; });
+        if (path.row == 3) DyyinRadarConfirm(self, @"清空动态档案？", @"这会删除当前账号的所有档案。关注对象和检测基线会保留。", @"全部清空", ^{ [DyyinRadarStoreV103.shared clearRecords]; });
+        if (path.row == 4) { [DyyinRadarMonitorV103.shared checkNow]; DyyinRadarMessage(self, @"已安排检测", @"到期对象会依次检查；尚未到期的对象按原间隔执行。"); }
         return;
     }
 
 }
 @end
 
-@interface DyyinRadarPersonController ()
+@interface DyyinRadarPersonControllerV103 ()
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) NSDictionary *person;
 @end
-@implementation DyyinRadarPersonController
+@implementation DyyinRadarPersonControllerV103
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.account = DyyinRadarStore.shared.accountID;
+    [super viewDidLoad]; self.account = DyyinRadarStoreV103.shared.accountID;
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(refresh) name:DyyinRadarStoreChanged object:nil];
 }
 - (void)refresh {
-    self.person = [self.account isEqual:DyyinRadarStore.shared.accountID] ? [DyyinRadarStore.shared target:self.personID] : nil;
+    self.person = [self.account isEqual:DyyinRadarStoreV103.shared.accountID] ? [DyyinRadarStoreV103.shared target:self.personID] : nil;
     self.title = DyyinRadarDisplayName(self.person); [super refresh];
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 4; }
@@ -170,7 +170,7 @@
         if (![self checkAccount:self.account]) return;
         NSString *note = [weakAlert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] ?: @"";
         if (note.length > 40) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinRadarMessage(self, @"备注太长", @"请使用 40 个字以内的备注。"); }); return; }
-        [DyyinRadarStore.shared updateTarget:self.personID values:@{@"note": note}]; [DyyinRadarStore.shared save]; DyyinRadarToast(self, @"备注已保存");
+        [DyyinRadarStoreV103.shared updateTarget:self.personID values:@{@"note": note}]; [DyyinRadarStoreV103.shared save]; DyyinRadarToast(self, @"备注已保存");
     }]];
     [self presentViewController:alert animated:YES completion:nil];
 }
@@ -182,10 +182,10 @@
         else DyyinRadarCopy(self, DyyinRadarString(self.person[@"handle"]));
         return;
     }
-    if (path.section == 2 && path.row == 2) { DyyinRadarHistoryController *history = [DyyinRadarHistoryController new]; history.personID = self.personID; [self.navigationController pushViewController:history animated:YES]; return; }
+    if (path.section == 2 && path.row == 2) { DyyinRadarHistoryControllerV103 *history = [DyyinRadarHistoryControllerV103 new]; history.personID = self.personID; [self.navigationController pushViewController:history animated:YES]; return; }
     if (path.section != 3) return;
-    if (path.row == 0) [DyyinRadarStore.shared updateTarget:self.personID values:@{@"paused": @(![self.person[@"paused"] boolValue])}];
-    if (path.row == 1) DyyinRadarConfirm(self, @"重建基线？", @"下次检测会作为新的起点，已有档案不会删除。", @"重建基线", ^{ if (![self checkAccount:self.account]) return; [DyyinRadarMonitor.shared invalidateTarget:self.personID]; [DyyinRadarStore.shared resetBaseline:self.personID]; });
-    if (path.row == 2) DyyinRadarConfirm(self, @"移除此人？", @"停止检测此人的动态，已保存的档案仍可查看。", @"移除", ^{ if (![self checkAccount:self.account]) return; [DyyinRadarStore.shared removeTarget:self.personID]; [self.navigationController popViewControllerAnimated:YES]; });
+    if (path.row == 0) [DyyinRadarStoreV103.shared updateTarget:self.personID values:@{@"paused": @(![self.person[@"paused"] boolValue])}];
+    if (path.row == 1) DyyinRadarConfirm(self, @"重建基线？", @"下次检测会作为新的起点，已有档案不会删除。", @"重建基线", ^{ if (![self checkAccount:self.account]) return; [DyyinRadarMonitorV103.shared invalidateTarget:self.personID]; [DyyinRadarStoreV103.shared resetBaseline:self.personID]; });
+    if (path.row == 2) DyyinRadarConfirm(self, @"移除此人？", @"停止检测此人的动态，已保存的档案仍可查看。", @"移除", ^{ if (![self checkAccount:self.account]) return; [DyyinRadarStoreV103.shared removeTarget:self.personID]; [self.navigationController popViewControllerAnimated:YES]; });
 }
 @end

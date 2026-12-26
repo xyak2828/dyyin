@@ -221,11 +221,11 @@ static BOOL DyyinREHostVisible(UIViewController *host) {
         visible.size.height>=MIN(view.bounds.size.height,view.window.bounds.size.height)*.65;
 }
 
-@protocol DyyinRETouchInitializing <NSObject>
+@protocol DyyinRETouchInitializingV103 <NSObject>
 - (instancetype)initWithName:(NSString *)name targetTag:(long long)tag;
 - (instancetype)initWithName:(NSString *)name targetTag:(long long)tag clientPoint:(CGPoint)client pagePoint:(CGPoint)page viewPoint:(CGPoint)view;
 @end
-@interface DyyinRETarget : NSObject
+@interface DyyinRETargetV103 : NSObject
 @property(nonatomic,strong) UIControl *control;
 @property(nonatomic,strong) id lynxUI, eventTarget;
 @property(nonatomic) CGPoint pointInView;
@@ -234,7 +234,7 @@ static BOOL DyyinREHostVisible(UIViewController *host) {
 @property(nonatomic,copy) NSString *eventName;
 @property(nonatomic) UIControlEvents event;
 @end
-@implementation DyyinRETarget
+@implementation DyyinRETargetV103
 @end
 static NSString *DyyinRELynxEvent(id ui) {
     id set=DyyinREModelValue(ui,@"eventSet");
@@ -252,17 +252,17 @@ static BOOL DyyinRELynxEnabled(id ui) {
     }
     return ![DyyinREString(DyyinREModelValue(ui,@"lynxAccessibilityStatus")) isEqual:@"disabled"];
 }
-@interface DyyinREScan : NSObject
+@interface DyyinREScanV103 : NSObject
 @property(nonatomic) DyyinREProof proof;
 @property(nonatomic) BOOL complete, failed;
 @property(nonatomic) BOOL visiblePrice, rushLabel, incompatibleLabel, ticketSatisfied, explicitlyFree;
 @property(nonatomic) NSUInteger labelCount, rawTargets, hitMisses;
-@property(nonatomic,strong) NSMutableArray<DyyinRETarget *> *targets;
+@property(nonatomic,strong) NSMutableArray<DyyinRETargetV103 *> *targets;
 @property(nonatomic,copy) NSString *conditionText;
 @end
-@implementation DyyinREScan
+@implementation DyyinREScanV103
 @end
-static void DyyinREScanText(DyyinREScan *scan, NSString *text) {
+static void DyyinREScanText(DyyinREScanV103 *scan, NSString *text) {
     if (!scan || !text.length) return;
     if (DyyinREReadPageState(text)==DyyinREPageError) scan.failed=YES;
     if (DyyinREOnePrice(text.UTF8String)) text=@"需1钻";
@@ -278,7 +278,7 @@ static void DyyinREScanText(DyyinREScan *scan, NSString *text) {
     if (condition && ![scan.conditionText containsString:text] && scan.conditionText.length+text.length<512)
         scan.conditionText=scan.conditionText.length ? [scan.conditionText stringByAppendingFormat:@"；%@",text] : text;
 }
-static void DyyinREVisibleLabel(DyyinREScan *scan, NSString *text) {
+static void DyyinREVisibleLabel(DyyinREScanV103 *scan, NSString *text) {
     if ([@[@"人气票已送出",@"已送出人气票",@"已送出1个人气票",@"已送出1张人气票",@"已送出一张人气票",@"已送1张人气票",@"人气票已达成",@"人气票任务已完成"] containsObject:text]) {
         scan.ticketSatisfied=YES; return;
     }
@@ -289,16 +289,16 @@ static void DyyinREVisibleLabel(DyyinREScan *scan, NSString *text) {
     if (combined || [text isEqual:@"抢"] || [text isEqual:@"抢红包"] || [text isEqual:@"立即抢"]) scan.rushLabel=YES;
     else if (DyyinREClaimLabel(text.UTF8String) || [text containsString:@"免费"]) scan.incompatibleLabel=YES;
 }
-static BOOL DyyinRETicketFree(DyyinREScan *scan) {
+static BOOL DyyinRETicketFree(DyyinREScanV103 *scan) {
     return scan.complete && !scan.failed && scan.ticketSatisfied && scan.explicitlyFree &&
         scan.targets.count==1 && !scan.rushLabel && !scan.visiblePrice && !scan.proof.veto && !scan.proof.oneDiamond;
 }
-static DyyinREProof DyyinRELiveProof(DyyinREScan *scan) {
+static DyyinREProof DyyinRELiveProof(DyyinREScanV103 *scan) {
     if (DyyinRETicketFree(scan)) return (DyyinREProof){.freeExplicit=true,.unconditionalExplicit=true,.ticketFree=true};
     BOOL unique=scan.complete && !scan.failed && scan.targets.count==1 && !scan.incompatibleLabel;
     return DyyinREAuthorizePrice(scan.proof,DyyinBool(@"redEnvelope.allowOneDiamond"),scan.visiblePrice,unique && scan.rushLabel);
 }
-static DyyinREProof DyyinRECurrentProof(DyyinREProof model, DyyinREScan *scan) {
+static DyyinREProof DyyinRECurrentProof(DyyinREProof model, DyyinREScanV103 *scan) {
     BOOL allow=DyyinBool(@"redEnvelope.allowOneDiamond");
     DyyinREProof visible=DyyinRELiveProof(scan);
 
@@ -306,15 +306,15 @@ static DyyinREProof DyyinRECurrentProof(DyyinREProof model, DyyinREScan *scan) {
         visible=DyyinREInspectPrice(visible,YES);
     return DyyinREResolvePanelProof(DyyinREInspectPrice(model,allow),visible);
 }
-static void DyyinREFinalizeScan(DyyinREScan *scan) {
+static void DyyinREFinalizeScan(DyyinREScanV103 *scan) {
     if (scan.complete && !scan.failed && scan.targets.count==1 && !scan.conditionText.length && !scan.proof.veto && !scan.proof.requiresPrice) {
         DyyinREProof proof=scan.proof; proof.freeExplicit=true; proof.unconditionalExplicit=true; scan.proof=proof;
     }
 }
 static NSArray *DyyinRELynxNodes(id root);
-static void DyyinREResolveLynxTargets(DyyinREScan *scan, UIView *panel, NSArray *nodes);
-static DyyinREScan *DyyinREScanPanel(UIView *panel) {
-    DyyinREScan *scan=[DyyinREScan new]; scan.targets=[NSMutableArray new];
+static void DyyinREResolveLynxTargets(DyyinREScanV103 *scan, UIView *panel, NSArray *nodes);
+static DyyinREScanV103 *DyyinREScanPanel(UIView *panel) {
+    DyyinREScanV103 *scan=[DyyinREScanV103 new]; scan.targets=[NSMutableArray new];
     if (![panel isKindOfClass:UIView.class] || !panel.window) return scan;
     scan.complete=YES;
     NSMutableArray *views=[NSMutableArray arrayWithObject:panel], *lynxes=[NSMutableArray new];
@@ -335,7 +335,7 @@ static DyyinREScan *DyyinREScanPanel(UIView *panel) {
                 UIControlEvents event=(events&UIControlEventTouchUpInside) ? UIControlEventTouchUpInside :
                     (events&UIControlEventPrimaryActionTriggered) ? UIControlEventPrimaryActionTriggered : 0;
                 if (event && ![seen containsObject:c]) {
-                    [seen addObject:c]; DyyinRETarget *t=[DyyinRETarget new]; t.control=c; t.view=c; t.event=event; [scan.targets addObject:t];
+                    [seen addObject:c]; DyyinRETargetV103 *t=[DyyinRETargetV103 new]; t.control=c; t.view=c; t.event=event; [scan.targets addObject:t];
                 }
                 break;
             }
@@ -368,7 +368,7 @@ static DyyinREScan *DyyinREScanPanel(UIView *panel) {
                 if (event.length) {
                     UIView *v=DyyinREModelValue(candidate,@"view");
                     if (DyyinREVisible(v,panel) && ![seen containsObject:candidate] && ![seen containsObject:v]) {
-                        [seen addObject:candidate]; [seen addObject:v]; DyyinRETarget *t=[DyyinRETarget new];
+                        [seen addObject:candidate]; [seen addObject:v]; DyyinRETargetV103 *t=[DyyinRETargetV103 new];
                         t.lynxUI=candidate; t.view=v; t.eventName=event; [scan.targets addObject:t];
                     }
                     break;
@@ -393,18 +393,18 @@ static id DyyinRELynxHit(id listener, UIView *view, CGPoint local, UIView *panel
     @try { return ((id(*)(id,SEL,CGPoint,id))objc_msgSend)(handler,NSSelectorFromString(@"hitTestInner:withEvent:"),point,nil); }
     @catch (__unused NSException *e) { return nil; }
 }
-static BOOL DyyinRELynxStillTargets(DyyinRETarget *target, UIView *panel) {
+static BOOL DyyinRELynxStillTargets(DyyinRETargetV103 *target, UIView *panel) {
     id hit=DyyinRELynxHit(target.lynxUI,target.view,target.pointInView,panel);
     return hit && hit==target.eventTarget && DyyinRELynxClaimReceiver(hit,target.eventName,@[target.lynxUI],target.cardNodes)==target.lynxUI;
 }
-static void DyyinREResolveLynxTargets(DyyinREScan *scan, UIView *panel, NSArray *nodes) {
-    NSArray<DyyinRETarget *> *raw=[scan.targets copy]; scan.rawTargets=raw.count;
+static void DyyinREResolveLynxTargets(DyyinREScanV103 *scan, UIView *panel, NSArray *nodes) {
+    NSArray<DyyinRETargetV103 *> *raw=[scan.targets copy]; scan.rawTargets=raw.count;
     if (raw.count>64) { [scan.targets removeAllObjects]; scan.complete=NO; return; }
     NSMutableArray *listeners=[NSMutableArray new];
-    for (DyyinRETarget *candidate in raw) if (candidate.lynxUI) [listeners addObject:candidate.lynxUI];
-    NSMutableArray<DyyinRETarget *> *resolved=[NSMutableArray new];
+    for (DyyinRETargetV103 *candidate in raw) if (candidate.lynxUI) [listeners addObject:candidate.lynxUI];
+    NSMutableArray<DyyinRETargetV103 *> *resolved=[NSMutableArray new];
     NSHashTable *seen=[NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
-    for (DyyinRETarget *candidate in raw) {
+    for (DyyinRETargetV103 *candidate in raw) {
         if (candidate.control) { [resolved addObject:candidate]; continue; }
         CGPoint local=CGPointMake(CGRectGetMidX(candidate.view.bounds),CGRectGetMidY(candidate.view.bounds));
         id hit=DyyinRELynxHit(candidate.lynxUI,candidate.view,local,panel);
@@ -413,7 +413,7 @@ static void DyyinREResolveLynxTargets(DyyinREScan *scan, UIView *panel, NSArray 
         if ([seen containsObject:receiver]) continue;
         UIView *view=DyyinREModelValue(receiver,@"view");
         if (!DyyinREVisible(view,panel)) { scan.hitMisses++; continue; }
-        DyyinRETarget *target=[DyyinRETarget new]; target.lynxUI=receiver; target.eventTarget=hit;
+        DyyinRETargetV103 *target=[DyyinRETargetV103 new]; target.lynxUI=receiver; target.eventTarget=hit;
         target.eventName=candidate.eventName; target.view=view; target.cardNodes=nodes;
         target.pointInView=[candidate.view convertPoint:local toView:view];
         if (!CGRectContainsPoint(view.bounds,target.pointInView) || !DyyinRELynxStillTargets(target,panel)) { scan.hitMisses++; continue; }
@@ -421,7 +421,7 @@ static void DyyinREResolveLynxTargets(DyyinREScan *scan, UIView *panel, NSArray 
     }
     scan.targets=resolved;
 }
-static BOOL DyyinREActivate(DyyinRETarget *target, UIView *panel, DyyinREQuietSession *quiet, BOOL(^commit)(void)) {
+static BOOL DyyinREActivate(DyyinRETargetV103 *target, UIView *panel, DyyinREQuietSessionV103 *quiet, BOOL(^commit)(void)) {
     if (!DyyinREVisible(target.view,panel)) return NO;
     CGPoint local=target.control ? CGPointMake(CGRectGetMidX(target.view.bounds),CGRectGetMidY(target.view.bounds)) : target.pointInView;
     CGPoint point=[target.view convertPoint:local toView:target.view.window];
@@ -454,8 +454,8 @@ static BOOL DyyinREActivate(DyyinRETarget *target, UIView *panel, DyyinREQuietSe
         UIView *hitView=DyyinREModelValue(eventTarget,@"view");
         if (![hitView isKindOfClass:UIView.class] || !DyyinREVisible(hitView,panel)) return NO;
         CGPoint touch=[target.view convertPoint:local toView:hitView];
-        event=[(id<DyyinRETouchInitializing>)[cls alloc] initWithName:target.eventName targetTag:tag clientPoint:point pagePoint:page viewPoint:touch];
-    } else event=[(id<DyyinRETouchInitializing>)[cls alloc] initWithName:target.eventName targetTag:tag];
+        event=[(id<DyyinRETouchInitializingV103>)[cls alloc] initWithName:target.eventName targetTag:tag clientPoint:point pagePoint:page viewPoint:touch];
+    } else event=[(id<DyyinRETouchInitializingV103>)[cls alloc] initWithName:target.eventName targetTag:tag];
 
     if (!event || !DyyinWrite(event,@"eventTarget",eventTarget) || !DyyinWrite(event,@"timestamp",@(NSDate.date.timeIntervalSince1970))) return NO;
     if (!DyyinRELynxStillTargets(target,panel) || !commit()) return NO;
@@ -519,10 +519,10 @@ static id DyyinRELynxPageData(UIView *lynx) {
     if ([data isKindOfClass:NSDictionary.class] && [data count]) return data;
     return DyyinREModelValue(DyyinREModelValue(lynx,@"getTemplateData"),@"dictionary");
 }
-@interface DyyinREModernPage : NSObject
-@property(nonatomic,strong) DyyinREScan *scan;
+@interface DyyinREModernPageV103 : NSObject
+@property(nonatomic,strong) DyyinREScanV103 *scan;
 @property(nonatomic,strong) id card, swiper;
-@property(nonatomic,strong) DyyinREWebPage *webPage;
+@property(nonatomic,strong) DyyinREWebPageV103 *webPage;
 @property(nonatomic) NSInteger index;
 @property(nonatomic,copy) NSString *issue;
 @property(nonatomic) NSUInteger nodeCount, cardCount, invalidCards, unmatchedCards;
@@ -530,10 +530,10 @@ static id DyyinRELynxPageData(UIView *lynx) {
 @property(nonatomic) BOOL identified, visible, waitsForClaim;
 @property(nonatomic) double countdown;
 @end
-@implementation DyyinREModernPage
+@implementation DyyinREModernPageV103
 @end
-static DyyinREScan *DyyinREScanCard(NSArray *nodes, UIView *panel, DyyinREModernPage *page, BOOL resolveHits) {
-    DyyinREScan *scan=[DyyinREScan new]; scan.targets=[NSMutableArray new]; scan.complete=nodes!=nil;
+static DyyinREScanV103 *DyyinREScanCard(NSArray *nodes, UIView *panel, DyyinREModernPageV103 *page, BOOL resolveHits) {
+    DyyinREScanV103 *scan=[DyyinREScanV103 new]; scan.targets=[NSMutableArray new]; scan.complete=nodes!=nil;
     NSHashTable *seen=[NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
     NSHashTable *scope=[NSHashTable hashTableWithOptions:NSPointerFunctionsObjectPointerPersonality];
     for (id ui in nodes) [scope addObject:ui];
@@ -563,7 +563,7 @@ static DyyinREScan *DyyinREScanCard(NSArray *nodes, UIView *panel, DyyinREModern
             if (!event.length) continue;
             UIView *targetView=DyyinREModelValue(candidate,@"view");
             if (DyyinREVisible(targetView,panel) && DyyinRELynxEnabled(candidate) && ![seen containsObject:candidate]) {
-                [seen addObject:candidate]; DyyinRETarget *target=[DyyinRETarget new];
+                [seen addObject:candidate]; DyyinRETargetV103 *target=[DyyinRETargetV103 new];
                 target.view=targetView; target.lynxUI=candidate; target.eventName=event; [scan.targets addObject:target];
                 DyyinREProof proof=scan.proof; proof.freeExplicit=true; scan.proof=proof;
             }
@@ -630,13 +630,13 @@ static NSString *DyyinREVisibleCardBox(UIView *panel, NSSet *knownIDs) {
     }
     return visible.count==1 ? visible.anyObject : nil;
 }
-static BOOL DyyinREPagerBusy(DyyinREModernPage *page) {
+static BOOL DyyinREPagerBusy(DyyinREModernPageV103 *page) {
     id pager=DyyinREModelValue(page.swiper,@"pagerView");
     return [DyyinREModelFlag(pager,@"tracking") boolValue] || [DyyinREModelFlag(pager,@"dragging") boolValue] ||
         [DyyinREModelFlag(pager,@"decelerating") boolValue];
 }
-static DyyinREModernPage *DyyinREReadModernPage(UIView *panel, NSString *box, NSString *room, NSSet *knownIDs, BOOL resolveHits) {
-    DyyinREModernPage *result=[DyyinREModernPage new]; result.countdown=NAN;
+static DyyinREModernPageV103 *DyyinREReadModernPage(UIView *panel, NSString *box, NSString *room, NSSet *knownIDs, BOOL resolveHits) {
+    DyyinREModernPageV103 *result=[DyyinREModernPageV103 new]; result.countdown=NAN;
     result.issue=@"红包内容尚未加载，本次未自动参与";
     NSArray *lynxes=DyyinRELynxViews(panel); if (!lynxes.count) return result;
     for (UIView *lynx in lynxes) {
@@ -648,7 +648,7 @@ static DyyinREModernPage *DyyinREReadModernPage(UIView *panel, NSString *box, NS
         for (id ui in nodes) if (itemClass && [ui isKindOfClass:itemClass]) [cards addObject:ui];
         BOOL hasSwiper=cards.count>0;
         if (!hasSwiper) {
-            DyyinREModernPage *errorPage=[DyyinREModernPage new];
+            DyyinREModernPageV103 *errorPage=[DyyinREModernPageV103 new];
             errorPage.scan=DyyinREScanCard(nodes,panel,errorPage,NO);
             if (errorPage.state==DyyinREPageError || errorPage.scan.failed) { errorPage.state=DyyinREPageError; return errorPage; }
             [cards addObject:root];
@@ -708,12 +708,12 @@ static DyyinREModernPage *DyyinREReadModernPage(UIView *panel, NSString *box, NS
     return result;
 }
 
-@interface DyyinRECard : DyyinLiveFloatingButton
+@interface DyyinRECardV103 : DyyinLiveFloatingButtonV103
 @end
-@implementation DyyinRECard
+@implementation DyyinRECardV103
 @end
 
-@interface DyyinREPanel : UIViewController
+@interface DyyinREPanelV103 : UIViewController
 @property(nonatomic,strong) UIView *card;
 @property(nonatomic,strong) UILabel *titleLabel, *amountLabel, *rewardLabel, *clockLabel, *stateLabel, *pageLabel, *progressLabel;
 @property(nonatomic,strong) UIButton *previous, *next;
@@ -722,7 +722,7 @@ static DyyinREModernPage *DyyinREReadModernPage(UIView *panel, NSString *box, NS
 @property(nonatomic,copy) dispatch_block_t changed, closed;
 - (void)close;
 @end
-@implementation DyyinREPanel
+@implementation DyyinREPanelV103
 - (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews]; DyyinApplyLiveEntryGlass(self.card,24); }
 - (UILabel *)label:(UIFontTextStyle)style color:(UIColor *)color {
     UILabel *v=[UILabel new]; v.font=[UIFont preferredFontForTextStyle:style];
@@ -803,10 +803,10 @@ static DyyinREModernPage *DyyinREReadModernPage(UIView *panel, NSString *box, NS
 - (void)viewDidDisappear:(BOOL)animated { [super viewDidDisappear:animated]; if (self.closed) self.closed(); }
 @end
 
-@interface DyyinREPanelTouchObserver : UIGestureRecognizer
+@interface DyyinREPanelTouchObserverV103 : UIGestureRecognizer
 @property(nonatomic,copy) dispatch_block_t touched;
 @end
-@implementation DyyinREPanelTouchObserver
+@implementation DyyinREPanelTouchObserverV103
 - (BOOL)canPreventGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
 - (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other { return NO; }
 - (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
@@ -814,7 +814,7 @@ static DyyinREModernPage *DyyinREReadModernPage(UIView *panel, NSString *box, NS
 }
 @end
 
-static DyyinRETarget *DyyinRETicketTarget(UIView *panel) {
+static DyyinRETargetV103 *DyyinRETicketTarget(UIView *panel) {
     NSMutableArray *pending=[NSMutableArray arrayWithObject:panel];
     NSMutableArray *labels=[NSMutableArray new]; NSUInteger budget=700;
     while (pending.count && budget--) {
@@ -852,7 +852,7 @@ static DyyinRETarget *DyyinRETicketTarget(UIView *panel) {
             confirm=v; action=pair;
         }
         if (!title || !cancel || !confirm) continue;
-        DyyinRETarget *t=[DyyinRETarget new];
+        DyyinRETargetV103 *t=[DyyinRETargetV103 new];
         for (UIView *v=confirm; v && v!=dialog; v=v.superview) if ([v isKindOfClass:UIControl.class]) {
             UIControl *c=(UIControl *)v;
             t.control=c; t.view=c; t.event=(c.allControlEvents&UIControlEventTouchUpInside) ? UIControlEventTouchUpInside : UIControlEventPrimaryActionTriggered;
@@ -865,7 +865,7 @@ static DyyinRETarget *DyyinRETicketTarget(UIView *panel) {
             UIView *view=DyyinREModelValue(ui,@"view");
             if (!DyyinREVisible(view,panel) || ![view isDescendantOfView:dialog] || !DyyinRELynxEnabled(ui)) return nil;
             t.view=view; t.lynxUI=ui; t.eventName=event;
-            DyyinREScan *scan=[DyyinREScan new]; scan.targets=[NSMutableArray arrayWithObject:t];
+            DyyinREScanV103 *scan=[DyyinREScanV103 new]; scan.targets=[NSMutableArray arrayWithObject:t];
             DyyinREResolveLynxTargets(scan,panel,nodes);
             return scan.targets.count==1 ? scan.targets.firstObject : nil;
         }
@@ -874,31 +874,31 @@ static DyyinRETarget *DyyinRETicketTarget(UIView *panel) {
     return nil;
 }
 
-@interface DyyinRELease : NSObject
+@interface DyyinRELeaseV103 : NSObject
 @property(nonatomic,weak) id paidCard;
-@property(nonatomic,strong) DyyinREWebPage *paidWeb;
+@property(nonatomic,strong) DyyinREWebPageV103 *paidWeb;
 @property(nonatomic) BOOL confirmedTicket, checkingTicket;
 @property(nonatomic) DyyinREToken token;
 @property(nonatomic,copy) NSString *account, *room, *box;
 @property(nonatomic,weak) id fragment, manager, container;
 @property(nonatomic,strong) id managerSession;
-@property(nonatomic,strong) DyyinREQuietSession *quiet;
+@property(nonatomic,strong) DyyinREQuietSessionV103 *quiet;
 @property(nonatomic,strong) NSHashTable *beforeControllers;
 @property(nonatomic) BOOL modern, switchedPage, resultOnly, webReadPending;
-@property(nonatomic,strong) DyyinREWebPage *webPage;
+@property(nonatomic,strong) DyyinREWebPageV103 *webPage;
 @property(nonatomic) CFTimeInterval webReadAt, webPageAt;
 @property(nonatomic) CFTimeInterval submittedAt, candidateAt;
 @property(nonatomic,copy) NSString *candidateFingerprint, *failureDetail;
-@property(nonatomic,strong) DyyinREPanelTouchObserver *touchObserver;
+@property(nonatomic,strong) DyyinREPanelTouchObserverV103 *touchObserver;
 @property(nonatomic) BOOL cancelled, delivered;
 @property(nonatomic) DyyinREReason exitReason;
 @end
-@implementation DyyinRELease
+@implementation DyyinRELeaseV103
 @end
 static IMP DyyinREOrigAppear, DyyinREOrigEnter, DyyinREOrigLeave, DyyinREOrigResign, DyyinREOrigActive;
 static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSetStore, DyyinREOrigShow, DyyinREOrigShowDefault, DyyinREOrigLynx;
 
-@interface DyyinRECoordinator : NSObject {
+@interface DyyinRECoordinatorV103 : NSObject {
     DyyinRELedger _ledger;
 }
 @property(nonatomic,weak) UIViewController *host;
@@ -933,11 +933,11 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 @property(nonatomic,strong) NSTimer *timer;
 @property(nonatomic,strong) NSMutableSet<NSString *> *notifiedSkips;
 @property(nonatomic,copy) NSString *lastProgressNotice;
-@property(nonatomic,strong) DyyinREPanelTouchObserver *entranceTouchObserver;
-@property(nonatomic,strong) DyyinRECard *card;
-@property(nonatomic,strong) DyyinREPanel *panel;
-@property(nonatomic,strong) DyyinRELease *lease;
-@property(nonatomic,strong) DyyinREQuietSession *roomQuiet;
+@property(nonatomic,strong) DyyinREPanelTouchObserverV103 *entranceTouchObserver;
+@property(nonatomic,strong) DyyinRECardV103 *card;
+@property(nonatomic,strong) DyyinREPanelV103 *panel;
+@property(nonatomic,strong) DyyinRELeaseV103 *lease;
+@property(nonatomic,strong) DyyinREQuietSessionV103 *roomQuiet;
 @property(nonatomic,weak) UIViewController *officialController;
 @property(nonatomic,copy) NSString *officialRoom, *officialAccount, *officialCandidate;
 @property(nonatomic) double officialCandidateAt, officialTouchAt, quietIdleAt, manualOpenUntil;
@@ -953,7 +953,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 - (BOOL)officialVisible;
 - (BOOL)roomQuietReady;
 - (void)closeRoomQuiet;
-- (void)observePage:(DyyinREModernPage *)page box:(NSString *)box;
+- (void)observePage:(DyyinREModernPageV103 *)page box:(NSString *)box;
 - (void)observeQuietResult;
 
 - (void)step:(int)direction;
@@ -970,7 +970,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 - (void)acceptDiscovery:(NSArray *)models now:(NSNumber *)now sampledAt:(double)sampledAt;
 - (BOOL)boxAvailable:(NSString *)box;
 - (BOOL)currentBox:(NSString *)box;
-- (BOOL)leaseBoxAvailable:(DyyinRELease *)lease;
+- (BOOL)leaseBoxAvailable:(DyyinRELeaseV103 *)lease;
 - (BOOL)nativeEntranceAttached;
 - (BOOL)nativeEntranceAvailable;
 - (void)entranceRemoved:(id)manager;
@@ -985,7 +985,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 - (BOOL)modernSource;
 - (BOOL)freshDiscovery;
 - (NSArray *)quietSeedModelsForBox:(NSString *)box remaining:(NSDictionary **)remaining;
-- (id)modernPanelFor:(DyyinRELease *)lease;
+- (id)modernPanelFor:(DyyinRELeaseV103 *)lease;
 - (void)driveModern;
 - (void)modernOpenedManually:(id)manager;
 
@@ -995,7 +995,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 
 @end
 
-@implementation DyyinRECoordinator
+@implementation DyyinRECoordinatorV103
 
 - (BOOL)commitToken:(DyyinREToken)token proof:(DyyinREProof)proof {
     if (!NSThread.isMainThread || !DyyinRETokenValid(&_ledger,token)) return NO;
@@ -1019,7 +1019,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     [prefs setObject:reservations forKey:key];
     return YES;
 }
-+ (instancetype)shared { static DyyinRECoordinator *c; static dispatch_once_t once; dispatch_once(&once,^{ c=[self new]; }); return c; }
++ (instancetype)shared { static DyyinRECoordinatorV103 *c; static dispatch_once_t once; dispatch_once(&once,^{ c=[self new]; }); return c; }
 - (instancetype)init {
     if (!(self=[super init])) return nil;
     _notifiedSkips=[NSMutableSet set]; _visitIDs=[NSMutableSet new]; _failureDetails=[NSMutableDictionary new];
@@ -1217,18 +1217,18 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         if (!DyyinRECan(signal,@"subscribeNext:error:completed:","@","@@@")) { [self finishList:token failed:YES]; return; }
         void (^next)(id)=[^(id value) {
             NSArray *models=DyyinREListModels(value);
-            DyyinREMain(^{ DyyinRECoordinator *c=weakSelf;
+            DyyinREMain(^{ DyyinRECoordinatorV103 *c=weakSelf;
                 if (![c acceptsListToken:token session:session room:room account:account]) return;
                 if (!models) { [c finishList:token failed:YES]; return; }
                 [c acceptDiscovery:models now:nil sampledAt:CACurrentMediaTime()]; [c finishList:token failed:NO];
             });
         } copy];
         void (^error)(id)=[^(__unused id value) { DyyinREMain(^{
-            DyyinRECoordinator *c=weakSelf;
+            DyyinRECoordinatorV103 *c=weakSelf;
             if ([c acceptsListToken:token session:session room:room account:account]) [c finishList:token failed:YES];
         }); } copy];
         dispatch_block_t completed=[^{ DyyinREMain(^{
-            DyyinRECoordinator *c=weakSelf;
+            DyyinRECoordinatorV103 *c=weakSelf;
             if ([c acceptsListToken:token session:session room:room account:account]) [c finishList:token failed:YES];
         }); } copy];
         id disposable=((id(*)(id,SEL,id,id,id))objc_msgSend)(signal,NSSelectorFromString(@"subscribeNext:error:completed:"),next,error,completed);
@@ -1337,7 +1337,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     if (!NSThread.isMainThread) { DyyinREMain(^{ [self unregisterFragment:fragment]; }); return; }
     objc_setAssociatedObject(fragment,&DyyinRERetiredKey,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [_fragments removeObject:fragment];
     id store=DyyinREModelValue(fragment,@"store"); objc_setAssociatedObject(store,&DyyinREStoreSessionKey,nil,OBJC_ASSOCIATION_RETAIN);
-    DyyinRELease *ticket=objc_getAssociatedObject(fragment,&DyyinRETicketKey); ticket.cancelled=YES;
+    DyyinRELeaseV103 *ticket=objc_getAssociatedObject(fragment,&DyyinRETicketKey); ticket.cancelled=YES;
     if (_fragment==fragment) {
         if (![self modernSource]) { [self cancel:DyyinREReasonContext]; _models=@{}; _order=@[]; [_conditionTexts removeAllObjects]; }
         _fragment=nil; [self render];
@@ -1426,11 +1426,11 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     if (_entranceTouchObserver.view==view) return;
     [_entranceTouchObserver.view removeGestureRecognizer:_entranceTouchObserver]; _entranceTouchObserver=nil;
     if (!view) return;
-    DyyinREPanelTouchObserver *observer=[DyyinREPanelTouchObserver new];
+    DyyinREPanelTouchObserverV103 *observer=[DyyinREPanelTouchObserverV103 new];
     observer.cancelsTouchesInView=NO; observer.delaysTouchesBegan=NO; observer.delaysTouchesEnded=NO;
     __weak typeof(self) weakSelf=self; __weak UIView *weakView=view;
     observer.touched=^{
-        DyyinRECoordinator *c=weakSelf;
+        DyyinRECoordinatorV103 *c=weakSelf;
         if (!c || c.callingOpen || c.entranceTouchObserver.view!=weakView || ![c nativeEntranceAttached]) return;
         id current=[c modernSource] ? c.manager : c.fragment;
         if (DyyinREModelValue(current,@"smallRedEnvelopeView")!=weakView) return;
@@ -1463,7 +1463,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 - (BOOL)boxAvailable:(NSString *)box {
     return [self currentBox:box] && [self nativeEntranceAvailable];
 }
-- (BOOL)leaseBoxAvailable:(DyyinRELease *)lease {
+- (BOOL)leaseBoxAvailable:(DyyinRELeaseV103 *)lease {
     if (![self matches:lease] || ![self currentBox:lease.box] || ![self nativeEntranceAttached]) return NO;
     if ([self nativeEntranceAvailable]) return YES;
 
@@ -1516,7 +1516,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     }
     return chosen;
 }
-- (id)modernPanelFor:(DyyinRELease *)lease {
+- (id)modernPanelFor:(DyyinRELeaseV103 *)lease {
     if (!lease.modern || ![self matches:lease] || !lease.delivered || !lease.quiet) return nil;
     UIViewController *controller=lease.quiet.controller;
     if (![lease.quiet ownsView:controller.viewIfLoaded] ||
@@ -1605,7 +1605,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         !strcmp(_ledger.entries[i].box,box.UTF8String)) return &_ledger.entries[i];
     return NULL;
 }
-- (void)observePage:(DyyinREModernPage *)page box:(NSString *)box {
+- (void)observePage:(DyyinREModernPageV103 *)page box:(NSString *)box {
     if (!box.length || !page.identified || !page.visible || !page.scan.complete || [self baseGate]) return;
     if (page.scan.conditionText.length && ![_conditionTexts[box] containsString:page.scan.conditionText])
         _conditionTexts[box]=page.scan.conditionText;
@@ -1636,10 +1636,10 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     }
     if (newlyConfirmed) { DyyinREHaptic(); [self notifyPaidParticipationForBox:box]; [self notifyProgress]; }
 }
-- (void)recordPage:(DyyinREModernPage *)page lease:(DyyinRELease *)lease {
+- (void)recordPage:(DyyinREModernPageV103 *)page lease:(DyyinRELeaseV103 *)lease {
     if ([self matches:lease]) [self observePage:page box:lease.box];
 }
-- (void)navigateResultPage:(DyyinREModernPage *)page lease:(DyyinRELease *)lease {
+- (void)navigateResultPage:(DyyinREModernPageV103 *)page lease:(DyyinRELeaseV103 *)lease {
     id pager=DyyinREModelValue(page.swiper,@"pagerView");
     if (!lease.switchedPage && page.swiper && ![DyyinREModelFlag(pager,@"tracking") boolValue] &&
         ![DyyinREModelFlag(pager,@"dragging") boolValue] && ![DyyinREModelFlag(pager,@"decelerating") boolValue] &&
@@ -1648,48 +1648,48 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         ((void(*)(id,SEL,long long))objc_msgSend)(page.swiper,NSSelectorFromString(@"setCurrentIndexWithoutAnimation:"),(long long)page.index);
     }
 }
-- (DyyinREModernPage *)readPageForLease:(DyyinRELease *)lease view:(UIView *)view knownIDs:(NSSet *)ids {
+- (DyyinREModernPageV103 *)readPageForLease:(DyyinRELeaseV103 *)lease view:(UIView *)view knownIDs:(NSSet *)ids {
     WKWebView *web=DyyinREFindWebView(view);
     if (!web) return DyyinREReadModernPage(view,lease.box,lease.room,ids,YES);
     double now=CACurrentMediaTime();
-    DyyinREWebPage *cached=lease.webPage;
+    DyyinREWebPageV103 *cached=lease.webPage;
     BOOL needsRead=!cached || cached.webView!=web || !cached.identified || !cached.complete ||
         now-lease.webPageAt>1.5 || lease.submittedAt>0;
 
     if (needsRead && !lease.webReadPending && now-lease.webReadAt>=.4 && [lease.quiet ownsView:web]) {
         lease.webReadPending=YES; lease.webReadAt=now;
-        __weak typeof(self) weakSelf=self; __weak DyyinRELease *weakLease=lease;
-        DyyinREReadWebPage(web,lease.box,lease.room,^(DyyinREWebPage *snapshot) {
-            DyyinRELease *current=weakLease; current.webReadPending=NO;
-            DyyinRECoordinator *c=weakSelf;
+        __weak typeof(self) weakSelf=self; __weak DyyinRELeaseV103 *weakLease=lease;
+        DyyinREReadWebPage(web,lease.box,lease.room,^(DyyinREWebPageV103 *snapshot) {
+            DyyinRELeaseV103 *current=weakLease; current.webReadPending=NO;
+            DyyinRECoordinatorV103 *c=weakSelf;
             if (!c || !current || c.lease!=current || ![c matches:current] ||
                 ![current.quiet ownsView:snapshot.webView]) { DyyinRECancelWebPage(snapshot); return; }
             current.webPage=snapshot; current.webPageAt=CACurrentMediaTime();
         });
     }
-    DyyinREModernPage *page=[DyyinREModernPage new]; page.countdown=NAN;
-    DyyinREWebPage *snapshot=lease.webPage;
+    DyyinREModernPageV103 *page=[DyyinREModernPageV103 new]; page.countdown=NAN;
+    DyyinREWebPageV103 *snapshot=lease.webPage;
     if (!snapshot || snapshot.webView!=web || now-lease.webPageAt>1.5 || ![snapshot.box isEqual:lease.box] ||
         ![snapshot.room isEqual:lease.room] || ![lease.quiet ownsView:web]) return page;
     page.webPage=snapshot; page.card=web; page.identified=snapshot.identified;
     page.visible=YES; page.state=DyyinREReadPageState(snapshot.text);
     if (snapshot.errorText.length) page.state=DyyinREPageError;
     BOOL untilClaim=NO; page.countdown=DyyinREPageCountdown(snapshot.text,&untilClaim); page.waitsForClaim=untilClaim;
-    DyyinREScan *scan=[DyyinREScan new]; scan.targets=[NSMutableArray new]; scan.complete=snapshot.complete;
+    DyyinREScanV103 *scan=[DyyinREScanV103 new]; scan.targets=[NSMutableArray new]; scan.complete=snapshot.complete;
     for (NSString *text in snapshot.texts) DyyinREVisibleLabel(scan,DyyinREText(text));
     DyyinREScanText(scan,snapshot.conditionText);
     if (snapshot.blocked && !scan.proof.veto) { DyyinREProof p=scan.proof; p.veto=DyyinREReasonUnknown; scan.proof=p; }
     if (snapshot.targets==1 && !snapshot.blocked) {
-        DyyinRETarget *target=[DyyinRETarget new]; target.view=web; [scan.targets addObject:target];
+        DyyinRETargetV103 *target=[DyyinRETargetV103 new]; target.view=web; [scan.targets addObject:target];
     }
     DyyinREFinalizeScan(scan); page.scan=scan; return page;
 }
-- (void)notifySubmitted:(DyyinRELease *)lease {
+- (void)notifySubmitted:(DyyinRELeaseV103 *)lease {
     if (![self matches:lease] || ![self canDiscover]) return;
     if (_visitIDs.count<DyyinRE_CAPACITY) [_visitIDs addObject:lease.box];
     [self rememberRecord:lease.box status:@"submitted" result:@{@"statusText":@"正在确认红包参与状态"}];
 }
-- (void)claimWebPage:(DyyinREModernPage *)page lease:(DyyinRELease *)lease {
+- (void)claimWebPage:(DyyinREModernPageV103 *)page lease:(DyyinRELeaseV103 *)lease {
     if ([self actionGate] || ![self matches:lease] || ![self leaseBoxAvailable:lease] || ![self authorizedBox:lease.box] ||
         page.webPage!=lease.webPage || !page.identified || !page.visible || !page.scan.complete || page.scan.failed ||
         page.webPage.blocked || page.webPage.targets!=1 || CACurrentMediaTime()-lease.webPageAt>1.5 ||
@@ -1702,9 +1702,9 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     if (![self commitToken:lease.token proof:proof]) return;
     if (proof.priceConfirmed) { lease.paidCard=page.card; lease.paidWeb=page.webPage; }
     lease.submittedAt=CACurrentMediaTime();
-    __weak typeof(self) weakSelf=self; __weak DyyinRELease *weakLease=lease;
+    __weak typeof(self) weakSelf=self; __weak DyyinRELeaseV103 *weakLease=lease;
     DyyinREClaimWebPage(page.webPage,^(BOOL delivered) {
-        DyyinRECoordinator *c=weakSelf; DyyinRELease *current=weakLease;
+        DyyinRECoordinatorV103 *c=weakSelf; DyyinRELeaseV103 *current=weakLease;
         if (!c || !current || c.lease!=current || ![c matches:current]) return;
         if (delivered) { c->_ledger.entries[current.token.index].eventSent=true; DyyinRecordHook(@"红包运行 / 网页参与事件已投递",YES); [c notifySubmitted:current]; }
         else {
@@ -1717,7 +1717,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     return _roomQuiet && !_roomQuiet.stopped && [_roomQuiet ownsView:_roomQuiet.controller.viewIfLoaded];
 }
 - (void)closeRoomQuiet {
-    DyyinREQuietSession *quiet=_roomQuiet; _roomQuiet=nil; [quiet cancel];
+    DyyinREQuietSessionV103 *quiet=_roomQuiet; _roomQuiet=nil; [quiet cancel];
 }
 - (BOOL)officialVisible {
     UIView *view=_officialController.viewIfLoaded;
@@ -1770,7 +1770,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     if ([self actionGate] || ![self modernSource]) return YES;
     NSSet *ids=[NSSet setWithArray:_models.allKeys]; UIView *view=_officialController.viewIfLoaded;
     NSString *box=DyyinREVisibleCardBox(view,ids); if (!box) return YES;
-    DyyinREModernPage *page=DyyinREReadModernPage(view,box,_room,ids,YES);
+    DyyinREModernPageV103 *page=DyyinREReadModernPage(view,box,_room,ids,YES);
     if (!page.identified || !page.visible || !page.scan.complete || page.scan.failed || DyyinREPagerBusy(page)) { _officialCandidate=nil; return YES; }
     [self observePage:page box:box];
     DyyinREEntry *entry=[self entryForBox:box];
@@ -1783,7 +1783,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     }
     NSNumber *requirement=DyyinREModelFlag(_models[box],@"rushCondition");
     if ((requirement && requirement.doubleValue!=0 && !proof.ticketFree && !proof.priceConfirmed) || DyyinREEligibility(proof)!=DyyinREReasonNone || page.scan.targets.count!=1 || page.waitsForClaim) return YES;
-    DyyinRETarget *target=page.scan.targets.firstObject; double now=CACurrentMediaTime();
+    DyyinRETargetV103 *target=page.scan.targets.firstObject; double now=CACurrentMediaTime();
     NSString *fingerprint=[NSString stringWithFormat:@"%@/%@/%@/%@",box,DyyinREModelFlag(target.lynxUI,@"signature"),DyyinREModelFlag(target.eventTarget,@"signature"),page.scan.conditionText ?: @""];
     if (![_officialCandidate isEqual:fingerprint]) { _officialCandidate=fingerprint; _officialCandidateAt=now; return YES; }
     if (now-_officialCandidateAt<.4 || now-_officialTouchAt<.7) return YES;
@@ -1794,9 +1794,9 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     _dispatchingClaim=YES; BOOL delivered=NO;
     @try {
         delivered=DyyinREActivate(target,view,nil,^BOOL {
-            DyyinRECoordinator *c=weakSelf;
+            DyyinRECoordinatorV103 *c=weakSelf;
             if (!c || c.officialController!=controller || ![c officialVisible] || [c actionGate]) return NO;
-            DyyinREModernPage *latest=DyyinREReadModernPage(view,box,c.room,ids,YES);
+            DyyinREModernPageV103 *latest=DyyinREReadModernPage(view,box,c.room,ids,YES);
             if (!latest.identified || !latest.visible || !latest.scan.complete || latest.scan.failed || DyyinREPagerBusy(latest) ||
                 latest.scan.visiblePrice!=page.scan.visiblePrice || latest.scan.targets.count!=1 || latest.scan.targets.firstObject.lynxUI!=target.lynxUI ||
                 latest.scan.targets.firstObject.eventTarget!=target.eventTarget) return NO;
@@ -1827,14 +1827,14 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     }
     if (!pending && now-_quietIdleAt>30) [self closeRoomQuiet];
 }
-- (BOOL)checkTicketForLease:(DyyinRELease *)lease view:(UIView *)view page:(DyyinREModernPage *)page {
+- (BOOL)checkTicketForLease:(DyyinRELeaseV103 *)lease view:(UIView *)view page:(DyyinREModernPageV103 *)page {
     if (!lease.paidCard || lease.confirmedTicket || !view || [self actionGate] || ![self matches:lease] ||
         !DyyinBool(@"redEnvelope.allowOneDiamond") || ![lease.quiet ownsView:view] || ![self authorizedBox:lease.box] ||
         CACurrentMediaTime()-lease.submittedAt>5 || !page.identified || !page.visible || page.card!=lease.paidCard) return NO;
     DyyinREEntry *entry=[self entryForBox:lease.box];
     if (!entry || !entry->eventSent || entry->participationConfirmed || entry->claims!=1) return NO;
     if (lease.checkingTicket) return YES;
-    DyyinRETarget *target=DyyinRETicketTarget(view);
+    DyyinRETargetV103 *target=DyyinRETicketTarget(view);
     if (target) {
         _dispatchingClaim=YES;
         @try {
@@ -1847,9 +1847,9 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     }
     if (lease.paidWeb && [lease.quiet ownsView:lease.paidWeb.webView] && [page.webPage.documentToken isEqual:lease.paidWeb.documentToken]) {
         lease.checkingTicket=YES;
-        __weak DyyinRELease *weakLease=lease;
+        __weak DyyinRELeaseV103 *weakLease=lease;
         DyyinREConfirmTicket(lease.paidWeb,^(BOOL sent) {
-            DyyinRELease *active=weakLease; active.checkingTicket=NO;
+            DyyinRELeaseV103 *active=weakLease; active.checkingTicket=NO;
             if (sent) active.confirmedTicket=YES;
         });
     }
@@ -1873,7 +1873,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         return;
     }
     if (_ledger.active>=0 && [self matches:_lease]) {
-        DyyinRELease *lease=_lease; DyyinREEntry *entry=&_ledger.entries[lease.token.index];
+        DyyinRELeaseV103 *lease=_lease; DyyinREEntry *entry=&_ledger.entries[lease.token.index];
         if (lease.quiet.stopped) {
             if (!lease.submittedAt) lease.failureDetail=@"静默容器已停止，未投递参与事件";
             [self finish:lease.submittedAt>0 ? DyyinREReasonNone : DyyinREReasonPanel retry:NO]; return;
@@ -1884,7 +1884,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         }
         if (lease.resultOnly) {
             if (now-_ledger.openedAt>DyyinRE_OPEN_TIMEOUT) { [self finish:DyyinREReasonNone retry:NO]; return; }
-            DyyinREModernPage *page=[self readPageForLease:lease view:view knownIDs:[NSSet setWithArray:_models.allKeys]];
+            DyyinREModernPageV103 *page=[self readPageForLease:lease view:view knownIDs:[NSSet setWithArray:_models.allKeys]];
             if (page.state==DyyinREPageError) { [self finish:DyyinREReasonPageError retry:NO]; return; }
         if (!page.identified) return;
             if (!page.visible) { [self navigateResultPage:page lease:lease]; return; }
@@ -1895,7 +1895,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
             return;
         }
         if (lease.submittedAt>0) {
-            DyyinREModernPage *page=[self readPageForLease:lease view:view knownIDs:_discoveredIDs];
+            DyyinREModernPageV103 *page=[self readPageForLease:lease view:view knownIDs:_discoveredIDs];
             if (![self checkTicketForLease:lease view:view page:page]) [self recordPage:page lease:lease];
             if ((DyyinREPageStateIsDecisive(page.state,page.scan.targets.count,YES) && entry->participationConfirmed) || !view.window || now-lease.submittedAt>=5.0) [self finish:DyyinREReasonNone retry:NO];
             return;
@@ -1907,7 +1907,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
             [self finish:panel ? DyyinREReasonButton : DyyinREReasonPanel retry:(panel && !lease.submittedAt && [self currentBox:lease.box] && entry->opens<DyyinRE_MAX_OPENS)]; return;
         }
         if (!panel) {  return; }
-        DyyinREModernPage *page=[self readPageForLease:lease view:view knownIDs:_discoveredIDs];
+        DyyinREModernPageV103 *page=[self readPageForLease:lease view:view knownIDs:_discoveredIDs];
         lease.failureDetail=page.issue;
 
         if (page.state==DyyinREPageError) { [self finish:DyyinREReasonPageError retry:NO]; return; }
@@ -1952,14 +1952,14 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         if (now-lease.candidateAt<0.4) return;
         DyyinREMarkInspecting(&_ledger,lease.token);
         if (page.webPage) { [self claimWebPage:page lease:lease]; return; }
-        DyyinRETarget *target=page.scan.targets.firstObject;
+        DyyinRETargetV103 *target=page.scan.targets.firstObject;
         __weak typeof(self) weakSelf=self;
         BOOL activated=NO; _dispatchingClaim=YES;
         @try { activated=DyyinREActivate(target,view,lease.quiet,^BOOL {
-            DyyinRECoordinator *c=weakSelf;
+            DyyinRECoordinatorV103 *c=weakSelf;
             if (!c || [c actionGate] || ![c matches:lease] || [c panelFor:lease]!=panel ||
                 ![c leaseBoxAvailable:lease] || ![c authorizedBox:lease.box]) return NO;
-            DyyinREModernPage *latest=DyyinREReadModernPage(view,lease.box,lease.room,c.discoveredIDs,YES);
+            DyyinREModernPageV103 *latest=DyyinREReadModernPage(view,lease.box,lease.room,c.discoveredIDs,YES);
             if (!latest.identified || !latest.visible || !latest.scan.complete || latest.scan.failed || DyyinREPageStateIsDecisive(latest.state,latest.scan.targets.count,NO) ||
                 latest.card!=page.card || latest.scan.visiblePrice!=page.scan.visiblePrice || latest.scan.targets.count!=1 || latest.scan.targets.firstObject.lynxUI!=target.lynxUI || latest.scan.targets.firstObject.eventTarget!=target.eventTarget ||
                 latest.scan.targets.firstObject.view!=target.view) return NO;
@@ -2005,7 +2005,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     }
     DyyinREToken token;
     if (resultOnly ? !DyyinREAcquireResultCheck(&_ledger,index,now,&token) : !DyyinREAcquire(&_ledger,index,now,&token)) return;
-    DyyinRELease *lease=[DyyinRELease new]; lease.modern=YES; lease.token=token; lease.resultOnly=resultOnly;
+    DyyinRELeaseV103 *lease=[DyyinRELeaseV103 new]; lease.modern=YES; lease.token=token; lease.resultOnly=resultOnly;
     lease.account=_account; lease.room=_room; lease.box=[NSString stringWithUTF8String:entry->box]; lease.manager=_manager;
     lease.managerSession=objc_getAssociatedObject(_manager,&DyyinREManagerSessionKey);
     _lease=lease; lease.delivered=YES;
@@ -2016,14 +2016,14 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         [self closeRoomQuiet];
         NSString *room=[_room copy], *account=[_account copy]; NSUInteger visit=_visitGeneration;
         __weak id manager=_manager; id sourceSession=lease.managerSession;
-        _roomQuiet=[DyyinREQuietSession beginWithHost:_host room:_room valid:^BOOL {
-            DyyinRECoordinator *c=weakSelf;
+        _roomQuiet=[DyyinREQuietSessionV103 beginWithHost:_host room:_room valid:^BOOL {
+            DyyinRECoordinatorV103 *c=weakSelf;
             return c && DyyinREAutomatic() && ![c baseGate] && c.visitGeneration==visit &&
                 [c.room isEqual:room] && [c.account isEqual:account] && c.manager==manager &&
                 sourceSession==objc_getAssociatedObject(manager,&DyyinREManagerSessionKey);
         }];
         _roomQuiet.manualValidation=^BOOL {
-            DyyinRECoordinator *c=weakSelf;
+            DyyinRECoordinatorV103 *c=weakSelf;
             return c && c.hostActive && c.appActive && c.visitGeneration==visit && DyyinREHostVisible(c.host) &&
                 DyyinLiveToolsOwnerIsCurrent(c.host,room) && [c.room isEqual:room] && [c.account isEqual:account] &&
                 [account isEqual:DyyinREID(DyyinCurrentAccountID())] && c.manager==manager &&
@@ -2064,13 +2064,13 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     DyyinREReason reason=[self baseGate];
     return reason ?: _ledger.visitPause ?: ((DyyinREAutomatic()) ? DyyinREReasonNone : DyyinREReasonDisabled);
 }
-- (BOOL)matches:(DyyinRELease *)lease {
+- (BOOL)matches:(DyyinRELeaseV103 *)lease {
     BOOL source=lease.modern ? lease.manager==_manager && [self modernSource] &&
         lease.managerSession==objc_getAssociatedObject(_manager,&DyyinREManagerSessionKey) : lease.fragment==_fragment;
     return lease && !lease.cancelled && source && [lease.account isEqual:_account] && [lease.room isEqual:_room] &&
         DyyinRETokenValid(&_ledger,lease.token);
 }
-- (id)panelFor:(DyyinRELease *)lease {
+- (id)panelFor:(DyyinRELeaseV103 *)lease {
     if (lease.modern) return [self modernPanelFor:lease];
     if (!lease.quiet || lease.quiet.stopped) return nil;
     id fragment=lease.fragment;
@@ -2372,8 +2372,8 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
             [self finish:DyyinREReasonPageError retry:NO]; return;
         }
         if (DyyinREFindWebView(panelView)) {
-            DyyinRELease *lease=_lease;
-            DyyinREModernPage *page=[self readPageForLease:lease view:panelView knownIDs:_liveIDs];
+            DyyinRELeaseV103 *lease=_lease;
+            DyyinREModernPageV103 *page=[self readPageForLease:lease view:panelView knownIDs:_liveIDs];
             if (page.state==DyyinREPageError) { [self finish:DyyinREReasonPageError retry:NO]; return; }
             if (lease.submittedAt) {
                 [self recordPage:page lease:lease];
@@ -2393,21 +2393,21 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
             DyyinREMarkInspecting(&_ledger,lease.token); [self claimWebPage:page lease:lease]; return;
         }
         DyyinREMarkInspecting(&_ledger,_lease.token);
-        DyyinREScan *scan=DyyinREScanPanel(panelView);
+        DyyinREScanV103 *scan=DyyinREScanPanel(panelView);
         if (scan.conditionText.length) _conditionTexts[_lease.box]=scan.conditionText;
         if (scan.failed) { [self finish:DyyinREReasonPageError retry:NO]; return; }
         if (!scan.complete) return;
         DyyinREReason denied=DyyinRECurrentProof(entry->proof,scan).veto;
         if (denied) { [self finish:denied retry:NO]; return; }
         if (scan.targets.count!=1) return;
-        __weak typeof(self) weakSelf=self; DyyinRELease *lease=_lease;
+        __weak typeof(self) weakSelf=self; DyyinRELeaseV103 *lease=_lease;
         BOOL activated=NO; _dispatchingClaim=YES;
         @try { activated=DyyinREActivate(scan.targets.firstObject,panelView,lease.quiet,^BOOL {
-            DyyinRECoordinator *c=weakSelf; if (!c) return NO;
+            DyyinRECoordinatorV103 *c=weakSelf; if (!c) return NO;
             DyyinREReason reason=[c actionGate]; if (reason) { [c cancel:reason]; return NO; }
             if (![c matches:lease] || [c panelFor:lease]!=panel || ![c nativeReady:c.models[lease.box]]) return NO;
 
-            DyyinREScan *latest=DyyinREScanPanel(panelView);
+            DyyinREScanV103 *latest=DyyinREScanPanel(panelView);
             if (!latest.complete || latest.failed || latest.visiblePrice!=scan.visiblePrice || latest.targets.count!=1 || latest.targets.firstObject.view!=scan.targets.firstObject.view ||
                 latest.targets.firstObject.lynxUI!=scan.targets.firstObject.lynxUI || latest.targets.firstObject.eventTarget!=scan.targets.firstObject.eventTarget ||
                 latest.targets.firstObject.control!=scan.targets.firstObject.control) return NO;
@@ -2427,7 +2427,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         _status=@"当前红包暂不支持自动参与"; return;
     }
     DyyinREEntry *entry=&_ledger.entries[index]; NSString *box=[NSString stringWithUTF8String:entry->box];
-    DyyinRELease *lease=[DyyinRELease new]; lease.account=_account; lease.room=_room; lease.box=box; lease.fragment=_fragment;
+    DyyinRELeaseV103 *lease=[DyyinRELeaseV103 new]; lease.account=_account; lease.room=_room; lease.box=box; lease.fragment=_fragment;
     _lease=lease;
     if (![self nativeReady:_models[box]]) {
 
@@ -2438,8 +2438,8 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     if ([self actionGate] || ![self noOtherPanel] || !DyyinREAcquire(&_ledger,index,CACurrentMediaTime(),&token)) return;
     lease.token=token;
      objc_setAssociatedObject(_fragment,&DyyinRETicketKey,lease,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    __weak typeof(self) weakSelf=self; __weak DyyinRELease *weakLease=lease;
-    lease.quiet=[DyyinREQuietSession beginWithHost:_host room:_room valid:^BOOL {
+    __weak typeof(self) weakSelf=self; __weak DyyinRELeaseV103 *weakLease=lease;
+    lease.quiet=[DyyinREQuietSessionV103 beginWithHost:_host room:_room valid:^BOOL {
         return weakSelf && weakLease && ![weakSelf actionGate] && [weakSelf matches:weakLease] &&
             (weakLease.resultOnly || [weakSelf authorizedBox:weakLease.box]);
     }];
@@ -2459,7 +2459,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 
     [self closeOwnedPanel]; DyyinREYieldForDetails(&_ledger,CACurrentMediaTime()); DyyinREQuietManualTakeover();
     if (_lease.modern && !_lease.cancelled) [self modernOpenedManually:_lease.manager];
-    DyyinRELease *ticket=objc_getAssociatedObject(fragment,&DyyinRETicketKey);
+    DyyinRELeaseV103 *ticket=objc_getAssociatedObject(fragment,&DyyinRETicketKey);
     objc_setAssociatedObject(fragment,&DyyinRETicketKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (ticket && ticket==_lease) {
 
@@ -2467,7 +2467,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     }
 }
 - (BOOL)allowLynx:(id)fragment {
-    DyyinRELease *ticket=objc_getAssociatedObject(fragment,&DyyinRETicketKey);
+    DyyinRELeaseV103 *ticket=objc_getAssociatedObject(fragment,&DyyinRETicketKey);
     if (!ticket || ![ticket.box isEqual:DyyinREBoxID(DyyinREModelValue(DyyinREModelValue(fragment,@"store"),@"currentShowingRedEnvelope"))]) return YES;
 
     if (!NSThread.isMainThread || [self actionGate] || ![self matches:ticket] || ticket.delivered ||
@@ -2583,11 +2583,11 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     NSArray *available=[self visibleEnvelopeIDs];
     if (!available.count) { DyyinToast(@"当前暂无有效红包，等待新的红包发放"); return; }
     if (![available containsObject:_selectedID ?: @""]) _selectedID=available.firstObject;
-    DyyinREPanel *panel=[DyyinREPanel new]; self.panel=panel;
-    __weak typeof(self) weakSelf=self; __weak DyyinREPanel *weakPanel=panel;
+    DyyinREPanelV103 *panel=[DyyinREPanelV103 new]; self.panel=panel;
+    __weak typeof(self) weakSelf=self; __weak DyyinREPanelV103 *weakPanel=panel;
     panel.step=^(int direction) { [weakSelf step:direction]; };
     panel.changed=^{
-        DyyinRECoordinator *c=weakSelf; DyyinREPanel *p=weakPanel;
+        DyyinRECoordinatorV103 *c=weakSelf; DyyinREPanelV103 *p=weakPanel;
         if (!c || !p) return;
         if (p.automatic.on && (DyyinREAnonymous() || DyyinLiveIdentityAutomaticActionsPaused())) {
             DyyinToast(@"当前隐身或游客身份下自动参与暂时暂停，原设置会在恢复账号身份后继续");
@@ -2597,7 +2597,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
         else { [c closeRoomQuiet]; [c closeOwnedPanel]; c.lease.cancelled=YES; DyyinREPauseVisit(&c->_ledger,DyyinREReasonStopped); }
         [c refresh];
     };
-    panel.closed=^{ DyyinRECoordinator *c=weakSelf; if (c.panel==weakPanel) c.panel=nil; [c render]; };
+    panel.closed=^{ DyyinRECoordinatorV103 *c=weakSelf; if (c.panel==weakPanel) c.panel=nil; [c render]; };
     panel.modalPresentationStyle=UIModalPresentationOverFullScreen; panel.modalTransitionStyle=UIModalTransitionStyleCrossDissolve;
     DyyinLiveAssistantPanelRegister(panel,_host);
     [panel loadViewIfNeeded]; [self render];
@@ -2620,7 +2620,7 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
     if (visibleIDs.count && ![visibleIDs containsObject:_selectedID ?: @""]) _selectedID=visibleIDs.firstObject;
     if (!visibleIDs.count) [_card removeFromSuperview];
     if (!_card && visibleIDs.count) {
-        _card=[[DyyinRECard alloc] initWithFrame:CGRectZero]; _card.positionKey=@"redEnvelope.entryPosition";
+        _card=[[DyyinRECardV103 alloc] initWithFrame:CGRectZero]; _card.positionKey=@"redEnvelope.entryPosition";
         _card.overlayRole=DyyinLiveOverlayRoleRedEnvelope; _card.symbol.image=DyyinMenuIcon(@"dyyin.redEnvelope");
         _card.symbol.tintColor=[DyyinAccent() resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark]];
         _card.accessibilityHint=@"点按打开红包助手，可拖动位置";
@@ -2685,15 +2685,15 @@ static IMP DyyinREOrigMount, DyyinREOrigBind, DyyinREOrigUnmount, DyyinREOrigSet
 
 void DyyinREObserveOfficialContainer(id container) {
     if (NSThread.isMainThread) {
-        @try { [[DyyinRECoordinator shared] officialContainer:container]; }
+        @try { [[DyyinRECoordinatorV103 shared] officialContainer:container]; }
         @catch (__unused NSException *e) {}
     }
 }
 
-@interface DyyinRedEnvelopeHistoryController : UITableViewController
+@interface DyyinRedEnvelopeHistoryControllerV103 : UITableViewController
 @property(nonatomic,copy) NSArray<NSDictionary *> *items;
 @end
-@implementation DyyinRedEnvelopeHistoryController
+@implementation DyyinRedEnvelopeHistoryControllerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"最近参与记录"; DyyinStyleController(self);
@@ -2705,7 +2705,7 @@ void DyyinREObserveOfficialContainer(id container) {
 - (void)viewWillAppear:(BOOL)animated { [super viewWillAppear:animated]; DyyinStyleController(self); [self reload]; }
 - (void)reload {
     NSString *account=DyyinCurrentAccountID() ?: @""; NSMutableArray *items=[NSMutableArray new];
-    for (NSDictionary *record in DyyinRERecentRecords([DyyinRECoordinator shared].records,NSDate.date.timeIntervalSince1970)) if ([record[@"account"] isEqual:account]) [items addObject:record];
+    for (NSDictionary *record in DyyinRERecentRecords([DyyinRECoordinatorV103 shared].records,NSDate.date.timeIntervalSince1970)) if ([record[@"account"] isEqual:account]) [items addObject:record];
     [items sortUsingComparator:^NSComparisonResult(NSDictionary *a, NSDictionary *b) {
         return [b[@"updated"] compare:a[@"updated"]];
     }];
@@ -2766,7 +2766,7 @@ void DyyinREObserveOfficialContainer(id container) {
     NSString *account=DyyinCurrentAccountID() ?: @"";
     __weak typeof(self) weakSelf=self; DyyinConfirm(self,@"清空最近参与记录",@"清空当前账号的红包记录。不会影响正在进行的直播间处理。",@"清空记录",YES,^{
         if (![account isEqual:DyyinCurrentAccountID() ?: @""]) { [weakSelf reload]; return; }
-        DyyinRECoordinator *coordinator=[DyyinRECoordinator shared];
+        DyyinRECoordinatorV103 *coordinator=[DyyinRECoordinatorV103 shared];
         NSIndexSet *indexes=[coordinator.records indexesOfObjectsPassingTest:^BOOL(NSDictionary *record,NSUInteger idx,BOOL *stop){ return [record[@"account"] isEqual:account]; }];
         [indexes enumerateIndexesUsingBlock:^(NSUInteger idx,BOOL *stop) {
             NSDictionary *record=coordinator.records[idx];
@@ -2779,58 +2779,58 @@ void DyyinREObserveOfficialContainer(id container) {
 
 static void DyyinREAppear(id object, SEL selector, BOOL animated) {
     ((void(*)(id,SEL,BOOL))DyyinREOrigAppear)(object,selector,animated);
-    DyyinREMain(^{ [[DyyinRECoordinator shared] enter:object]; });
+    DyyinREMain(^{ [[DyyinRECoordinatorV103 shared] enter:object]; });
 }
 static void DyyinREEnter(id object, SEL selector, id room) {
     ((void(*)(id,SEL,id))DyyinREOrigEnter)(object,selector,room);
-    DyyinREMain(^{ [[DyyinRECoordinator shared] enter:object]; });
+    DyyinREMain(^{ [[DyyinRECoordinatorV103 shared] enter:object]; });
 }
 static IMP DyyinREOrigClosed;
 static void DyyinREClosed(id object,SEL selector,id room,unsigned long long type) {
-    [[DyyinRECoordinator shared] leave:object];
+    [[DyyinRECoordinatorV103 shared] leave:object];
     ((void(*)(id,SEL,id,unsigned long long))DyyinREOrigClosed)(object,selector,room,type);
 }
 static void DyyinRELeave(id object, SEL selector) {
-    DyyinREMain(^{ [[DyyinRECoordinator shared] leave:object]; });
+    DyyinREMain(^{ [[DyyinRECoordinatorV103 shared] leave:object]; });
     ((void(*)(id,SEL))DyyinREOrigLeave)(object,selector);
 }
 static void DyyinREResign(id object, SEL selector, id room) {
-    DyyinREMain(^{ [[DyyinRECoordinator shared] suspend:object]; });
+    DyyinREMain(^{ [[DyyinRECoordinatorV103 shared] suspend:object]; });
     ((void(*)(id,SEL,id))DyyinREOrigResign)(object,selector,room);
 }
 static void DyyinREActive(id object, SEL selector, id room) {
     ((void(*)(id,SEL,id))DyyinREOrigActive)(object,selector,room);
-    DyyinREMain(^{ [[DyyinRECoordinator shared] enter:object]; });
+    DyyinREMain(^{ [[DyyinRECoordinatorV103 shared] enter:object]; });
 }
 static void DyyinREMount(id object, SEL selector) {
     objc_setAssociatedObject(object,&DyyinREAccountKey,DyyinCurrentAccountID() ?: @"",OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(object,&DyyinREMountKey,@(CACurrentMediaTime()),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    ((void(*)(id,SEL))DyyinREOrigMount)(object,selector); [[DyyinRECoordinator shared] registerFragment:object];
+    ((void(*)(id,SEL))DyyinREOrigMount)(object,selector); [[DyyinRECoordinatorV103 shared] registerFragment:object];
 }
 static void DyyinREBindFragment(id object, SEL selector) {
-    ((void(*)(id,SEL))DyyinREOrigBind)(object,selector); [[DyyinRECoordinator shared] registerFragment:object];
+    ((void(*)(id,SEL))DyyinREOrigBind)(object,selector); [[DyyinRECoordinatorV103 shared] registerFragment:object];
 }
 static void DyyinREUnmount(id object, SEL selector) {
-    [[DyyinRECoordinator shared] unregisterFragment:object]; ((void(*)(id,SEL))DyyinREOrigUnmount)(object,selector);
+    [[DyyinRECoordinatorV103 shared] unregisterFragment:object]; ((void(*)(id,SEL))DyyinREOrigUnmount)(object,selector);
 }
 static void DyyinRESetStore(id object, SEL selector, id store) {
-    ((void(*)(id,SEL,id))DyyinREOrigSetStore)(object,selector,store); [[DyyinRECoordinator shared] registerFragment:object];
+    ((void(*)(id,SEL,id))DyyinREOrigSetStore)(object,selector,store); [[DyyinRECoordinatorV103 shared] registerFragment:object];
 }
 static void DyyinREShow(id object, SEL selector, id box) {
-    DyyinRECoordinator *c=[DyyinRECoordinator shared]; [c registerFragment:object];
+    DyyinRECoordinatorV103 *c=[DyyinRECoordinatorV103 shared]; [c registerFragment:object];
     if (c.callingOpen || !NSThread.isMainThread) { ((void(*)(id,SEL,id))DyyinREOrigShow)(object,selector,box); return; }
     [c manualOpen:object];
     DyyinREQuietPerformManual(^{ ((void(*)(id,SEL,id))DyyinREOrigShow)(object,selector,box); });
 }
 static void DyyinREShowDefault(id object, SEL selector) {
-    DyyinRECoordinator *c=[DyyinRECoordinator shared];
+    DyyinRECoordinatorV103 *c=[DyyinRECoordinatorV103 shared];
     if (c.callingOpen || !NSThread.isMainThread) { ((void(*)(id,SEL))DyyinREOrigShowDefault)(object,selector); return; }
     [c manualOpen:object];
     DyyinREQuietPerformManual(^{ ((void(*)(id,SEL))DyyinREOrigShowDefault)(object,selector); });
 }
 static void DyyinRELynx(id object, SEL selector, id url) {
-    [[DyyinRECoordinator shared] registerFragment:object];
-    if (![[DyyinRECoordinator shared] allowLynx:object]) return;
+    [[DyyinRECoordinatorV103 shared] registerFragment:object];
+    if (![[DyyinRECoordinatorV103 shared] allowLynx:object]) return;
     id previous=DyyinREOpeningFragment;
     if (NSThread.isMainThread) DyyinREOpeningFragment=object;
     @try { ((void(*)(id,SEL,id))DyyinREOrigLynx)(object,selector,url); }
@@ -2840,51 +2840,51 @@ static IMP DyyinREOrigHybrid;
 static id DyyinREOpenHybrid(id object,SEL selector,id schema,id params,id props,id completion) {
     id container=((id(*)(id,SEL,id,id,id,id))DyyinREOrigHybrid)(object,selector,schema,params,props,completion);
     if (NSThread.isMainThread && DyyinREOpeningFragment && container) {
-        DyyinRELease *ticket=objc_getAssociatedObject(DyyinREOpeningFragment,&DyyinRETicketKey);
+        DyyinRELeaseV103 *ticket=objc_getAssociatedObject(DyyinREOpeningFragment,&DyyinRETicketKey);
         if (ticket.delivered && !ticket.cancelled && ticket.fragment==DyyinREOpeningFragment &&
-            [[DyyinRECoordinator shared] matches:ticket]) ticket.container=container;
+            [[DyyinRECoordinatorV103 shared] matches:ticket]) ticket.container=container;
     }
     return container;
 }
 static IMP DyyinREOrigRoomBind, DyyinREOrigRemoteReady;
 static void DyyinRERoomBind(id object,SEL selector,id room,id context,id track) {
     ((void(*)(id,SEL,id,id,id))DyyinREOrigRoomBind)(object,selector,room,context,track);
-    [[DyyinRECoordinator shared] registerFragment:object];
+    [[DyyinRECoordinatorV103 shared] registerFragment:object];
 }
 static void DyyinRERemoteReady(id object,SEL selector,id room) {
     ((void(*)(id,SEL,id))DyyinREOrigRemoteReady)(object,selector,room);
-    [[DyyinRECoordinator shared] registerFragment:object];
+    [[DyyinRECoordinatorV103 shared] registerFragment:object];
 }
 static IMP DyyinREOrigLynxParams, DyyinREOrigResultArray;
 static IMP DyyinREOrigStoreMount, DyyinREOrigStoreRoom, DyyinREOrigStoreQueue, DyyinREOrigFetch, DyyinREOrigFetchAPI, DyyinREOrigLayout;
 static id DyyinRELynxParams(id object,SEL selector,id models,BOOL result) {
     id params=((id(*)(id,SEL,id,BOOL))DyyinREOrigLynxParams)(object,selector,models,result);
-    [[DyyinRECoordinator shared] registerFragment:object];
+    [[DyyinRECoordinatorV103 shared] registerFragment:object];
     id store=DyyinREModelValue(object,@"store");
-    [[DyyinRECoordinator shared] receiveList:models store:store room:DyyinREFragmentRoom(object) account:objc_getAssociatedObject(object,&DyyinREAccountKey) session:objc_getAssociatedObject(store,&DyyinREStoreSessionKey)];
+    [[DyyinRECoordinatorV103 shared] receiveList:models store:store room:DyyinREFragmentRoom(object) account:objc_getAssociatedObject(object,&DyyinREAccountKey) session:objc_getAssociatedObject(store,&DyyinREStoreSessionKey)];
     return params;
 }
 static void DyyinREResultArray(id object,SEL selector,id result) {
     ((void(*)(id,SEL,id))DyyinREOrigResultArray)(object,selector,result);
-    [[DyyinRECoordinator shared] registerStore:object];
+    [[DyyinRECoordinatorV103 shared] registerStore:object];
 }
 static void DyyinREStoreMount(id object,SEL selector) {
     objc_setAssociatedObject(object,&DyyinREStoreSessionKey,[NSObject new],OBJC_ASSOCIATION_RETAIN);
     objc_setAssociatedObject(object,&DyyinREListKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(object,&DyyinREFetchKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     ((void(*)(id,SEL))DyyinREOrigStoreMount)(object,selector);
-    [[DyyinRECoordinator shared] registerStore:object];
+    [[DyyinRECoordinatorV103 shared] registerStore:object];
 }
 static void DyyinREStoreRoom(id object,SEL selector,id room) {
     ((void(*)(id,SEL,id))DyyinREOrigStoreRoom)(object,selector,room);
-    [[DyyinRECoordinator shared] registerStore:object];
+    [[DyyinRECoordinatorV103 shared] registerStore:object];
 }
 static void DyyinREStoreQueue(id object,SEL selector,id queue) {
     ((void(*)(id,SEL,id))DyyinREOrigStoreQueue)(object,selector,queue);
-    [[DyyinRECoordinator shared] registerStore:object];
+    [[DyyinRECoordinatorV103 shared] registerStore:object];
 }
 static void DyyinREFetch(id object,SEL selector) {
-    [[DyyinRECoordinator shared] registerStore:object];
+    [[DyyinRECoordinatorV103 shared] registerStore:object];
     objc_setAssociatedObject(object,&DyyinREFetchKey,@YES,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     void *previous=DyyinREFetchStore; DyyinREFetchStore=(__bridge void *)object;
     @try { ((void(*)(id,SEL))DyyinREOrigFetch)(object,selector); }
@@ -2901,7 +2901,7 @@ static id DyyinREFetchAPI(id object,SEL selector,id room) {
 
     @try {
         id observed=((id(*)(id,SEL,id))objc_msgSend)(signal,NSSelectorFromString(@"doNext:"),^(id models) {
-            [[DyyinRECoordinator shared] receiveList:models store:weakStore room:roomID account:account session:session];
+            [[DyyinRECoordinatorV103 shared] receiveList:models store:weakStore room:roomID account:account session:session];
         });
         return observed ?: signal;
     } @catch (__unused NSException *e) { return signal; }
@@ -2909,11 +2909,11 @@ static id DyyinREFetchAPI(id object,SEL selector,id room) {
 static void DyyinRELayout(id object,SEL selector) {
     ((void(*)(id,SEL))DyyinREOrigLayout)(object,selector);
     if (![objc_getAssociatedObject(object,&DyyinREHostInactiveKey) boolValue] && DyyinREHostVisible(object))
-        DyyinREMain(^{ [[DyyinRECoordinator shared] enter:object]; });
+        DyyinREMain(^{ [[DyyinRECoordinatorV103 shared] enter:object]; });
 }
 static IMP DyyinREOrigTouchEvent;
 static BOOL DyyinREObserveTouchEvent(id emitter, SEL cmd, id event) {
-    DyyinRECoordinator *c=NSThread.isMainThread ? [DyyinRECoordinator shared] : nil;
+    DyyinRECoordinatorV103 *c=NSThread.isMainThread ? [DyyinRECoordinatorV103 shared] : nil;
     if (c && DyyinBool(@"redEnvelope.enabled")) {
         @try { [c officialTouch:event]; } @catch (__unused NSException *error) {}
     }
@@ -2921,7 +2921,7 @@ static BOOL DyyinREObserveTouchEvent(id emitter, SEL cmd, id event) {
 }
 static IMP DyyinREOrigEntranceTap;
 static void DyyinREEntranceTap(id object,SEL selector) {
-    DyyinRECoordinator *c=[DyyinRECoordinator shared];
+    DyyinRECoordinatorV103 *c=[DyyinRECoordinatorV103 shared];
     id owner=[c modernSource] ? c.manager : c.fragment;
     if (!NSThread.isMainThread || c.callingOpen || DyyinREModelValue(owner,@"smallRedEnvelopeView")!=object ||
         ![c nativeEntranceAttached]) { ((void(*)(id,SEL))DyyinREOrigEntranceTap)(object,selector); return; }
@@ -2932,24 +2932,24 @@ static IMP DyyinREOrigManagerCreate, DyyinREOrigManagerReady, DyyinREOrigManager
 static void DyyinREManagerMessage(id object,SEL selector,id message) {
     ((void(*)(id,SEL,id))DyyinREOrigManagerMessage)(object,selector,message);
     Class cls=NSClassFromString(@"HTSLiveLuckyBoxMessage");
-    if (cls && [message isKindOfClass:cls]) [[DyyinRECoordinator shared] nativeBoxChanged:object];
+    if (cls && [message isKindOfClass:cls]) [[DyyinRECoordinatorV103 shared] nativeBoxChanged:object];
 }
 static void DyyinREManagerCreate(id object,SEL selector,id data,id animation,BOOL show) {
     ((void(*)(id,SEL,id,id,BOOL))DyyinREOrigManagerCreate)(object,selector,data,animation,show);
-    [[DyyinRECoordinator shared] nativeBoxChanged:object];
+    [[DyyinRECoordinatorV103 shared] nativeBoxChanged:object];
 }
 static void DyyinREManagerReady(id object,SEL selector) {
     ((void(*)(id,SEL))DyyinREOrigManagerReady)(object,selector);
-    [[DyyinRECoordinator shared] nativeBoxChanged:object];
+    [[DyyinRECoordinatorV103 shared] nativeBoxChanged:object];
 }
 static IMP DyyinREOrigManagerOpen, DyyinREOrigManagerRemove;
 static void DyyinREManagerRemove(id object,SEL selector) {
     BOOL existed=DyyinREModelValue(object,@"smallRedEnvelopeView")!=nil;
     ((void(*)(id,SEL))DyyinREOrigManagerRemove)(object,selector);
-    if (existed && !DyyinREModelValue(object,@"smallRedEnvelopeView")) [[DyyinRECoordinator shared] entranceRemoved:object];
+    if (existed && !DyyinREModelValue(object,@"smallRedEnvelopeView")) [[DyyinRECoordinatorV103 shared] entranceRemoved:object];
 }
 static void DyyinREManagerOpen(id object,SEL selector) {
-    DyyinRECoordinator *c=[DyyinRECoordinator shared];
+    DyyinRECoordinatorV103 *c=[DyyinRECoordinatorV103 shared];
     if (c.callingOpen || !NSThread.isMainThread) { ((void(*)(id,SEL))DyyinREOrigManagerOpen)(object,selector); return; }
     [c modernOpenedManually:object];
     DyyinREQuietPerformManual(^{ ((void(*)(id,SEL))DyyinREOrigManagerOpen)(object,selector); });
@@ -2957,14 +2957,14 @@ static void DyyinREManagerOpen(id object,SEL selector) {
 static IMP DyyinREOrigManagerBind, DyyinREOrigManagerRoom, DyyinREOrigManagerSubscribe, DyyinREOrigBackend;
 static void DyyinREManagerBind(id object, SEL selector) {
     ((void(*)(id,SEL))DyyinREOrigManagerBind)(object,selector);
-    [[DyyinRECoordinator shared] registerManager:object reset:YES];
+    [[DyyinRECoordinatorV103 shared] registerManager:object reset:YES];
 }
 static void DyyinREManagerRoom(id object, SEL selector, id room) {
     ((void(*)(id,SEL,id))DyyinREOrigManagerRoom)(object,selector,room);
-    [[DyyinRECoordinator shared] registerManager:object reset:NO];
+    [[DyyinRECoordinatorV103 shared] registerManager:object reset:NO];
 }
 static void DyyinREManagerSubscribe(id object, SEL selector) {
-    [[DyyinRECoordinator shared] registerManager:object reset:NO];
+    [[DyyinRECoordinatorV103 shared] registerManager:object reset:NO];
     void *previous=DyyinREBackendManager; DyyinREBackendManager=(__bridge void *)object;
     @try { ((void(*)(id,SEL))DyyinREOrigManagerSubscribe)(object,selector); }
     @finally { DyyinREBackendManager=previous; }
@@ -2981,7 +2981,7 @@ static void DyyinREBackend(id object, SEL selector, DyyinREBackendFinish complet
     BOOL wasGuest=DyyinLiveIdentityGuestForRoom(room);
     DyyinREBackendFinish observed=[^(BOOL success,id response,id bizResponse,long long now,double nativeTimeInterval) {
         if (nativeFinish) nativeFinish(success,response,bizResponse,now,nativeTimeInterval);
-        if (success && !wasGuest) [[DyyinRECoordinator shared] receiveBackend:response manager:weakManager room:room account:account session:session now:now];
+        if (success && !wasGuest) [[DyyinRECoordinatorV103 shared] receiveBackend:response manager:weakManager room:room account:account session:session now:now];
     } copy];
     ((void(*)(id,SEL,DyyinREBackendFinish))DyyinREOrigBackend)(object,selector,observed);
 }
@@ -3050,16 +3050,16 @@ void DyyinInstallRedEnvelopeHooks(void) {
             BOOL ok=DyyinRESignature(router,selector,"@","@@@@") && DyyinHook(router,selector,(IMP)DyyinREOpenHybrid,&DyyinREOrigHybrid);
             DyyinRecordHook(@"红包 / 官方面板容器",ok);
         }
-        DyyinRECoordinator *c=[DyyinRECoordinator shared]; if (!c.host) [c discoverHost]; [c refresh];
+        DyyinRECoordinatorV103 *c=[DyyinRECoordinatorV103 shared]; if (!c.host) [c discoverHost]; [c refresh];
     });
 }
 void DyyinRefreshRedEnvelopes(void) {
     atomic_store(&DyyinREStopped,false);
-    DyyinREMain(^{ DyyinRECoordinator *c=[DyyinRECoordinator shared]; if (!c.host) [c discoverHost]; [c refresh]; });
+    DyyinREMain(^{ DyyinRECoordinatorV103 *c=[DyyinRECoordinatorV103 shared]; if (!c.host) [c discoverHost]; [c refresh]; });
 }
 void DyyinStopRedEnvelopes(void) {
     atomic_store(&DyyinREStopped,true);
-    DyyinREMain(^{ DyyinRECoordinator *c=[DyyinRECoordinator shared];
+    DyyinREMain(^{ DyyinRECoordinatorV103 *c=[DyyinRECoordinatorV103 shared];
         [c cancel:DyyinREAnonymous() ? DyyinREReasonAnonymous : DyyinREReasonStopped]; [c refresh]; });
 }
 NSString *DyyinRedEnvelopeStatusSummary(void) {
@@ -3070,11 +3070,11 @@ NSString *DyyinRedEnvelopeStatusSummary(void) {
         else if (DyyinLiveIdentityBlocksAutomation()) status=DyyinREReasonText(DyyinREReasonIdentity);
         else if (atomic_load(&DyyinREStopped)) status=DyyinREReasonText(DyyinREReasonStopped);
         else if (!DyyinBool(@"redEnvelope.enabled")) status=@"未开启";
-        else status=[DyyinRECoordinator shared].status;
+        else status=[DyyinRECoordinatorV103 shared].status;
     };
     if (NSThread.isMainThread) read(); else dispatch_sync(dispatch_get_main_queue(),read);
     return status ?: @"等待进入直播间";
 }
 void DyyinPresentRedEnvelopeHistory(UIViewController *source) {
-    DyyinREMain(^{ DyyinPresentController(source,[DyyinRedEnvelopeHistoryController new]); });
+    DyyinREMain(^{ DyyinPresentController(source,[DyyinRedEnvelopeHistoryControllerV103 new]); });
 }

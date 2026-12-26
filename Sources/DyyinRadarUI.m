@@ -106,19 +106,19 @@ void DyyinRadarOpenVideo(UIViewController *presenter, NSString *videoID) {
     open();
 }
 // 在插件的导航栈内共用一份外观快照。
-@interface DyyinRadarNavigationState : NSObject
+@interface DyyinRadarNavigationStateV103 : NSObject
 @property(nonatomic) BOOL hidden;
 @property(nonatomic, strong) UIColor *tint;
 @end
-@implementation DyyinRadarNavigationState
+@implementation DyyinRadarNavigationStateV103
 @end
-@interface DyyinRadarTableController ()
-@property(nonatomic, strong) DyyinRadarNavigationState *navigationState;
+@interface DyyinRadarTableControllerV103 ()
+@property(nonatomic, strong) DyyinRadarNavigationStateV103 *navigationState;
 @property(nonatomic) CGPoint savedOffset;
 @property(nonatomic) BOOL restoresOffset;
 @property(nonatomic) BOOL hasAppeared;
 @end
-@implementation DyyinRadarTableController
+@implementation DyyinRadarTableControllerV103
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) self.hidesBottomBarWhenPushed = YES;
     return self;
@@ -128,12 +128,12 @@ void DyyinRadarOpenVideo(UIViewController *presenter, NSString *videoID) {
     if (!nav) return;
     if (!self.navigationState) {
         for (UIViewController *page in nav.viewControllers) {
-            if ([page isKindOfClass:DyyinRadarTableController.class] && ((DyyinRadarTableController *)page).navigationState) {
-                self.navigationState = ((DyyinRadarTableController *)page).navigationState; break;
+            if ([page isKindOfClass:DyyinRadarTableControllerV103.class] && ((DyyinRadarTableControllerV103 *)page).navigationState) {
+                self.navigationState = ((DyyinRadarTableControllerV103 *)page).navigationState; break;
             }
         }
         if (!self.navigationState) {
-            self.navigationState = [DyyinRadarNavigationState new];
+            self.navigationState = [DyyinRadarNavigationStateV103 new];
             self.navigationState.hidden = nav.navigationBarHidden; self.navigationState.tint = nav.navigationBar.tintColor;
         }
     }
@@ -165,12 +165,12 @@ void DyyinRadarOpenVideo(UIViewController *presenter, NSString *videoID) {
     [self updateTheme];
 }
 - (void)viewWillAppear:(BOOL)animated {
-    [super viewWillAppear:animated]; [DyyinRadarMonitor.shared synchronizeAccount];
+    [super viewWillAppear:animated]; [DyyinRadarMonitorV103.shared synchronizeAccount];
     [self updateTheme]; [self applyNavigation:animated]; [self refresh];
     if (self.restoresOffset) [self restoreTableOffset:self.savedOffset];
 }
 - (void)accountScopeChanged {
-    [DyyinRadarMonitor.shared synchronizeAccount]; [self refresh];
+    [DyyinRadarMonitorV103.shared synchronizeAccount]; [self refresh];
 }
 - (void)viewDidAppear:(BOOL)animated {
     [super viewDidAppear:animated]; self.hasAppeared = YES; [self applyNavigation:NO];
@@ -180,8 +180,8 @@ void DyyinRadarOpenVideo(UIViewController *presenter, NSString *videoID) {
     self.savedOffset = self.tableView.contentOffset; self.restoresOffset = YES;
     [super viewWillDisappear:animated];
     UIViewController *to = [self.transitionCoordinator viewControllerForKey:UITransitionContextToViewControllerKey];
-    BOOL leaving = (to && ![to isKindOfClass:DyyinRadarTableController.class]) ||
-        (self.isMovingFromParentViewController && ![self.navigationController.topViewController isKindOfClass:DyyinRadarTableController.class]);
+    BOOL leaving = (to && ![to isKindOfClass:DyyinRadarTableControllerV103.class]) ||
+        (self.isMovingFromParentViewController && ![self.navigationController.topViewController isKindOfClass:DyyinRadarTableControllerV103.class]);
     if (leaving) {
         [self restoreNavigation:animated];
         __weak typeof(self) weakSelf = self;
@@ -223,13 +223,13 @@ void DyyinRadarOpenVideo(UIViewController *presenter, NSString *videoID) {
     }
 }
 - (BOOL)checkAccount:(NSString *)account {
-    [DyyinRadarMonitor.shared synchronizeAccount];
-    if ([account isEqual:DyyinRadarStore.shared.accountID] && account.length) return YES;
+    [DyyinRadarMonitorV103.shared synchronizeAccount];
+    if ([account isEqual:DyyinRadarStoreV103.shared.accountID] && account.length) return YES;
     DyyinRadarMessage(self, @"账号已切换", @"已停止本次操作，请返回重新打开页面。"); return NO;
 }
 - (void)dealloc { [NSNotificationCenter.defaultCenter removeObserver:self]; }
 @end
 void DyyinRadarOpenSettings(UIViewController *source) {
-    [DyyinRadarMonitor.shared synchronizeAccount];
-    DyyinPresentController(source, [DyyinRadarSettingsController new]);
+    [DyyinRadarMonitorV103.shared synchronizeAccount];
+    DyyinPresentController(source, [DyyinRadarSettingsControllerV103 new]);
 }

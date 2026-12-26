@@ -28,7 +28,7 @@ static UIImage *DyyinDecodePreview(NSData *data) {
     return frames.count > 1 ? [UIImage animatedImageWithImages:frames duration:MAX(.1, duration)] : frames.firstObject;
 }
 
-@interface DyyinPreviewLoader : NSObject <NSURLSessionDataDelegate>
+@interface DyyinPreviewLoaderV103 : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic, strong) NSURLSession *session;
 @property(nonatomic, strong) NSURLSessionDataTask *task;
 @property(nonatomic, strong) NSMutableData *data;
@@ -36,7 +36,7 @@ static UIImage *DyyinDecodePreview(NSData *data) {
 - (void)load:(NSURL *)url completion:(void (^)(UIImage *))completion;
 - (void)cancel;
 @end
-@implementation DyyinPreviewLoader
+@implementation DyyinPreviewLoaderV103
 - (void)load:(NSURL *)url completion:(void (^)(UIImage *))completion {
     self.completion = completion; self.data = [NSMutableData data];
     if (url.isFileURL) {
@@ -67,7 +67,7 @@ static UIImage *DyyinDecodePreview(NSData *data) {
 }
 @end
 
-@interface DyyinRecallMediaView ()
+@interface DyyinRecallMediaViewV103 ()
 @property(nonatomic, strong) UIImageView *preview;
 @property(nonatomic, strong) UIImageView *placeholder;
 @property(nonatomic, strong) UILabel *titleLabel;
@@ -80,7 +80,7 @@ static UIImage *DyyinDecodePreview(NSData *data) {
 @property(nonatomic, strong) NSLayoutConstraint *previewHeight;
 @property(nonatomic, strong) NSLayoutConstraint *previewWidth;
 @property(nonatomic, strong) UIActivityIndicatorView *spinner;
-@property(nonatomic, strong) DyyinPreviewLoader *loader;
+@property(nonatomic, strong) DyyinPreviewLoaderV103 *loader;
 @property(nonatomic, copy) NSDictionary *record;
 @property(nonatomic, copy) NSDictionary *selectedMedia;
 @property(nonatomic) BOOL originalAvailable;
@@ -90,7 +90,7 @@ static UIImage *DyyinDecodePreview(NSData *data) {
 @property(nonatomic) BOOL messageFallback;
 @property(nonatomic, strong) AVAssetImageGenerator *videoPreview;
 @end
-@implementation DyyinRecallMediaView
+@implementation DyyinRecallMediaViewV103
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         self.backgroundColor = DyyinCardBackground(); self.layer.cornerRadius = 16; self.layer.cornerCurve = kCACornerCurveContinuous; self.clipsToBounds = YES;
@@ -215,7 +215,7 @@ static UIImage *DyyinDecodePreview(NSData *data) {
     if (cached) { self.preview.image = cached; self.placeholder.hidden = YES; [self.spinner stopAnimating]; self.statusLabel.text = self.originalAvailable ? @"保留分享时的信息" : @"已加载预览"; return; }
     [self.spinner startAnimating]; self.placeholder.hidden = YES;
     self.statusLabel.text = self.originalAvailable ? @"正在加载封面…" : @"正在加载预览…";
-    self.loader = [DyyinPreviewLoader new]; __weak typeof(self) weakSelf = self;
+    self.loader = [DyyinPreviewLoaderV103 new]; __weak typeof(self) weakSelf = self;
     [self.loader load:url completion:^(UIImage *loaded) {
         typeof(self) self = weakSelf; if (!self || self.generation != generation || ![self.record[@"account"] isEqual:DyyinCurrentAccountID()]) return;
         if (!loaded) { [self loadPreviewAtIndex:index + 1 generation:generation]; return; }
@@ -235,13 +235,13 @@ static UIImage *DyyinDecodePreview(NSData *data) {
 @end
 
 // 封面回退不修改宿主模型或播放器。
-@interface DyyinRecallCoverView ()
-@property(nonatomic, strong) DyyinPreviewLoader *loader;
+@interface DyyinRecallCoverViewV103 ()
+@property(nonatomic, strong) DyyinPreviewLoaderV103 *loader;
 @property(nonatomic, copy) NSArray *candidates;
 @property(nonatomic, copy) NSString *recordKey;
 @property(nonatomic) NSUInteger generation;
 @end
-@implementation DyyinRecallCoverView
+@implementation DyyinRecallCoverViewV103
 - (void)dealloc { [self.loader cancel]; }
 - (void)cancel { [self.loader cancel]; self.loader = nil; self.generation++; self.recordKey = nil; self.candidates = nil; self.image = nil; }
 - (void)configureRecord:(NSDictionary *)record {
@@ -260,7 +260,7 @@ static UIImage *DyyinDecodePreview(NSData *data) {
     }
     if (!url && ![candidate[@"encrypted"] boolValue]) { NSURL *remote = [NSURL URLWithString:candidate[@"remoteURL"] ?: @""]; if ([@[@"https", @"http"] containsObject:remote.scheme.lowercaseString] && remote.host.length) url = remote; }
     if (!url) { [self loadCandidate:index + 1 generation:generation]; return; }
-    self.loader = [DyyinPreviewLoader new]; __weak typeof(self) weakSelf = self;
+    self.loader = [DyyinPreviewLoaderV103 new]; __weak typeof(self) weakSelf = self;
     [self.loader load:url completion:^(UIImage *image) {
         typeof(self) self = weakSelf; if (!self || self.generation != generation || !self.superview) return;
         if (image) self.image = image; else [self loadCandidate:index + 1 generation:generation];

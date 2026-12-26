@@ -7,7 +7,7 @@ typedef BOOL (^DyyinRadarIsCurrent)(void);
 // 在主线程启动；返回的取消只作用于本次操作（绝非宿主共享服务）。
 typedef dispatch_block_t _Nullable (^DyyinRadarStartOperation)(DyyinRadarReply reply, DyyinRadarIsCurrent isCurrent);
 NSString *DyyinRadarCurrentAccount(void);
-@interface DyyinRadarNetwork : NSObject
+@interface DyyinRadarNetworkV103 : NSObject
 + (instancetype)shared;
 - (void)get:(NSString *)url parameters:(NSDictionary *)parameters owner:(NSString *)owner completion:(DyyinRadarReply)completion;
 - (void)perform:(NSString *)stage owner:(NSString *)owner start:(DyyinRadarStartOperation)start completion:(DyyinRadarReply)completion;

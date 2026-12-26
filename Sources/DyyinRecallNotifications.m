@@ -59,11 +59,11 @@ static void DyyinOpenMessageNoticeWhenReady(NSDictionary *record, NSUInteger att
 }
 static void DyyinOpenMessageNotice(NSDictionary *record) { DyyinOpenMessageNoticeWhenReady(record, 10); }
 
-@interface DyyinNoticeDeliveryLease : NSObject
+@interface DyyinNoticeDeliveryLeaseV103 : NSObject
 @property(nonatomic) UIBackgroundTaskIdentifier identifier;
 - (void)finish;
 @end
-@implementation DyyinNoticeDeliveryLease
+@implementation DyyinNoticeDeliveryLeaseV103
 - (instancetype)init {
     if ((self = [super init])) {
         _identifier = UIBackgroundTaskInvalid;
@@ -86,14 +86,14 @@ static void DyyinOpenMessageNotice(NSDictionary *record) { DyyinOpenMessageNotic
 }
 @end
 
-@interface DyyinMessageBanner : UIControl <UIGestureRecognizerDelegate>
+@interface DyyinMessageBannerV103 : UIControl <UIGestureRecognizerDelegate>
 @property(nonatomic, copy) NSDictionary *record;
 @property(nonatomic, strong) NSURLSessionDataTask *avatarTask;
 @property(nonatomic, strong) UIImageView *portrait;
 - (instancetype)initWithRecord:(NSDictionary *)record;
 - (void)close;
 @end
-@implementation DyyinMessageBanner
+@implementation DyyinMessageBannerV103
 - (instancetype)initWithRecord:(NSDictionary *)record {
     if ((self = [super initWithFrame:CGRectZero])) {
         self.record = record; self.overrideUserInterfaceStyle = DyyinInterfaceStyle();
@@ -160,12 +160,12 @@ static void DyyinOpenMessageNotice(NSDictionary *record) { DyyinOpenMessageNotic
 }
 @end
 
-static __weak DyyinMessageBanner *DyyinVisibleMessageBanner;
+static __weak DyyinMessageBannerV103 *DyyinVisibleMessageBanner;
 static void DyyinShowMessageBanner(NSDictionary *record) {
     if (!DyyinMessageNoticeAllowed(record) || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     UIWindow *window = DyyinActiveWindow(); if (!window) return;
     [DyyinVisibleMessageBanner removeFromSuperview];
-    DyyinMessageBanner *banner = [[DyyinMessageBanner alloc] initWithRecord:record]; DyyinVisibleMessageBanner = banner;
+    DyyinMessageBannerV103 *banner = [[DyyinMessageBannerV103 alloc] initWithRecord:record]; DyyinVisibleMessageBanner = banner;
     [window addSubview:banner]; NSLayoutConstraint *width = [banner.widthAnchor constraintEqualToConstant:460]; width.priority = 750;
     [NSLayoutConstraint activateConstraints:@[width,
         [banner.centerXAnchor constraintEqualToAnchor:window.centerXAnchor],
@@ -250,7 +250,7 @@ static void DyyinHandleMessageEvent(NSDictionary *record) {
     if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) { DyyinShowMessageBanner(record); return; }
     UNUserNotificationCenter *center = UNUserNotificationCenter.currentNotificationCenter;
     DyyinInstallNotificationDelegateHooks(center.delegate);
-    DyyinNoticeDeliveryLease *lease = [DyyinNoticeDeliveryLease new];
+    DyyinNoticeDeliveryLeaseV103 *lease = [DyyinNoticeDeliveryLeaseV103 new];
     [center getNotificationSettingsWithCompletionHandler:^(UNNotificationSettings *settings) {
         if (settings.authorizationStatus != UNAuthorizationStatusAuthorized && settings.authorizationStatus != UNAuthorizationStatusProvisional && settings.authorizationStatus != UNAuthorizationStatusEphemeral) { [lease finish]; return; }
         dispatch_async(dispatch_get_main_queue(), ^{

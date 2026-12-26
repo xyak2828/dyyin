@@ -7,7 +7,7 @@
 NSNotificationName const DyyinRadarMonitorStatusChanged = @"DyyinRadar.MonitorStatusChanged";
 NSNotificationName const DyyinRadarMonitorAlert = @"DyyinRadar.MonitorAlert";
 static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
-@interface DyyinRadarMonitor ()
+@interface DyyinRadarMonitorV103 ()
 @property(nonatomic) BOOL started;
 @property(nonatomic) BOOL busy;
 @property(nonatomic) BOOL reconciling;
@@ -19,9 +19,9 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
 @property(nonatomic, strong) NSMutableDictionary<NSString *, NSNumber *> *failures;
 @property(nonatomic) NSTimeInterval lastPruned;
 @end
-@implementation DyyinRadarMonitor
+@implementation DyyinRadarMonitorV103
 + (instancetype)shared {
-    static DyyinRadarMonitor *monitor; static dispatch_once_t once;
+    static DyyinRadarMonitorV103 *monitor; static dispatch_once_t once;
     dispatch_once(&once, ^{ monitor = [self new]; }); return monitor;
 }
 - (instancetype)init {
@@ -45,50 +45,50 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
 }
 - (void)notify { [NSNotificationCenter.defaultCenter postNotificationName:DyyinRadarMonitorStatusChanged object:self]; }
 - (NSString *)status {
-    if (!DyyinRadarStore.shared.accountID.length) return @"请先登录抖音";
-    if (![DyyinRadarStore.shared.options[@"enabled"] boolValue]) return @"检测已关闭";
+    if (!DyyinRadarStoreV103.shared.accountID.length) return @"请先登录抖音";
+    if (![DyyinRadarStoreV103.shared.options[@"enabled"] boolValue]) return @"检测已关闭";
     if (!self.active) return @"后台已暂停";
-    if (!DyyinRadarStore.shared.targets.count) return @"添加一个人，开始留意新动态";
+    if (!DyyinRadarStoreV103.shared.targets.count) return @"添加一个人，开始留意新动态";
     if (self.busy) return @"正在检测…";
-    for (NSDictionary *person in DyyinRadarStore.shared.targets) if (![person[@"paused"] boolValue]) return @"仅在前台检测 · 等待下次检测";
+    for (NSDictionary *person in DyyinRadarStoreV103.shared.targets) if (![person[@"paused"] boolValue]) return @"仅在前台检测 · 等待下次检测";
     return @"所有关注对象已暂停";
 }
 - (void)cancelCycle {
     self.generation++;
     [self.cycleDeadline invalidate]; self.cycleDeadline = nil;
     [self.timer invalidate]; self.timer = nil; self.busy = NO; self.flightUID = nil;
-    [DyyinRadarNetwork.shared cancelOwner:DyyinRadarMonitorOwner];
+    [DyyinRadarNetworkV103.shared cancelOwner:DyyinRadarMonitorOwner];
 }
 - (void)synchronizeAccount {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ [self synchronizeAccount]; }); return; }
     if (self.reconciling) return;
     NSString *account = DyyinRadarCurrentAccount();
-    if ([account isEqual:DyyinRadarStore.shared.accountID]) return;
-    self.reconciling = YES; [self cancelCycle]; [DyyinRadarNetwork.shared cancelAll];
-    [DyyinRadarStore.shared activateAccount:account];
+    if ([account isEqual:DyyinRadarStoreV103.shared.accountID]) return;
+    self.reconciling = YES; [self cancelCycle]; [DyyinRadarNetworkV103.shared cancelAll];
+    [DyyinRadarStoreV103.shared activateAccount:account];
     [self.attempts removeAllObjects]; [self.failures removeAllObjects];
     self.reconciling = NO; [self notify];
 }
 - (void)becameActive {
     if (!self.active) return;
-    [self synchronizeAccount]; [DyyinRadarStore.shared prune]; [DyyinRadarStore.shared save]; [self schedule]; [self notify];
+    [self synchronizeAccount]; [DyyinRadarStoreV103.shared prune]; [DyyinRadarStoreV103.shared save]; [self schedule]; [self notify];
 }
 - (void)resignedActive {
-    [self cancelCycle]; [DyyinRadarNetwork.shared cancelAll]; [DyyinRadarStore.shared flush]; [self notify];
+    [self cancelCycle]; [DyyinRadarNetworkV103.shared cancelAll]; [DyyinRadarStoreV103.shared flush]; [self notify];
 }
 - (BOOL)enabled {
-    return self.active && DyyinRadarStore.shared.accountID.length && [DyyinRadarStore.shared.options[@"enabled"] boolValue];
+    return self.active && DyyinRadarStoreV103.shared.accountID.length && [DyyinRadarStoreV103.shared.options[@"enabled"] boolValue];
 }
 - (void)settingsChanged {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ [self settingsChanged]; }); return; }
     if (self.reconciling) return;
-    NSDictionary *target = self.flightUID ? [DyyinRadarStore.shared target:self.flightUID] : nil;
+    NSDictionary *target = self.flightUID ? [DyyinRadarStoreV103.shared target:self.flightUID] : nil;
     if (self.busy && (![self enabled] || !target || [target[@"paused"] boolValue])) [self cancelCycle];
     [self schedule]; [self notify];
 }
 - (NSTimeInterval)remainingFor:(NSDictionary *)person {
     NSString *uid = person[@"uid"];
-    double interval = DyyinRadarRetryInterval([DyyinRadarStore.shared.options[@"interval"] doubleValue], [self.failures[uid] unsignedIntValue]);
+    double interval = DyyinRadarRetryInterval([DyyinRadarStoreV103.shared.options[@"interval"] doubleValue], [self.failures[uid] unsignedIntValue]);
     NSNumber *attempt = self.attempts[uid];
     if (!attempt) {
         NSTimeInterval persisted = [person[@"lastAttempt"] doubleValue];
@@ -102,7 +102,7 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
     [self.timer invalidate]; self.timer = nil;
     if (self.busy || !self.enabled) return;
     NSTimeInterval next = DBL_MAX;
-    for (NSDictionary *person in DyyinRadarStore.shared.targets) if (![person[@"paused"] boolValue]) next = MIN(next, [self remainingFor:person]);
+    for (NSDictionary *person in DyyinRadarStoreV103.shared.targets) if (![person[@"paused"] boolValue]) next = MIN(next, [self remainingFor:person]);
     if (next == DBL_MAX) return;
     __weak typeof(self) weakSelf = self;
     self.timer = [NSTimer timerWithTimeInterval:MAX(0.2, next) repeats:NO block:^(NSTimer *timer) {
@@ -122,25 +122,25 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
     [self schedule];
 }
 - (BOOL)valid:(NSUInteger)generation uid:(NSString *)uid account:(NSString *)account {
-    NSDictionary *person = [DyyinRadarStore.shared target:uid];
+    NSDictionary *person = [DyyinRadarStoreV103.shared target:uid];
     return self.busy && [self.flightUID isEqual:uid] && generation == self.generation && self.enabled && [account isEqual:DyyinRadarCurrentAccount()] &&
-        [account isEqual:DyyinRadarStore.shared.accountID] && person && ![person[@"paused"] boolValue];
+        [account isEqual:DyyinRadarStoreV103.shared.accountID] && person && ![person[@"paused"] boolValue];
 }
 - (void)tick {
     [self synchronizeAccount];
     if (!self.enabled || self.busy) return;
     NSDictionary *person;
     double oldest = DBL_MAX;
-    for (NSDictionary *candidate in DyyinRadarStore.shared.targets) {
+    for (NSDictionary *candidate in DyyinRadarStoreV103.shared.targets) {
         if ([candidate[@"paused"] boolValue] || [self remainingFor:candidate] > 0.05) continue;
         double attempt = [self.attempts[candidate[@"uid"]] doubleValue];
         if (!person || attempt < oldest) { oldest = attempt; person = candidate; }
     }
     if (!person) { [self schedule]; return; }
-    if (NSDate.date.timeIntervalSince1970 - self.lastPruned > 60) { self.lastPruned = NSDate.date.timeIntervalSince1970; [DyyinRadarStore.shared prune]; }
+    if (NSDate.date.timeIntervalSince1970 - self.lastPruned > 60) { self.lastPruned = NSDate.date.timeIntervalSince1970; [DyyinRadarStoreV103.shared prune]; }
     self.busy = YES; self.flightUID = person[@"uid"];
     [self.timer invalidate]; self.timer = nil;
-    NSString *uid = self.flightUID, *account = DyyinRadarStore.shared.accountID;
+    NSString *uid = self.flightUID, *account = DyyinRadarStoreV103.shared.accountID;
     NSUInteger generation = ++self.generation;
 
     __weak typeof(self) weakSelf = self;
@@ -150,26 +150,26 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
         if (![monitor valid:generation uid:uid account:account]) { [monitor discard:generation]; return; }
 
         NSUInteger retired = ++monitor.generation;
-        [DyyinRadarNetwork.shared cancelOwner:DyyinRadarMonitorOwner];
+        [DyyinRadarNetworkV103.shared cancelOwner:DyyinRadarMonitorOwner];
         [monitor finish:retired uid:uid events:@[] error:DyyinRadarError(408, @"本轮检测超时，稍后自动重试。")];
     }];
     [NSRunLoop.mainRunLoop addTimer:self.cycleDeadline forMode:NSRunLoopCommonModes];
     self.attempts[uid] = @(NSProcessInfo.processInfo.systemUptime);
-    [DyyinRadarStore.shared updateTarget:uid values:@{@"lastAttempt": @(NSDate.date.timeIntervalSince1970), @"status": @"正在检测…"}];
+    [DyyinRadarStoreV103.shared updateTarget:uid values:@{@"lastAttempt": @(NSDate.date.timeIntervalSince1970), @"status": @"正在检测…"}];
     [self notify];
     if (![self valid:generation uid:uid account:account]) { [self discard:generation]; return; }
-    [DyyinRadarApi profile:person owner:DyyinRadarMonitorOwner completion:^(id profile, NSError *error) {
+    [DyyinRadarApiV103 profile:person owner:DyyinRadarMonitorOwner completion:^(id profile, NSError *error) {
         if (![self valid:generation uid:uid account:account]) { [self discard:generation]; return; }
         if (error) { [self finish:generation uid:uid events:@[] error:error]; return; }
         if (![profile isKindOfClass:NSDictionary.class] || ![profile[@"uid"] isEqual:uid]) {
             [self finish:generation uid:uid events:@[] error:DyyinRadarError(502, @"资料归属未确认，已保留上次记录。")]; return;
         }
-        NSArray *profileEvents = [DyyinRadarStore.shared applyProfile:profile forUID:uid];
-        if (profileEvents.count && self.active && [DyyinRadarStore.shared.options[@"alerts"] boolValue])
+        NSArray *profileEvents = [DyyinRadarStoreV103.shared applyProfile:profile forUID:uid];
+        if (profileEvents.count && self.active && [DyyinRadarStoreV103.shared.options[@"alerts"] boolValue])
             [NSNotificationCenter.defaultCenter postNotificationName:DyyinRadarMonitorAlert object:profileEvents];
         NSMutableArray *events = [NSMutableArray array];
         if (profile[@"likesVisible"] && ![profile[@"likesVisible"] boolValue]) {
-            [DyyinRadarStore.shared markLikesUnavailable:uid]; [self finish:generation uid:uid events:events error:nil]; return;
+            [DyyinRadarStoreV103.shared markLikesUnavailable:uid]; [self finish:generation uid:uid events:events error:nil]; return;
         }
         [self fetchLikes:profile cursor:@0 accumulated:[NSMutableArray array] pages:0 events:events generation:generation account:account];
     }];
@@ -177,19 +177,19 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
 - (void)fetchLikes:(NSDictionary *)profile cursor:(NSNumber *)cursor accumulated:(NSMutableArray *)videos
              pages:(NSUInteger)pages events:(NSMutableArray *)events generation:(NSUInteger)generation account:(NSString *)account {
     NSString *uid = profile[@"uid"];
-    [DyyinRadarApi likes:profile cursor:cursor owner:DyyinRadarMonitorOwner completion:^(id page, NSError *error) {
+    [DyyinRadarApiV103 likes:profile cursor:cursor owner:DyyinRadarMonitorOwner completion:^(id page, NSError *error) {
         if (![self valid:generation uid:uid account:account]) { [self discard:generation]; return; }
         if (error) {
-            [DyyinRadarStore.shared updateTarget:uid values:@{@"likesStatus": @"喜欢列表暂不可读，已保留上次记录"}];
+            [DyyinRadarStoreV103.shared updateTarget:uid values:@{@"likesStatus": @"喜欢列表暂不可读，已保留上次记录"}];
             [self finish:generation uid:uid events:events error:error]; return;
         }
         NSArray *items = page[@"videos"];
         if (!items.count && pages == 0 && (!profile[@"counts"][@"likes"] || [profile[@"counts"][@"likes"] longLongValue] > 0)) {
-            [DyyinRadarStore.shared markLikesUnavailable:uid]; [self finish:generation uid:uid events:events error:nil]; return;
+            [DyyinRadarStoreV103.shared markLikesUnavailable:uid]; [self finish:generation uid:uid events:events error:nil]; return;
         }
         NSMutableSet *collected = [NSMutableSet setWithArray:[videos valueForKey:@"id"]];
         for (NSDictionary *video in items) if (![collected containsObject:video[@"id"]]) { [videos addObject:video]; [collected addObject:video[@"id"]]; }
-        NSDictionary *baseline = [DyyinRadarStore.shared target:uid][@"likesBaseline"];
+        NSDictionary *baseline = [DyyinRadarStoreV103.shared target:uid][@"likesBaseline"];
         NSSet *old = [NSSet setWithArray:baseline[@"head"] ?: @[]];
         BOOL overlap = [collected intersectsSet:old];
         BOOL more = [page[@"more"] boolValue];
@@ -198,7 +198,7 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
             [self fetchLikes:profile cursor:page[@"cursor"] accumulated:videos pages:pages + 1 events:events generation:generation account:account]; return;
         }
         if (videos.count > 90) [videos removeObjectsInRange:NSMakeRange(90, videos.count - 90)];
-        [events addObjectsFromArray:[DyyinRadarStore.shared applyLikes:videos complete:!more forUID:uid]];
+        [events addObjectsFromArray:[DyyinRadarStoreV103.shared applyLikes:videos complete:!more forUID:uid]];
         [self finish:generation uid:uid events:events error:nil];
     }];
 }
@@ -216,9 +216,9 @@ static NSString *const DyyinRadarMonitorOwner = @"DyyinRadar.Monitor";
     NSString *status = error ? [NSString stringWithFormat:@"%@（稍后重试）", error.localizedDescription] : @"检测完成";
     // 退避在失败请求完成后才开始，避免超时重试死循环。
     if (error) self.attempts[uid] = @(NSProcessInfo.processInfo.systemUptime);
-    [DyyinRadarStore.shared updateTarget:uid values:@{@"status": status}];
+    [DyyinRadarStoreV103.shared updateTarget:uid values:@{@"status": status}];
     self.busy = NO; self.flightUID = nil;
-    if (events.count && self.active && [DyyinRadarStore.shared.options[@"alerts"] boolValue])
+    if (events.count && self.active && [DyyinRadarStoreV103.shared.options[@"alerts"] boolValue])
         [NSNotificationCenter.defaultCenter postNotificationName:DyyinRadarMonitorAlert object:events];
     [self schedule]; [self notify];
 }

@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinRadarModel.h"
 NS_ASSUME_NONNULL_BEGIN
-@interface DyyinRadarStore : NSObject
+@interface DyyinRadarStoreV103 : NSObject
 @property(nonatomic, readonly, copy) NSString *accountID;
 @property(nonatomic, readonly, copy) NSArray<NSDictionary *> *targets;
 @property(nonatomic, readonly, copy) NSArray<NSDictionary *> *records;

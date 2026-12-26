@@ -3,7 +3,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import "DyyinCore.h"
 
-@interface DyyinREWebPage ()
+@interface DyyinREWebPageV103 ()
 @property(nonatomic, weak, readwrite) WKWebView *webView;
 @property(nonatomic, copy, readwrite) NSString *box, *room, *text, *conditionText;
 @property(nonatomic, copy, readwrite) NSString *fingerprint, *documentToken, *reason, *errorText;
@@ -15,7 +15,7 @@
 @property(nonatomic) CFTimeInterval observedAt;
 @property(nonatomic) BOOL claimAttempted, cancelled;
 @end
-@implementation DyyinREWebPage
+@implementation DyyinREWebPageV103
 - (instancetype)init {
     if ((self=[super init])) {
         _box=@""; _room=@""; _text=@""; _conditionText=@""; _fingerprint=@"";
@@ -380,13 +380,13 @@ static BOOL DyyinREWebReady(WKWebView *web) {
 static NSString *DyyinREWebString(id value, NSUInteger limit) {
     return [value isKindOfClass:NSString.class] && [value length]<=limit ? value : nil;
 }
-void DyyinREReadWebPage(WKWebView *web, NSString *box, NSString *room, void (^completion)(DyyinREWebPage *)) {
+void DyyinREReadWebPage(WKWebView *web, NSString *box, NSString *room, void (^completion)(DyyinREWebPageV103 *)) {
     if (!completion) return;
     if (!NSThread.isMainThread) {
         NSString *boxCopy=[box copy], *roomCopy=[room copy];
         dispatch_async(dispatch_get_main_queue(),^{ DyyinREReadWebPage(web,boxCopy,roomCopy,completion); }); return;
     }
-    DyyinREWebPage *page=[DyyinREWebPage new]; page.webView=web;
+    DyyinREWebPageV103 *page=[DyyinREWebPageV103 new]; page.webView=web;
     if (!DyyinREWebID(box) || !DyyinREWebID(room) || !DyyinREWebReady(web)) { completion(page); return; }
     page.box=box; page.room=room; page.documentURL=web.URL.absoluteString ?: @"";
     page.observedAt=CACurrentMediaTime();
@@ -422,7 +422,7 @@ void DyyinREReadWebPage(WKWebView *web, NSString *box, NSString *room, void (^co
         completion(page);
     }];
 }
-void DyyinREClaimWebPage(DyyinREWebPage *page, void (^completion)(BOOL)) {
+void DyyinREClaimWebPage(DyyinREWebPageV103 *page, void (^completion)(BOOL)) {
     if (!completion) return;
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(),^{ DyyinREClaimWebPage(page,completion); }); return;
@@ -440,7 +440,7 @@ void DyyinREClaimWebPage(DyyinREWebPage *page, void (^completion)(BOOL)) {
         completion(!error && [result isKindOfClass:NSDictionary.class] && [result[@"delivered"] isEqual:@YES]);
     }];
 }
-void DyyinREConfirmTicket(DyyinREWebPage *page, void (^completion)(BOOL)) {
+void DyyinREConfirmTicket(DyyinREWebPageV103 *page, void (^completion)(BOOL)) {
     WKWebView *web=page.webView;
     if (!page.claimAttempted || page.cancelled || !DyyinREWebReady(web) || !page.binding ||
         ![page.documentURL isEqual:web.URL.absoluteString ?: @""] || !DyyinBool(@"redEnvelope.allowOneDiamond")) { completion(NO); return; }
@@ -452,7 +452,7 @@ void DyyinREConfirmTicket(DyyinREWebPage *page, void (^completion)(BOOL)) {
         completion(!error && [result isKindOfClass:NSDictionary.class] && [result[@"delivered"] isEqual:@YES]);
     }];
 }
-void DyyinRECancelWebPage(DyyinREWebPage *page) {
+void DyyinRECancelWebPage(DyyinREWebPageV103 *page) {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(),^{ DyyinRECancelWebPage(page); }); return;
     }

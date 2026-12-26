@@ -3,7 +3,7 @@
 #import "DyyinRadarUI.h"
 #import "DyyinRadarPolicy.h"
 #import "DyyinLiveFloatingButton.h"
-@interface DyyinRadarNotice : UIView
+@interface DyyinRadarNoticeV103 : UIView
 @property(nonatomic, strong) UIView *panel;
 @property(nonatomic, strong) UILabel *heading;
 @property(nonatomic, strong) UILabel *body;
@@ -20,8 +20,8 @@
 @property(nonatomic) NSTimeInterval lockedAt;
 @property(nonatomic) NSUInteger total;
 @end
-static __weak DyyinRadarNotice *DyyinRadarVisibleNotice;
-@implementation DyyinRadarNotice
+static __weak DyyinRadarNoticeV103 *DyyinRadarVisibleNotice;
+@implementation DyyinRadarNoticeV103
 - (UIButton *)button:(NSString *)title primary:(BOOL)primary action:(SEL)action {
     UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
     [button setTitle:title forState:UIControlStateNormal];
@@ -38,7 +38,7 @@ static __weak DyyinRadarNotice *DyyinRadarVisibleNotice;
     if ((self = [super initWithFrame:frame])) {
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         self.overrideUserInterfaceStyle = DyyinRadarStyle(); self.accessibilityViewIsModal = YES;
-        self.people = [NSMutableDictionary dictionary]; self.order = [NSMutableArray array]; self.account = DyyinRadarStore.shared.accountID;
+        self.people = [NSMutableDictionary dictionary]; self.order = [NSMutableArray array]; self.account = DyyinRadarStoreV103.shared.accountID;
         self.backdrop = [[UIControl alloc] initWithFrame:self.bounds]; self.backdrop.autoresizingMask = self.autoresizingMask;
         self.backdrop.backgroundColor = [UIColor colorWithWhite:0 alpha:0.38]; self.backdrop.accessibilityLabel = @"关闭动态提醒";
         [self.backdrop addTarget:self action:@selector(close) forControlEvents:UIControlEventTouchUpInside]; [self addSubview:self.backdrop];
@@ -86,7 +86,7 @@ static __weak DyyinRadarNotice *DyyinRadarVisibleNotice;
 }
 - (void)layoutSubviews { [super layoutSubviews]; DyyinApplyLiveEntryGlass(self.panel,24); }
 - (void)theme { self.overrideUserInterfaceStyle = DyyinRadarStyle(); }
-- (void)accountChanged { if (![self.account isEqual:DyyinRadarStore.shared.accountID] || ![DyyinRadarStore.shared.options[@"alerts"] boolValue]) [self forceClose]; }
+- (void)accountChanged { if (![self.account isEqual:DyyinRadarStoreV103.shared.accountID] || ![DyyinRadarStoreV103.shared.options[@"alerts"] boolValue]) [self forceClose]; }
 - (BOOL)canAct { return DyyinRadarNoticeReady(NSProcessInfo.processInfo.systemUptime, self.lockedAt); }
 - (void)setActionsEnabled:(BOOL)enabled {
     self.confirmButton.enabled = enabled; self.videoButton.enabled = enabled; self.backdrop.enabled = enabled;
@@ -114,7 +114,7 @@ static __weak DyyinRadarNotice *DyyinRadarVisibleNotice;
             summary = [@{@"person": person, @"changes": [NSMutableDictionary dictionary], @"likes": @0} mutableCopy];
             self.people[uid] = summary; [self.order addObject:uid];
         }
-        summary[@"person"] = [DyyinRadarStore.shared target:uid] ?: person; self.total++;
+        summary[@"person"] = [DyyinRadarStoreV103.shared target:uid] ?: person; self.total++;
         if ([event[@"kind"] isEqual:@"like"]) {
             summary[@"likes"] = @([summary[@"likes"] unsignedIntegerValue] + 1);
             if (!newVideoID && DyyinRadarIdentifier(event[@"video"][@"id"])) newVideoID = event[@"video"][@"id"];
@@ -157,7 +157,7 @@ static __weak DyyinRadarNotice *DyyinRadarVisibleNotice;
 - (BOOL)accessibilityPerformEscape { if (![self canAct]) return NO; [self close]; return YES; }
 - (void)close { if ([self canAct]) [self forceClose]; }
 - (void)openVideo {
-    if (![self canAct] || ![self.account isEqual:DyyinRadarStore.shared.accountID] || !DyyinRadarIdentifier(self.videoID)) return;
+    if (![self canAct] || ![self.account isEqual:DyyinRadarStoreV103.shared.accountID] || !DyyinRadarIdentifier(self.videoID)) return;
     NSString *videoID = self.videoID; UIViewController *presenter = DyyinRadarTopController(self.window.rootViewController);
     [self forceClose]; DyyinRadarOpenVideo(presenter, videoID);
 }
@@ -169,10 +169,10 @@ static __weak DyyinRadarNotice *DyyinRadarVisibleNotice;
 - (void)dealloc { [self.unlockTimer invalidate]; [NSNotificationCenter.defaultCenter removeObserver:self]; }
 @end
 void DyyinRadarShowNotice(NSArray<NSDictionary *> *events) {
-    if (!events.count || ![DyyinRadarStore.shared.options[@"alerts"] boolValue]) return;
+    if (!events.count || ![DyyinRadarStoreV103.shared.options[@"alerts"] boolValue]) return;
     UIWindow *window = DyyinRadarActiveWindow(); if (!window) return;
     if (DyyinRadarVisibleNotice) { [DyyinRadarVisibleNotice append:events]; return; }
-    DyyinRadarNotice *notice = [[DyyinRadarNotice alloc] initWithFrame:window.bounds]; DyyinRadarVisibleNotice = notice;
+    DyyinRadarNoticeV103 *notice = [[DyyinRadarNoticeV103 alloc] initWithFrame:window.bounds]; DyyinRadarVisibleNotice = notice;
     [window addSubview:notice]; [notice append:events]; [notice layoutIfNeeded];
     notice.alpha = 0; notice.panel.transform = UIAccessibilityIsReduceMotionEnabled() ? CGAffineTransformIdentity : CGAffineTransformMakeScale(0.97, 0.97);
     [UIView animateWithDuration:UIAccessibilityIsReduceMotionEnabled() ? 0 : 0.2 animations:^{ notice.alpha = 1; notice.panel.transform = CGAffineTransformIdentity; }];

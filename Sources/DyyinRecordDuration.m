@@ -7,7 +7,7 @@
 static char DYRStateKey;
 static NSMutableSet *DYRHooks;
 static NSHashTable *DYRStates;
-@interface DyyinRecordDurationState : NSObject
+@interface DyyinRecordDurationStateV103 : NSObject
 @property(nonatomic,weak) id service;
 @property(nonatomic,weak) id repository;
 @property(nonatomic,weak) id context;
@@ -15,12 +15,12 @@ static NSHashTable *DYRStates;
 @property(nonatomic,copy) NSString *denial;
 @property(nonatomic) BOOL owned,busy,assetLimited,restoring,suspended;
 @end
-@implementation DyyinRecordDurationState
+@implementation DyyinRecordDurationStateV103
 @end
-static DyyinRecordDurationState *DYRState(id service) {
+static DyyinRecordDurationStateV103 *DYRState(id service) {
     if (!service) return nil;
-    DyyinRecordDurationState *state=objc_getAssociatedObject(service,&DYRStateKey);
-    if (!state) { state=[DyyinRecordDurationState new]; state.service=service;
+    DyyinRecordDurationStateV103 *state=objc_getAssociatedObject(service,&DYRStateKey);
+    if (!state) { state=[DyyinRecordDurationStateV103 new]; state.service=service;
         objc_setAssociatedObject(service,&DYRStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [DYRStates addObject:state]; }
     return state;
 }
@@ -59,7 +59,7 @@ NSDictionary *DyyinRecordSoundtrackState(id repository) {
     return details;
 }
 
-static BOOL DYRAllowed(id service,DyyinRecordDurationState *state,double original) {
+static BOOL DYRAllowed(id service,DyyinRecordDurationStateV103 *state,double original) {
     if (state.suspended) { state.denial=@"outside_recorder"; return NO; }
     id repo=DyyinRead(service,@"publishModel"),context=DyyinRead(repo,@"repoContext");
     id modeService=DyyinRead(service,@"switchModeService");
@@ -87,7 +87,7 @@ static BOOL DYRAllowed(id service,DyyinRecordDurationState *state,double origina
         special ? @"special_scene" : state.assetLimited ? @"asset_limit" : fixed ? @"native_fixed_limit" : @"invalid_native_duration";
     return DyyinRecordDurationEligible(DyyinBool(@"record.extendedDuration"),video,photo,special,state.assetLimited,fixed,original);
 }
-static BOOL DYRMatches(DyyinRecordDurationState *state) {
+static BOOL DYRMatches(DyyinRecordDurationStateV103 *state) {
     return state.repository && state.context && DyyinRead(state.service,@"publishModel")==state.repository &&
         DyyinRead(state.repository,@"repoContext")==state.context;
 }
@@ -95,13 +95,13 @@ static BOOL DYRHasLimit(id context) {
     id value=DyyinRead(context,@"maxDuration");
     return [value isKindOfClass:NSNumber.class] && fabs([value doubleValue]-DYYIN_RECORD_MAX_SECONDS)<.01;
 }
-static BOOL DYRWriteContext(DyyinRecordDurationState *state,double value) {
+static BOOL DYRWriteContext(DyyinRecordDurationStateV103 *state,double value) {
     id context=state.context; SEL setter=NSSelectorFromString(@"setMaxDuration:");
     if (!DYRSignature(object_getClass(context),@"setMaxDuration:",@"v",@[@"d"])) return NO;
     ((void (*)(id,SEL,double))objc_msgSend)(context,setter,value);
     return fabs([DyyinRead(context,@"maxDuration") doubleValue]-value)<.01;
 }
-static void DYRNotify(DyyinRecordDurationState *state) {
+static void DYRNotify(DyyinRecordDurationStateV103 *state) {
     id handlers=DyyinRead(state.service,@"durationHandlers");
     if (![handlers isKindOfClass:NSHashTable.class] && ![handlers isKindOfClass:NSArray.class] && ![handlers isKindOfClass:NSSet.class]) return;
     NSArray *snapshot=[handlers isKindOfClass:NSArray.class] ? [handlers copy] : [handlers allObjects];
@@ -109,7 +109,7 @@ static void DYRNotify(DyyinRecordDurationState *state) {
     for (id handler in snapshot) if (DYRSignature(object_getClass(handler),@"didSetMaxDuration:",@"v",@[@"d"]))
         ((void (*)(id,SEL,double))objc_msgSend)(handler,selector,DYYIN_RECORD_MAX_SECONDS);
 }
-static void DYRRestore(DyyinRecordDurationState *state) {
+static void DYRRestore(DyyinRecordDurationStateV103 *state) {
     if (!state.owned || state.busy || !NSThread.isMainThread) return;
     BOOL ours=DYRMatches(state) && DYRFlag(state.service,@"isFixedMaxDuration") && DYRHasLimit(state.context);
     state.owned=NO;
@@ -125,7 +125,7 @@ static void DYRRestore(DyyinRecordDurationState *state) {
 static void DYRApply(id service) {
     if (!NSThread.isMainThread || !service) return;
     if (!DyyinBool(@"record.extendedDuration")) { DYRRestore(objc_getAssociatedObject(service,&DYRStateKey)); return; }
-    DyyinRecordDurationState *state=DYRState(service); if (state.busy) return;
+    DyyinRecordDurationStateV103 *state=DYRState(service); if (state.busy) return;
     if (state.owned && (!DYRMatches(state) || !DYRFlag(service,@"isFixedMaxDuration"))) state.owned=NO;
     if (state.owned) {
         if (!DYRAllowed(service,state,state.original)) { DYRRestore(state);  return; }
@@ -160,7 +160,7 @@ static id DYRFlowConfig(id flow) {
 static void DYRPrepareFlow(id flow) {
     if (!NSThread.isMainThread) return;
     id config=DYRFlowConfig(flow); if (!config) return;
-    DyyinRecordDurationState *state=DYRState(config);
+    DyyinRecordDurationStateV103 *state=DYRState(config);
     if (!state.busy) DYRApply(config);
     else if (state.owned && !state.restoring && DYRMatches(state) && DYRAllowed(config,state,state.original)) {
 
@@ -186,7 +186,7 @@ void DyyinInstallRecordDuration(void) {
         DYRHooks=[NSMutableSet new]; DYRStates=[NSHashTable weakObjectsHashTable];
         [NSNotificationCenter.defaultCenter addObserverForName:DyyinPreferencesChangedNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             NSString *key=note.userInfo[@"key"];
-            if (!key.length || [key isEqual:@"record.extendedDuration"]) for (DyyinRecordDurationState *state in DYRStates.allObjects) {
+            if (!key.length || [key isEqual:@"record.extendedDuration"]) for (DyyinRecordDurationStateV103 *state in DYRStates.allObjects) {
                 if (!DyyinBool(@"record.extendedDuration")) DYRRestore(state);
             }
         }];
@@ -204,7 +204,7 @@ void DyyinInstallRecordDuration(void) {
     if (![DYRHooks containsObject:name] && DYRSignature(cls,name,@"v",@[@"@",@"B",@"B"])) {
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^(id service,id asset,BOOL tip,BOOL first) {
-            DyyinRecordDurationState *state=NSThread.isMainThread ? DYRState(service) : nil;
+            DyyinRecordDurationStateV103 *state=NSThread.isMainThread ? DYRState(service) : nil;
             if (!state.busy) DYRRestore(state);
             BOOL nested=state.busy;
             if (state && !state.restoring) state.assetLimited=asset!=nil;
@@ -220,7 +220,7 @@ void DyyinInstallRecordDuration(void) {
         if ([DYRHooks containsObject:method] || !DYRSignature(cls,method,@"v",@[])) continue;
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^(id service) {
-            DyyinRecordDurationState *state=NSThread.isMainThread ? DYRState(service) : nil;
+            DyyinRecordDurationStateV103 *state=NSThread.isMainThread ? DYRState(service) : nil;
             if (!state.busy) DYRRestore(state);
             BOOL nested=state.busy; state.busy=YES;
             @try { ((void (*)(id,SEL))original)(service,action); }
@@ -237,7 +237,7 @@ void DyyinInstallRecordDuration(void) {
         IMP replacement=imp_implementationWithBlock(^(id service,id next,id previous) {
             id config=DyyinRead(service,@"configService");
             BOOL matched=NSThread.isMainThread && [config isKindOfClass:cls];
-            DyyinRecordDurationState *state=matched ? DYRState(config) : nil;
+            DyyinRecordDurationStateV103 *state=matched ? DYRState(config) : nil;
             DYRRestore(state); BOOL nested=state.busy; state.busy=YES;
             @try { ((void (*)(id,SEL,id,id))original)(service,switchSelector,next,previous); }
             @finally { state.busy=nested; }
@@ -250,21 +250,21 @@ void DyyinInstallRecordDuration(void) {
     if (![DYRHooks containsObject:@"fixed"]) {
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^(id service,double seconds) {
-            DyyinRecordDurationState *state=NSThread.isMainThread ? DYRState(service) : nil;
+            DyyinRecordDurationStateV103 *state=NSThread.isMainThread ? DYRState(service) : nil;
             if (!state.busy) state.owned=NO;
             ((void (*)(id,SEL,double))original)(service,fixed,seconds);
         });
         if (DyyinHook(cls,fixed,replacement,&original)) [DYRHooks addObject:@"fixed"]; else imp_removeBlock(replacement);
     }
     DYRHookVoid(cls,@"endFixedMaxDurationMode",^(id service) {
-        DyyinRecordDurationState *state=DYRState(service); if (!state.busy) state.owned=NO;
+        DyyinRecordDurationStateV103 *state=DYRState(service); if (!state.busy) state.owned=NO;
     },nil);
     SEL maximum=NSSelectorFromString(@"videoMaxDuration");
     if (![DYRHooks containsObject:@"maximum"]) {
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^double(id service) {
             double native=((double (*)(id,SEL))original)(service,maximum);
-            DyyinRecordDurationState *state=objc_getAssociatedObject(service,&DYRStateKey);
+            DyyinRecordDurationStateV103 *state=objc_getAssociatedObject(service,&DYRStateKey);
             return NSThread.isMainThread && state.owned && !state.restoring && DYRMatches(state) &&
                 DYRHasLimit(state.context) && DYRAllowed(service,state,state.original) ? DYYIN_RECORD_MAX_SECONDS : native;
         });
@@ -290,7 +290,7 @@ void DyyinInstallRecordDuration(void) {
             if (NSThread.isMainThread && DyyinRead(object,@"repository")==DyyinRead(flowService,@"repository")) {
                 DYRPrepareFlow(flowService);
                 id config=DYRFlowConfig(flowService);
-                DyyinRecordDurationState *state=objc_getAssociatedObject(config,&DYRStateKey);
+                DyyinRecordDurationStateV103 *state=objc_getAssociatedObject(config,&DYRStateKey);
                 if (state.owned && !state.restoring && DYRMatches(state) && DYRHasLimit(state.context) &&
                     DYRAllowed(config,state,state.original)) seconds=DYYIN_RECORD_MAX_SECONDS;
             }
@@ -300,7 +300,7 @@ void DyyinInstallRecordDuration(void) {
     }
     void (^leave)(id)=^(id object) {
         id config=DYRFlowConfig(DyyinRead(object,@"flowService"));
-        DyyinRecordDurationState *state=config ? DYRState(config) : nil;
+        DyyinRecordDurationStateV103 *state=config ? DYRState(config) : nil;
         DYRRestore(state); state.suspended=YES;
     };
     DYRHookVoid(component,@"componentWillUnmount",leave,nil);

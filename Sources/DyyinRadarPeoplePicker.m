@@ -3,7 +3,7 @@
 #import "DyyinRadarUI.h"
 #import "DyyinRadarApi.h"
 #import "DyyinAccountScope.h"
-@interface DyyinRadarPeoplePicker () <UISearchResultsUpdating, UISearchControllerDelegate>
+@interface DyyinRadarPeoplePickerV103 () <UISearchResultsUpdating, UISearchControllerDelegate>
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) NSString *requestOwner;
 @property(nonatomic, strong) NSMutableArray<NSDictionary *> *friends;
@@ -23,9 +23,9 @@
 @property(nonatomic) DyyinRadarLookupMode lookupMode;
 @property(nonatomic, strong) UIBarButtonItem *doneButton;
 @end
-@implementation DyyinRadarPeoplePicker
+@implementation DyyinRadarPeoplePickerV103
 - (void)viewDidLoad {
-    [super viewDidLoad]; self.title = @"选择关注对象"; self.account = DyyinRadarStore.shared.accountID;
+    [super viewDidLoad]; self.title = @"选择关注对象"; self.account = DyyinRadarStoreV103.shared.accountID;
     self.accountGeneration = DyyinAccountScopeGeneration();
     self.requestOwner = [@"DyyinRadar.Picker." stringByAppendingString:NSUUID.UUID.UUIDString];
     self.friends = [NSMutableArray array]; self.selected = [NSMutableDictionary dictionary];
@@ -58,7 +58,7 @@
 }
 - (void)interrupted {
     self.generation++; self.loading = NO; self.resolving = NO; [self.spinner stopAnimating];
-    [DyyinRadarNetwork.shared cancelOwner:self.requestOwner];
+    [DyyinRadarNetworkV103.shared cancelOwner:self.requestOwner];
     if (!self.loaded) self.loadError = @"加载已暂停，点击继续";
     [self.tableView reloadData];
 }
@@ -98,20 +98,20 @@
     self.loading = YES; self.loadError = nil; self.lastLoadError = nil;
     [self.spinner startAnimating]; [self.tableView reloadData];
     NSUInteger generation = self.generation; __weak typeof(self) weakSelf = self;
-    [DyyinRadarApi friendsForOwner:self.requestOwner completion:^(id users, NSError *error) {
+    [DyyinRadarApiV103 friendsForOwner:self.requestOwner completion:^(id users, NSError *error) {
         typeof(self) self = weakSelf; if (!self || self.generation != generation) return;
         self.loading = NO; [self.spinner stopAnimating];
-        if (!DyyinAccountScopeMatches(self.account,self.accountGeneration) || ![self.account isEqual:DyyinRadarStore.shared.accountID]) { [self refresh]; return; }
+        if (!DyyinAccountScopeMatches(self.account,self.accountGeneration) || ![self.account isEqual:DyyinRadarStoreV103.shared.accountID]) { [self refresh]; return; }
         if (error) { self.loadError = error.localizedDescription; self.lastLoadError = error; [self.tableView reloadData]; return; }
         self.loaded = YES;
         self.friends = [users mutableCopy];
         for (NSUInteger i = 0; i < self.friends.count; i++) {
-            NSDictionary *profile = self.friends[i], *saved = [DyyinRadarStore.shared target:profile[@"uid"]];
+            NSDictionary *profile = self.friends[i], *saved = [DyyinRadarStoreV103.shared target:profile[@"uid"]];
             if (saved[@"note"]) { NSMutableDictionary *copy = [profile mutableCopy]; copy[@"note"] = saved[@"note"]; self.friends[i] = copy; }
             if (saved) {
                 NSMutableDictionary *identity = [NSMutableDictionary dictionary];
                 for (NSString *key in @[@"remark", @"name", @"handle", @"avatar"]) if (profile[key] && (![key isEqual:@"avatar"] || DyyinRadarString(profile[key]).length)) identity[key] = profile[key];
-                [DyyinRadarStore.shared updateTarget:profile[@"uid"] values:identity];
+                [DyyinRadarStoreV103.shared updateTarget:profile[@"uid"] values:identity];
             }
         }
         [self.tableView reloadData];
@@ -141,7 +141,7 @@
     return section == 2 ? @"读取抖音本地联系人中的互关关系。列表未更新时，可先打开抖音消息页，再返回点击刷新；已选内容会保留。" : nil;
 }
 - (UITableViewCell *)profileCell:(NSDictionary *)profile {
-    BOOL existing = [DyyinRadarStore.shared target:profile[@"uid"]] != nil;
+    BOOL existing = [DyyinRadarStoreV103.shared target:profile[@"uid"]] != nil;
     BOOL chosen = self.selected[profile[@"uid"]] != nil;
     NSString *detail = [NSString stringWithFormat:@"抖音号：%@%@", DyyinRadarString(profile[@"handle"]).length ? profile[@"handle"] : @"未提供", existing ? @" · 已添加" : @""];
     if (![DyyinRadarDisplayName(profile) isEqual:profile[@"name"]] && DyyinRadarString(profile[@"name"]).length)
@@ -178,13 +178,13 @@
     NSArray *visible = self.visibleFriends;
     if (path.section == 2 && (NSUInteger)path.row >= visible.count) { if (self.lastLoadError) [self showFailure:self.lastLoadError retryFriends:YES]; else [self loadFriends]; return; }
     NSDictionary *profile = path.section == 1 ? self.resolved : visible[(NSUInteger)path.row];
-    NSString *uid = profile[@"uid"]; if ([DyyinRadarStore.shared target:uid]) return;
+    NSString *uid = profile[@"uid"]; if ([DyyinRadarStoreV103.shared target:uid]) return;
     NSDictionary *previous = self.selected.copy;
     BOOL adding = self.selected[uid] == nil;
     if (!adding) [self.selected removeObjectForKey:uid];
     else {
         if (self.mode.selectedSegmentIndex == 1) [self.selected removeAllObjects];
-        if (self.selected.count + DyyinRadarStore.shared.targets.count >= 20) { DyyinRadarMessage(DyyinRadarTopController(self), @"已到数量上限", @"最多留意 20 人，请先取消部分选择或移除已有对象。"); return; }
+        if (self.selected.count + DyyinRadarStoreV103.shared.targets.count >= 20) { DyyinRadarMessage(DyyinRadarTopController(self), @"已到数量上限", @"最多留意 20 人，请先取消部分选择或移除已有对象。"); return; }
         self.selected[uid] = profile;
     }
     [self selectionChanged];
@@ -227,7 +227,7 @@
     if (![self checkAccount:self.account] || self.closing) return;
     self.lookupMode = mode; self.resolving = YES; self.resolved = nil; [self.tableView reloadData]; NSUInteger generation = self.generation;
     __weak typeof(self) weakSelf = self;
-    [DyyinRadarApi resolveInput:input mode:mode owner:self.requestOwner completion:^(id profile, NSError *error) {
+    [DyyinRadarApiV103 resolveInput:input mode:mode owner:self.requestOwner completion:^(id profile, NSError *error) {
         typeof(self) self = weakSelf; if (!self || generation != self.generation) return;
         self.resolving = NO;
         if (![self checkAccount:self.account] || self.closing || UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { [self.tableView reloadData]; return; }
@@ -239,7 +239,7 @@
 - (void)confirm {
     if (self.closing || ![self checkAccount:self.account] || !self.selected.count) return;
     NSError *error;
-    if (![DyyinRadarStore.shared addProfiles:self.selected.allValues error:&error]) { DyyinRadarMessage(DyyinRadarTopController(self), @"无法添加", error.localizedDescription); return; }
+    if (![DyyinRadarStoreV103.shared addProfiles:self.selected.allValues error:&error]) { DyyinRadarMessage(DyyinRadarTopController(self), @"无法添加", error.localizedDescription); return; }
     self.closing = YES; [self interrupted];
     // 返回前先收起搜索，避免在上一页残留浮层。
     if (self.search.active) self.search.active = NO;

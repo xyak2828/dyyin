@@ -4,9 +4,9 @@
 #import "DyyinRedEnvelopeModel.h"
 #import <QuartzCore/QuartzCore.h>
 
-@interface DyyinREQuietHost : UIViewController
+@interface DyyinREQuietHostV103 : UIViewController
 @end
-@implementation DyyinREQuietHost
+@implementation DyyinREQuietHostV103
 - (BOOL)shouldAutomaticallyForwardAppearanceMethods { return NO; }
 - (void)loadView {
     UIView *view=[UIView new]; view.backgroundColor=UIColor.clearColor;
@@ -20,32 +20,32 @@
 }
 @end
 
-@class DyyinREQuietTicket, DyyinREQBusinessOpen;
-@interface DyyinREQuietSession ()
+@class DyyinREQuietTicketV103, DyyinREQBusinessOpenV103;
+@interface DyyinREQuietSessionV103 ()
 @property(nonatomic, readwrite, strong) UIViewController *controller;
-@property(nonatomic, strong) DyyinREQuietHost *parent;
+@property(nonatomic, strong) DyyinREQuietHostV103 *parent;
 @property(nonatomic, weak) UIViewController *host;
 @property(nonatomic, copy) BOOL(^validation)(void);
-@property(nonatomic, strong) DyyinREQuietTicket *ticket;
+@property(nonatomic, strong) DyyinREQuietTicketV103 *ticket;
 @property(nonatomic, readwrite) BOOL stopped;
 @property(nonatomic, readwrite, copy) NSSet<NSString *> *seedBoxIDs;
 @property(nonatomic) BOOL mounting, appeared;
 - (BOOL)valid;
 - (BOOL)attach:(UIViewController *)controller router:(id)router schema:(id)schema context:(id)context completion:(id)completion;
 @end
-@interface DyyinREQuietTicket : NSObject
-@property(nonatomic, weak) DyyinREQuietSession *session;
+@interface DyyinREQuietTicketV103 : NSObject
+@property(nonatomic, weak) DyyinREQuietSessionV103 *session;
 @property(nonatomic, copy) NSString *room;
 @property(nonatomic) BOOL retired, manual, nativeStarted;
 @property(nonatomic, copy) BOOL(^manualValidation)(void);
-@property(nonatomic, weak) DyyinREQBusinessOpen *businessOpen;
+@property(nonatomic, weak) DyyinREQBusinessOpenV103 *businessOpen;
 @end
-@implementation DyyinREQuietTicket
+@implementation DyyinREQuietTicketV103
 @end
 
-@interface DyyinREQBusinessOpen : NSObject
+@interface DyyinREQBusinessOpenV103 : NSObject
 @property(nonatomic, weak) id manager, router;
-@property(nonatomic, strong) DyyinREQuietTicket *ticket, *manual;
+@property(nonatomic, strong) DyyinREQuietTicketV103 *ticket, *manual;
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) BOOL(^validation)(void);
 @property(nonatomic, copy) NSString *expectedSchema;
@@ -54,12 +54,12 @@
 @property(nonatomic) BOOL waiting, scheduled, failed, closed, mounted, closing;
 @property(nonatomic) NSUInteger invocations;
 @end
-@implementation DyyinREQBusinessOpen
+@implementation DyyinREQBusinessOpenV103
 @end
 static char DyyinREQuietKey;
 static char DyyinREQBusinessOpenKey;
 static char DyyinREQBusinessLastCallKey;
-static DyyinREQuietTicket *DyyinREQuietPending, *DyyinREQuietScope;
+static DyyinREQuietTicketV103 *DyyinREQuietPending, *DyyinREQuietScope;
 static IMP DyyinREQuietOrigOpen, DyyinREQuietOrigCreate, DyyinREQuietOrigShow, DyyinREQuietOrigShowVC;
 static IMP DyyinREQuietOrigTransition, DyyinREQuietOrigDismiss;
 static IMP DyyinREQuietOrigAioDialog, DyyinREQuietOrigRedirect;
@@ -98,9 +98,9 @@ static BOOL DyyinREQObjectBlock(id callback, NSUInteger arguments) {
     } @catch (__unused NSException *e) { return NO; }
 }
 static BOOL DyyinREQVoidBlock(id callback) { return DyyinREQObjectBlock(callback,0); }
-static DyyinREQuietTicket *DyyinREQTicket(id controller, id config, id context, id schema) {
-    DyyinREQuietTicket *controllerTicket=controller ? objc_getAssociatedObject(controller,&DyyinREQuietKey) : nil;
-    DyyinREQuietTicket *configTicket=config ? objc_getAssociatedObject(config,&DyyinREQuietKey) : nil;
+static DyyinREQuietTicketV103 *DyyinREQTicket(id controller, id config, id context, id schema) {
+    DyyinREQuietTicketV103 *controllerTicket=controller ? objc_getAssociatedObject(controller,&DyyinREQuietKey) : nil;
+    DyyinREQuietTicketV103 *configTicket=config ? objc_getAssociatedObject(config,&DyyinREQuietKey) : nil;
 
     switch (DyyinREQuietExistingBinding((__bridge const void *)controllerTicket,(__bridge const void *)configTicket,NULL)) {
         case DyyinREQuietControllerBinding: return controllerTicket;
@@ -108,30 +108,30 @@ static DyyinREQuietTicket *DyyinREQTicket(id controller, id config, id context, 
         case DyyinREQuietContextBinding: break;
         case DyyinREQuietConflictingBindings: {
 
-            DyyinREQuietTicket *rejected=[DyyinREQuietTicket new]; rejected.retired=YES; return rejected;
+            DyyinREQuietTicketV103 *rejected=[DyyinREQuietTicketV103 new]; rejected.retired=YES; return rejected;
         }
         case DyyinREQuietUnbound: break;
     }
     if (!NSThread.isMainThread) return nil;
-    DyyinREQuietTicket *ticket=DyyinREQuietScope;
+    DyyinREQuietTicketV103 *ticket=DyyinREQuietScope;
 
     if (controller && ticket) objc_setAssociatedObject(controller,&DyyinREQuietKey,ticket,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return ticket;
 }
-static void DyyinREQTag(id object, DyyinREQuietTicket *ticket) {
+static void DyyinREQTag(id object, DyyinREQuietTicketV103 *ticket) {
     if (object && ticket && !objc_getAssociatedObject(object,&DyyinREQuietKey))
         objc_setAssociatedObject(object,&DyyinREQuietKey,ticket,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
-static BOOL DyyinREQRouteValid(DyyinREQuietTicket *ticket) {
+static BOOL DyyinREQRouteValid(DyyinREQuietTicketV103 *ticket) {
     return NSThread.isMainThread && ticket && !ticket.retired &&
         (ticket.manual ? (!ticket.manualValidation || ticket.manualValidation()) : [ticket.session valid]);
 }
-static void DyyinREQInScope(DyyinREQuietTicket *ticket, dispatch_block_t operation) {
-    DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
+static void DyyinREQInScope(DyyinREQuietTicketV103 *ticket, dispatch_block_t operation) {
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
     @try { operation(); }
     @finally { DyyinREQuietScope=previous; }
 }
-static id DyyinREQNativeObject(id object, NSString *name, DyyinREQuietTicket *ticket) {
+static id DyyinREQNativeObject(id object, NSString *name, DyyinREQuietTicketV103 *ticket) {
     SEL selector=NSSelectorFromString(name);
     @try {
         if (!object || ![object respondsToSelector:selector] || !DyyinREQSignature(object_getClass(object),selector,"@","")) {
@@ -143,7 +143,7 @@ static id DyyinREQNativeObject(id object, NSString *name, DyyinREQuietTicket *ti
          @throw;
     }
 }
-static BOOL DyyinREQNativeFlag(id object, NSString *name, DyyinREQuietTicket *ticket) {
+static BOOL DyyinREQNativeFlag(id object, NSString *name, DyyinREQuietTicketV103 *ticket) {
     SEL selector=NSSelectorFromString(name);
     @try {
         if (!object || ![object respondsToSelector:selector] || !DyyinREQSignature(object_getClass(object),selector,"Bc","")) {
@@ -155,7 +155,7 @@ static BOOL DyyinREQNativeFlag(id object, NSString *name, DyyinREQuietTicket *ti
          @throw;
     }
 }
-static id DyyinREQService(id attacher, NSString *name, DyyinREQuietTicket *ticket) {
+static id DyyinREQService(id attacher, NSString *name, DyyinREQuietTicketV103 *ticket) {
     Class di=NSClassFromString(@"IESLiveDIManager");
     Protocol *protocol=NSProtocolFromString(name);
     SEL selector=NSSelectorFromString(@"objectforProtocol:protocolName:withContextAtttacher:");
@@ -181,7 +181,7 @@ static NSString *DyyinREQRoomNumber(id value) {
     for (NSUInteger i=0;i<[value length];i++) if ([value characterAtIndex:i]<'0' || [value characterAtIndex:i]>'9') return nil;
     return value;
 }
-static id DyyinREQCurrentRoom(id service, DyyinREQuietTicket *ticket) {
+static id DyyinREQCurrentRoom(id service, DyyinREQuietTicketV103 *ticket) {
     id room=service;
     NSMutableSet *seen=[NSMutableSet new];
     Class serviceClass=NSClassFromString(@"IESLiveRoomService");
@@ -229,8 +229,8 @@ static NSString *DyyinREQPopupRejection(id schema) {
 }
 static BOOL DyyinREQNativePopupSchema(id schema) { return DyyinREQPopupRejection(schema)==nil; }
 
-static BOOL DyyinREQModernOpen(DyyinREQuietSession *session, id manager) {
-    DyyinREQuietTicket *ticket=session.ticket;
+static BOOL DyyinREQModernOpen(DyyinREQuietSessionV103 *session, id manager) {
+    DyyinREQuietTicketV103 *ticket=session.ticket;
 
     if (![session valid]) {
 
@@ -302,7 +302,7 @@ unavailable:
     DyyinRecordHook(@"红包静默 / 原生独立路由不可用",NO);
     [session cancel]; return NO;
 }
-static id DyyinREQSettings(DyyinREQuietTicket *ticket) {
+static id DyyinREQSettings(DyyinREQuietTicketV103 *ticket) {
 
     Class ab=NSClassFromString(@"NacosABManager"); SEL enabled=NSSelectorFromString(@"enableWithProtocolName:");
     id settings=nil;
@@ -322,7 +322,7 @@ static id DyyinREQSettings(DyyinREQuietTicket *ticket) {
     }
     return settings;
 }
-static BOOL DyyinREQSilentAuthorization(id service, id owner, id user, id settings, DyyinREQuietTicket *ticket) {
+static BOOL DyyinREQSilentAuthorization(id service, id owner, id user, id settings, DyyinREQuietTicketV103 *ticket) {
     if (DyyinREQNativeFlag(service,@"isAnchor",ticket)) return YES;
     SEL flag=NSSelectorFromString(@"isContentAuthorizedToOppositeClient");
     if (!DyyinREQSignature(object_getClass(owner),flag,"Bc","")) return NO;
@@ -343,10 +343,10 @@ static BOOL DyyinREQSilentAuthorization(id service, id owner, id user, id settin
     }
     return NO;
 }
-static void DyyinREQEndBusinessOpen(DyyinREQBusinessOpen *opening) {
+static void DyyinREQEndBusinessOpen(DyyinREQBusinessOpenV103 *opening) {
     opening.waiting=NO; opening.scheduled=NO;
 }
-static BOOL DyyinREQCurrentBusinessOpen(DyyinREQBusinessOpen *opening) {
+static BOOL DyyinREQCurrentBusinessOpen(DyyinREQBusinessOpenV103 *opening) {
     @try {
         if (!NSThread.isMainThread || !opening.manager || !opening.router ||
             !opening.validation || !opening.validation() ||
@@ -361,14 +361,14 @@ static BOOL DyyinREQBusinessPopup(id value) {
 
     return DyyinREQOfficialBusiness(value);
 }
-static BOOL DyyinREQMatchesBusinessOpen(DyyinREQBusinessOpen *opening, id request) {
+static BOOL DyyinREQMatchesBusinessOpen(DyyinREQBusinessOpenV103 *opening, id request) {
     id schema=DyyinREModelValue(request,@"schema");
     return DyyinREQBusinessPopup(schema) || (opening.expectedSchema.length && [opening.expectedSchema isEqual:schema]);
 }
-static void DyyinREQInvokeBusiness(DyyinREQBusinessOpen *opening) {
+static void DyyinREQInvokeBusiness(DyyinREQBusinessOpenV103 *opening) {
     opening.scheduled=NO;
     if (opening.closing) return;
-    DyyinREQuietTicket *ticket=opening.manual ?: opening.ticket;
+    DyyinREQuietTicketV103 *ticket=opening.manual ?: opening.ticket;
     if (!opening.waiting || !DyyinREQCurrentBusinessOpen(opening) || !DyyinREQRouteValid(ticket)) {
         [opening.ticket.session cancel];
         if (!opening.invocations) DyyinREQEndBusinessOpen(opening);
@@ -377,7 +377,7 @@ static void DyyinREQInvokeBusiness(DyyinREQBusinessOpen *opening) {
     opening.invocations++; opening.failed=NO;
     objc_setAssociatedObject(opening.manager,&DyyinREQBusinessLastCallKey,@(CACurrentMediaTime()),OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
-    DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=nil;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=nil;
     @try {
         ((void(*)(id,SEL))DyyinREQuietOrigManagerOpen)(opening.manager,NSSelectorFromString(@"openGrabLuckyBoxView"));
     } @catch (__unused NSException *exception) {
@@ -386,7 +386,7 @@ static void DyyinREQInvokeBusiness(DyyinREQBusinessOpen *opening) {
         [opening.ticket.session cancel];
     } @finally { DyyinREQuietScope=previous; }
 }
-static void DyyinREQScheduleBusiness(DyyinREQBusinessOpen *opening) {
+static void DyyinREQScheduleBusiness(DyyinREQBusinessOpenV103 *opening) {
     if (opening.scheduled || opening.closing) return;
     double previous=[objc_getAssociatedObject(opening.manager,&DyyinREQBusinessLastCallKey) doubleValue];
     double delay=MAX(0,.8-(CACurrentMediaTime()-previous));
@@ -399,14 +399,14 @@ static void DyyinREQScheduleBusiness(DyyinREQBusinessOpen *opening) {
     });
 }
 static BOOL DyyinREQAdoptBusinessOpen(id manager) {
-    DyyinREQBusinessOpen *opening=objc_getAssociatedObject(manager,&DyyinREQBusinessOpenKey);
+    DyyinREQBusinessOpenV103 *opening=objc_getAssociatedObject(manager,&DyyinREQBusinessOpenKey);
     if (!opening || opening.manager!=manager) return NO;
     if (!DyyinREQCurrentBusinessOpen(opening)) return NO;
 
     [opening.ticket.session cancel];
     if (!opening.manual || !opening.waiting) {
         if (!opening.waiting) opening.invocations=0;
-        opening.manual=[DyyinREQuietTicket new]; opening.manual.manual=YES; opening.manual.room=opening.ticket.room;
+        opening.manual=[DyyinREQuietTicketV103 new]; opening.manual.manual=YES; opening.manual.room=opening.ticket.room;
         opening.manual.manualValidation=opening.validation; opening.manual.businessOpen=opening;
         opening.nativeResult=nil; opening.manualController=nil; opening.closed=NO; opening.mounted=NO;
 
@@ -417,11 +417,11 @@ static BOOL DyyinREQAdoptBusinessOpen(id manager) {
     DyyinREQScheduleBusiness(opening);
     return YES;
 }
-static BOOL DyyinREQConsumeBusinessOpen(id router, id request, DyyinREQuietTicket **owner) {
-    DyyinREQBusinessOpen *opening=objc_getAssociatedObject(router,&DyyinREQBusinessOpenKey);
+static BOOL DyyinREQConsumeBusinessOpen(id router, id request, DyyinREQuietTicketV103 **owner) {
+    DyyinREQBusinessOpenV103 *opening=objc_getAssociatedObject(router,&DyyinREQBusinessOpenKey);
     if (!opening.waiting || opening.router!=router || !DyyinREQMatchesBusinessOpen(opening,request)) return NO;
     BOOL current=DyyinREQCurrentBusinessOpen(opening);
-    DyyinREQuietTicket *ticket=opening.manual ?: opening.ticket;
+    DyyinREQuietTicketV103 *ticket=opening.manual ?: opening.ticket;
     DyyinREQEndBusinessOpen(opening);
     DyyinREQTag(request,ticket);
     if (!current || !DyyinREQRouteValid(ticket)) {
@@ -434,12 +434,12 @@ static BOOL DyyinREQConsumeBusinessOpen(id router, id request, DyyinREQuietTicke
     return YES;
 }
 static BOOL DyyinREQRepeatedBusinessOpen(id router, id request, id *result) {
-    DyyinREQBusinessOpen *opening=objc_getAssociatedObject(router,&DyyinREQBusinessOpenKey);
+    DyyinREQBusinessOpenV103 *opening=objc_getAssociatedObject(router,&DyyinREQBusinessOpenKey);
     if (!NSThread.isMainThread || opening.router!=router || opening.waiting ||
         !opening.manual || opening.invocations<2 || !DyyinREQMatchesBusinessOpen(opening,request)) return NO;
 
     opening.invocations--;
-    DyyinREQuietTicket *duplicate=[DyyinREQuietTicket new]; duplicate.retired=YES;
+    DyyinREQuietTicketV103 *duplicate=[DyyinREQuietTicketV103 new]; duplicate.retired=YES;
     DyyinREQTag(request,duplicate);
     UIViewController *vc=opening.manualController;
     if (opening.mounted && (!vc || !vc.viewIfLoaded.window ||
@@ -450,8 +450,8 @@ static BOOL DyyinREQRepeatedBusinessOpen(id router, id request, id *result) {
 
     return YES;
 }
-static BOOL DyyinREQBusinessStart(DyyinREQuietSession *session, id manager, NSArray *models) {
-    DyyinREQuietTicket *ticket=session.ticket;
+static BOOL DyyinREQBusinessStart(DyyinREQuietSessionV103 *session, id manager, NSArray *models) {
+    DyyinREQuietTicketV103 *ticket=session.ticket;
     if (![session valid]) {  [session cancel]; return NO; }
     if (ticket.nativeStarted) return YES;
     ticket.nativeStarted=YES;
@@ -479,11 +479,11 @@ static BOOL DyyinREQBusinessStart(DyyinREQuietSession *session, id manager, NSAr
         SEL open=NSSelectorFromString(@"openHybridDialog:");
         BOOL canOpen=[router isKindOfClass:NSClassFromString(@"IESLiveAioLinkRouterImpl")] && DyyinREQSignature(object_getClass(router),open,"@","@");
         if (!(canOpen)) goto unavailable;
-        DyyinREQBusinessOpen *prior=objc_getAssociatedObject(router,&DyyinREQBusinessOpenKey);
+        DyyinREQBusinessOpenV103 *prior=objc_getAssociatedObject(router,&DyyinREQBusinessOpenKey);
         if (!(!prior.waiting && !prior.closing)) goto unavailable;
         if (!([session valid] && DyyinREQCurrentRoom(service,ticket)!=nil)) goto unavailable;
         session.seedBoxIDs=ids;
-        DyyinREQBusinessOpen *opening=[DyyinREQBusinessOpen new];
+        DyyinREQBusinessOpenV103 *opening=[DyyinREQBusinessOpenV103 new];
         opening.ticket=ticket; ticket.businessOpen=opening;
         opening.validation=session.manualValidation ?: session.validation;
         opening.account=account; opening.manager=manager; opening.router=router; opening.waiting=YES;
@@ -539,7 +539,7 @@ static void DyyinREQOfficialBind(id object, id route) {
         objc_setAssociatedObject(object,&DyyinREQOfficialKey,route,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 static id DyyinREQOfficialRoute(id controller, id config, id schema) {
-    DyyinREQuietTicket *owner=(controller ? objc_getAssociatedObject(controller,&DyyinREQuietKey) : nil) ?:
+    DyyinREQuietTicketV103 *owner=(controller ? objc_getAssociatedObject(controller,&DyyinREQuietKey) : nil) ?:
         (config ? objc_getAssociatedObject(config,&DyyinREQuietKey) : nil) ?:
         (NSThread.isMainThread ? DyyinREQuietScope : nil);
     if (owner && (!owner.manual || owner.retired)) return nil;
@@ -551,16 +551,16 @@ static id DyyinREQOfficialRoute(id controller, id config, id schema) {
 static void DyyinREQOfficialMounted(id controller, id route) {
     if (!NSThread.isMainThread || !route || ![controller isKindOfClass:UIViewController.class] ||
         objc_getAssociatedObject(controller,&DyyinREQOfficialKey)!=route) return;
-    DyyinREQuietTicket *owner=objc_getAssociatedObject(controller,&DyyinREQuietKey);
+    DyyinREQuietTicketV103 *owner=objc_getAssociatedObject(controller,&DyyinREQuietKey);
     if (owner && (!owner.manual || owner.retired)) return;
     UIViewController *vc=controller;
     if (!vc.viewIfLoaded.window || !(vc.parentViewController || vc.presentingViewController) ||
         vc.isBeingDismissed || vc.isMovingFromParentViewController ||
         objc_getAssociatedObject(vc,&DyyinREQOfficialNotifiedKey)==route) return;
     objc_setAssociatedObject(vc,&DyyinREQOfficialNotifiedKey,route,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    DyyinREQBusinessOpen *opening=owner.businessOpen;
+    DyyinREQBusinessOpenV103 *opening=owner.businessOpen;
     if (owner.manual && opening.manual==owner) { opening.manualController=vc; opening.mounted=YES; }
-    DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=nil;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=nil;
     void *officialPrevious=DyyinREQOfficialScope; DyyinREQOfficialScope=NULL;
     @try { DyyinREObserveOfficialContainer(vc); }
     @catch (__unused NSException *error) { DyyinRecordHook(@"红包路由 / 官方容器观察",NO); }
@@ -588,15 +588,15 @@ static id DyyinREQRouteSchema(id schema, id config, id controller) {
     return nil;
 }
 
-@implementation DyyinREQuietSession
+@implementation DyyinREQuietSessionV103
 + (instancetype)beginWithHost:(UIViewController *)host room:(NSString *)room valid:(BOOL(^)(void))valid {
     NSString *rejection=!NSThread.isMainThread ? @"begin-off-main-thread" : !DyyinREQuietReady ? @"begin-hooks-unavailable" :
         !host.viewIfLoaded.window ? @"begin-host-not-visible" : !room.length ? @"begin-room-missing" : !valid ? @"begin-validation-missing" :
         !valid() ? @"begin-validation-false" : nil;
     if (rejection) return nil;
     [DyyinREQuietPending.session cancel];
-    DyyinREQuietSession *session=[self new]; session.host=host; session.validation=valid;
-    DyyinREQuietTicket *ticket=[DyyinREQuietTicket new]; ticket.session=session; ticket.room=room;
+    DyyinREQuietSessionV103 *session=[self new]; session.host=host; session.validation=valid;
+    DyyinREQuietTicketV103 *ticket=[DyyinREQuietTicketV103 new]; ticket.session=session; ticket.room=room;
     session.ticket=ticket; DyyinREQuietPending=ticket; return session;
 }
 - (BOOL)valid {
@@ -607,7 +607,7 @@ static id DyyinREQRouteSchema(id schema, id config, id controller) {
 
 - (void)perform:(dispatch_block_t)open {
     if (![self valid] || !open) return;
-    DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=_ticket;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=_ticket;
     @try { open(); } @catch (__unused NSException *e) {
          [self cancel];
     }
@@ -651,7 +651,7 @@ static id DyyinREQRouteSchema(id schema, id config, id controller) {
             if (!(ok)) return NO;
         }
     }
-    _mounting=YES; _controller=controller; _parent=[DyyinREQuietHost new]; DyyinREQTag(controller,_ticket);
+    _mounting=YES; _controller=controller; _parent=[DyyinREQuietHostV103 new]; DyyinREQTag(controller,_ticket);
     UIViewController *host=_host; UIView *container=_parent.view; container.frame=host.view.bounds;
     container.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
     [host addChildViewController:_parent]; [_parent beginAppearanceTransition:YES animated:NO];
@@ -682,9 +682,9 @@ static id DyyinREQRouteSchema(id schema, id config, id controller) {
     _stopped=YES; _ticket.retired=YES; _validation=nil;
 
     if (DyyinREQuietPending==_ticket) DyyinREQuietPending=nil;
-    UIViewController *controller=_controller; DyyinREQuietHost *parent=_parent;
-    DyyinREQuietTicket *ticket=_ticket;
-    DyyinREQBusinessOpen *opening=ticket.businessOpen;
+    UIViewController *controller=_controller; DyyinREQuietHostV103 *parent=_parent;
+    DyyinREQuietTicketV103 *ticket=_ticket;
+    DyyinREQBusinessOpenV103 *opening=ticket.businessOpen;
     _controller=nil; _parent=nil;
     BOOL nativeClose=parent && controller.parentViewController==parent && DyyinREQuietOrigDismiss &&
         [controller isKindOfClass:NSClassFromString(@"BDXPopupViewController")] &&
@@ -738,25 +738,25 @@ static id DyyinREQRouteSchema(id schema, id config, id controller) {
 @end
 void DyyinREQuietManualTakeover(void) {
     if (!NSThread.isMainThread) return;
-    DyyinREQuietTicket *ticket=DyyinREQuietPending;
+    DyyinREQuietTicketV103 *ticket=DyyinREQuietPending;
     [ticket.session cancel];
     if (DyyinREQuietPending==ticket) DyyinREQuietPending=nil;
 }
 BOOL DyyinREQuietBusinessOpening(id manager) {
     if (!NSThread.isMainThread || !manager) return NO;
-    DyyinREQBusinessOpen *opening=objc_getAssociatedObject(manager,&DyyinREQBusinessOpenKey);
+    DyyinREQBusinessOpenV103 *opening=objc_getAssociatedObject(manager,&DyyinREQBusinessOpenKey);
     return (opening.waiting || opening.closing) && opening.manager==manager;
 }
 void DyyinREQuietPerformManual(dispatch_block_t open) {
     if (!NSThread.isMainThread || !open) return;
     DyyinREQuietManualTakeover();
-    DyyinREQuietTicket *ticket=[DyyinREQuietTicket new]; ticket.manual=YES;
-    DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
+    DyyinREQuietTicketV103 *ticket=[DyyinREQuietTicketV103 new]; ticket.manual=YES;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
     @try { open(); }
     @finally { DyyinREQuietScope=previous; }
 }
 static void DyyinREQManagerOpen(id manager, SEL cmd) {
-    DyyinREQuietTicket *ticket=NSThread.isMainThread ? DyyinREQuietScope : nil;
+    DyyinREQuietTicketV103 *ticket=NSThread.isMainThread ? DyyinREQuietScope : nil;
     if (NSThread.isMainThread && (!ticket || ticket.manual) && DyyinREQAdoptBusinessOpen(manager)) return;
     if (ticket && !ticket.manual) {
         if (DyyinREQRouteValid(ticket)) [ticket.session openModernWithManager:manager];
@@ -768,7 +768,7 @@ static void DyyinREQManagerOpen(id manager, SEL cmd) {
 }
 
 static id DyyinREQAioDialogRoute(id router, SEL cmd, id request) {
-    DyyinREQuietTicket *ticket=DyyinREQTicket(nil,request,nil,DyyinREModelValue(request,@"schema"));
+    DyyinREQuietTicketV103 *ticket=DyyinREQTicket(nil,request,nil,DyyinREModelValue(request,@"schema"));
     if (!ticket) {
         if (NSThread.isMainThread && DyyinREQuietPending) DyyinRecordHook(@"红包静默 / AioLink请求归属",NO);
         return ((id(*)(id,SEL,id))DyyinREQuietOrigAioDialog)(router,cmd,request);
@@ -788,14 +788,14 @@ static id DyyinREQAioDialogRoute(id router, SEL cmd, id request) {
     }
 
     DyyinRecordHook(@"红包静默 / AioLink请求归属",YES);
-    DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
     @try { return ((id(*)(id,SEL,id))DyyinREQuietOrigAioDialog)(router,cmd,request); }
     @finally { DyyinREQuietScope=previous; }
 }
 
 typedef void (^DyyinREQRedirectCompletion)(NSString *, NSDictionary *, NSError *);
 static void DyyinREQRedirectRoute(id router, SEL cmd, id params, id completion) {
-    DyyinREQuietTicket *ticket=DyyinREQTicket(nil,params,nil,nil);
+    DyyinREQuietTicketV103 *ticket=DyyinREQTicket(nil,params,nil,nil);
     id official=(__bridge id)DyyinREQOfficialScope;
     if (!ticket) {
 
@@ -842,7 +842,7 @@ static void DyyinREQRedirectRoute(id router, SEL cmd, id params, id completion) 
                 }
             }
             DyyinRecordHook(@"红包静默 / 重定向回调恢复",YES);
-            DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
+            DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
             void *officialPrevious=DyyinREQOfficialScope; DyyinREQOfficialScope=(__bridge void *)official;
             @try { nativeFinish(schema,queryItems,error); }
             @catch (__unused NSException *exception) {
@@ -856,29 +856,29 @@ static void DyyinREQRedirectRoute(id router, SEL cmd, id params, id completion) 
     ((void(*)(id,SEL,id,id))DyyinREQuietOrigRedirect)(router,cmd,params,scoped);
 }
 static id DyyinREQOpenRoute(id cls, SEL cmd, id config, id context, id completion) {
-    DyyinREQuietTicket *ticket=DyyinREQTicket(nil,config,context,nil);
+    DyyinREQuietTicketV103 *ticket=DyyinREQTicket(nil,config,context,nil);
     if (!ticket) return ((id(*)(id,SEL,id,id,id))DyyinREQuietOrigOpen)(cls,cmd,config,context,completion);
     DyyinREQTag(config,ticket);
     if (!DyyinREQRouteValid(ticket)) return nil;
-    DyyinREQuietTicket *previous=DyyinREQuietScope; if (ticket) DyyinREQuietScope=ticket;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; if (ticket) DyyinREQuietScope=ticket;
     @try {
         id result=((id(*)(id,SEL,id,id,id))DyyinREQuietOrigOpen)(cls,cmd,config,context,completion);
         DyyinREQTag(result,ticket); return result;
     } @finally { DyyinREQuietScope=previous; }
 }
 static id DyyinREQCreateRoute(id cls, SEL cmd, id config, id context, id url, id completion) {
-    DyyinREQuietTicket *ticket=DyyinREQTicket(nil,config,context,url);
+    DyyinREQuietTicketV103 *ticket=DyyinREQTicket(nil,config,context,url);
     if (!ticket) return ((id(*)(id,SEL,id,id,id,id))DyyinREQuietOrigCreate)(cls,cmd,config,context,url,completion);
     DyyinREQTag(config,ticket);
     if (!DyyinREQRouteValid(ticket)) return nil;
-    DyyinREQuietTicket *previous=DyyinREQuietScope; if (ticket) DyyinREQuietScope=ticket;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; if (ticket) DyyinREQuietScope=ticket;
     @try {
         id result=((id(*)(id,SEL,id,id,id,id))DyyinREQuietOrigCreate)(cls,cmd,config,context,url,completion);
         DyyinREQTag(result,ticket); return result;
     } @finally { DyyinREQuietScope=previous; }
 }
 static void DyyinREQShowRoute(id cls, SEL cmd, id context, id config, id vc, id completion) {
-    DyyinREQuietTicket *ticket=DyyinREQTicket(vc,config,context,nil);
+    DyyinREQuietTicketV103 *ticket=DyyinREQTicket(vc,config,context,nil);
     if (!ticket) {
         if (NSThread.isMainThread && DyyinREQuietPending) DyyinRecordHook(@"红包静默 / BDX展示归属",NO);
         ((void(*)(id,SEL,id,id,id,id))DyyinREQuietOrigShow)(cls,cmd,context,config,vc,DyyinREQOfficialCompletion(vc,completion));
@@ -890,7 +890,7 @@ static void DyyinREQShowRoute(id cls, SEL cmd, id context, id config, id vc, id 
         DyyinREQInScope(ticket,^{ ((void(*)(id,SEL,id,id,id,id))DyyinREQuietOrigShow)(cls,cmd,context,config,vc,DyyinREQOfficialCompletion(vc,completion)); });
         DyyinREQOfficialMounted(vc,objc_getAssociatedObject(vc,&DyyinREQOfficialKey)); return;
     }
-    DyyinREQuietSession *session=ticket.session;
+    DyyinREQuietSessionV103 *session=ticket.session;
     @try { if (!ticket.retired && [session attach:vc router:nil schema:nil context:context completion:completion]) { DyyinRecordHook(@"红包静默 / BDX静默挂载",YES); return; } }
     @catch (__unused NSException *e) {}
     DyyinRecordHook(@"红包静默 / BDX静默挂载",NO);
@@ -898,15 +898,15 @@ static void DyyinREQShowRoute(id cls, SEL cmd, id context, id config, id vc, id 
     [session cancel];
 }
 static void DyyinREQShowVCRoute(id vc, SEL cmd) {
-    DyyinREQuietTicket *ticket=DyyinREQTicket(vc,DyyinREModelValue(vc,@"config"),DyyinREModelValue(vc,@"context"),nil);
+    DyyinREQuietTicketV103 *ticket=DyyinREQTicket(vc,DyyinREModelValue(vc,@"config"),DyyinREModelValue(vc,@"context"),nil);
     if (!ticket) { ((void(*)(id,SEL))DyyinREQuietOrigShowVC)(vc,cmd); return; }
     if (!DyyinREQRouteValid(ticket)) return;
-    DyyinREQuietTicket *previous=DyyinREQuietScope; if (ticket) DyyinREQuietScope=ticket;
+    DyyinREQuietTicketV103 *previous=DyyinREQuietScope; if (ticket) DyyinREQuietScope=ticket;
     @try { ((void(*)(id,SEL))DyyinREQuietOrigShowVC)(vc,cmd); }
     @finally { DyyinREQuietScope=previous; }
 }
 static void DyyinREQTransitionRoute(id router, SEL cmd, id schema, id vc, id from, id context, id completion, id *error) {
-    DyyinREQuietTicket *ticket=DyyinREQTicket(vc,nil,context,schema);
+    DyyinREQuietTicketV103 *ticket=DyyinREQTicket(vc,nil,context,schema);
     if (!ticket) {
         if (NSThread.isMainThread && DyyinREQuietPending) DyyinRecordHook(@"红包静默 / Annie展示归属",NO);
         ((void(*)(id,SEL,id,id,id,id,id,id*))DyyinREQuietOrigTransition)(router,cmd,schema,vc,from,context,DyyinREQOfficialCompletion(vc,completion),error);
@@ -915,13 +915,13 @@ static void DyyinREQTransitionRoute(id router, SEL cmd, id schema, id vc, id fro
     DyyinRecordHook(@"红包静默 / Annie展示归属",YES);
     DyyinREQTag(vc,ticket);
     if (ticket.manual && DyyinREQRouteValid(ticket)) {
-        DyyinREQuietTicket *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
+        DyyinREQuietTicketV103 *previous=DyyinREQuietScope; DyyinREQuietScope=ticket;
         @try { ((void(*)(id,SEL,id,id,id,id,id,id*))DyyinREQuietOrigTransition)(router,cmd,schema,vc,from,context,DyyinREQOfficialCompletion(vc,completion),error); }
         @finally { DyyinREQuietScope=previous; }
         DyyinREQOfficialMounted(vc,objc_getAssociatedObject(vc,&DyyinREQOfficialKey));
         return;
     }
-    DyyinREQuietSession *session=ticket.session;
+    DyyinREQuietSessionV103 *session=ticket.session;
     @try { if (!ticket.retired && [session attach:vc router:router schema:schema context:context completion:completion]) { DyyinRecordHook(@"红包静默 / Annie静默挂载",YES); return; } }
     @catch (__unused NSException *e) {}
     DyyinRecordHook(@"红包静默 / Annie静默挂载",NO);
@@ -929,13 +929,13 @@ static void DyyinREQTransitionRoute(id router, SEL cmd, id schema, id vc, id fro
     [session cancel];
 }
 static void DyyinREQDismissRoute(id vc, SEL cmd, BOOL animated, id completion) {
-    DyyinREQuietTicket *ticket=objc_getAssociatedObject(vc,&DyyinREQuietKey);
+    DyyinREQuietTicketV103 *ticket=objc_getAssociatedObject(vc,&DyyinREQuietKey);
     if (!ticket) {
         ((void(*)(id,SEL,BOOL,id))DyyinREQuietOrigDismiss)(vc,cmd,animated,completion);
         objc_setAssociatedObject(vc,&DyyinREQOfficialNotifiedKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC); return;
     }
     if (ticket.manual) {
-        DyyinREQBusinessOpen *opening=ticket.businessOpen;
+        DyyinREQBusinessOpenV103 *opening=ticket.businessOpen;
         if (opening.manual==ticket) { opening.closed=YES; opening.nativeResult=nil; opening.manualController=nil; }
         DyyinREQInScope(ticket,^{ ((void(*)(id,SEL,BOOL,id))DyyinREQuietOrigDismiss)(vc,cmd,animated,completion); });
         objc_setAssociatedObject(vc,&DyyinREQOfficialNotifiedKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC); return;
@@ -945,7 +945,7 @@ static void DyyinREQDismissRoute(id vc, SEL cmd, BOOL animated, id completion) {
 }
 
 static id DyyinREQAioDialog(id router, SEL cmd, id request) {
-    DyyinREQuietTicket *openingOwner=DyyinREQTicket(nil,request,nil,DyyinREModelValue(request,@"schema"));
+    DyyinREQuietTicketV103 *openingOwner=DyyinREQTicket(nil,request,nil,DyyinREModelValue(request,@"schema"));
     id repeatedResult=nil;
     if (!openingOwner && DyyinREQRepeatedBusinessOpen(router,request,&repeatedResult)) return repeatedResult;
     if (!openingOwner && DyyinREQConsumeBusinessOpen(router,request,&openingOwner) && !openingOwner) return nil;
@@ -953,7 +953,7 @@ static id DyyinREQAioDialog(id router, SEL cmd, id request) {
     void *previous=DyyinREQOfficialScope; DyyinREQOfficialScope=(__bridge void *)official;
     @try {
         id result=DyyinREQAioDialogRoute(router,cmd,request);
-        DyyinREQBusinessOpen *opening=openingOwner.businessOpen;
+        DyyinREQBusinessOpenV103 *opening=openingOwner.businessOpen;
         if (openingOwner.manual && opening.manual==openingOwner && !opening.waiting && !opening.closed) opening.nativeResult=result;
         return result;
     } @finally { DyyinREQOfficialScope=previous; }

@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinRadarNetwork.h"
 #import "DyyinAccountScope.h"
-@interface DyyinRadarRequest : NSObject
+@interface DyyinRadarRequestV103 : NSObject
 @property(nonatomic, copy) NSString *url;
 @property(nonatomic, copy) NSDictionary *params;
 @property(nonatomic, copy) NSString *owner;
@@ -14,11 +14,11 @@
 @property(nonatomic, strong) NSTimer *deadline;
 @property(nonatomic) BOOL finished;
 @end
-@implementation DyyinRadarRequest
+@implementation DyyinRadarRequestV103
 @end
-@interface DyyinRadarNetwork ()
-@property(nonatomic, strong) NSMutableArray<DyyinRadarRequest *> *queue;
-@property(nonatomic, strong) NSMutableSet<DyyinRadarRequest *> *activeSet;
+@interface DyyinRadarNetworkV103 ()
+@property(nonatomic, strong) NSMutableArray<DyyinRadarRequestV103 *> *queue;
+@property(nonatomic, strong) NSMutableSet<DyyinRadarRequestV103 *> *activeSet;
 @property(nonatomic, strong) NSTimer *pumpTimer;
 @property(nonatomic) NSTimeInterval lastStarted,lastBatchStarted;
 @property(nonatomic) BOOL batchDegraded;
@@ -27,9 +27,9 @@ NSString *DyyinRadarCurrentAccount(void) {
     return DyyinAccountScopeCurrentID();
 }
 
-@implementation DyyinRadarNetwork
+@implementation DyyinRadarNetworkV103
 + (instancetype)shared {
-    static DyyinRadarNetwork *network; static dispatch_once_t once;
+    static DyyinRadarNetworkV103 *network; static dispatch_once_t once;
     dispatch_once(&once, ^{ network = [self new]; }); return network;
 }
 - (instancetype)init {
@@ -41,19 +41,19 @@ NSString *DyyinRadarCurrentAccount(void) {
     return self;
 }
 - (void)get:(NSString *)url parameters:(NSDictionary *)parameters owner:(NSString *)owner completion:(DyyinRadarReply)completion {
-    DyyinRadarRequest *r = [DyyinRadarRequest new]; r.url = url; r.params = parameters; r.owner = owner; r.completion = completion;
+    DyyinRadarRequestV103 *r = [DyyinRadarRequestV103 new]; r.url = url; r.params = parameters; r.owner = owner; r.completion = completion;
     [self enqueue:r];
 }
 - (void)perform:(NSString *)stage owner:(NSString *)owner start:(DyyinRadarStartOperation)start completion:(DyyinRadarReply)completion {
-    DyyinRadarRequest *r = [DyyinRadarRequest new]; r.url = stage; r.owner = owner; r.start = start; r.completion = completion;
+    DyyinRadarRequestV103 *r = [DyyinRadarRequestV103 new]; r.url = stage; r.owner = owner; r.start = start; r.completion = completion;
     [self enqueue:r];
 }
-- (void)cancelRequest:(DyyinRadarRequest *)request {
+- (void)cancelRequest:(DyyinRadarRequestV103 *)request {
     dispatch_block_t cancel = request.cancellation; request.cancellation = nil;
     if (cancel) cancel();
     DyyinRadarCall(request.task, @"cancel", @[]);
 }
-- (void)enqueue:(DyyinRadarRequest *)request {
+- (void)enqueue:(DyyinRadarRequestV103 *)request {
     NSAssert(NSThread.isMainThread, @"Network broker is confined to main thread");
     request.account = DyyinRadarCurrentAccount();
     request.accountGeneration = DyyinAccountScopeGeneration();
@@ -62,9 +62,9 @@ NSString *DyyinRadarCurrentAccount(void) {
     }
     [self.queue addObject:request]; [self pump];
 }
-- (BOOL)isBatch:(DyyinRadarRequest *)request { return [request.owner hasPrefix:@"fans-library-batch"]; }
+- (BOOL)isBatch:(DyyinRadarRequestV103 *)request { return [request.owner hasPrefix:@"fans-library-batch"]; }
 - (NSUInteger)batchActiveCount {
-    NSUInteger count=0; for (DyyinRadarRequest *r in self.activeSet) if ([self isBatch:r]) count++;
+    NSUInteger count=0; for (DyyinRadarRequestV103 *r in self.activeSet) if ([self isBatch:r]) count++;
     return count;
 }
 - (void)pump {
@@ -72,7 +72,7 @@ NSString *DyyinRadarCurrentAccount(void) {
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { [self cancelAll]; return; }
     // 批量添加快车道：最多3路并发、启动间隔0.25秒；遇429降为串行+2秒间隔（队列排空后恢复）。
     // 普通请求保持原串行+2秒间隔，且不与批量请求同时跑。
-    DyyinRadarRequest *next=self.queue.firstObject;
+    DyyinRadarRequestV103 *next=self.queue.firstObject;
     NSTimeInterval now=NSProcessInfo.processInfo.systemUptime, wait=0;
     if ([self isBatch:next]) {
         NSUInteger limit=self.batchDegraded ? 1 : 3;
@@ -92,7 +92,7 @@ NSString *DyyinRadarCurrentAccount(void) {
 - (void)beginNext {
     if (!self.queue.count) return;
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) { [self cancelAll]; return; }
-    DyyinRadarRequest *r = self.queue.firstObject;
+    DyyinRadarRequestV103 *r = self.queue.firstObject;
     if ([self isBatch:r]) {
         NSUInteger limit=self.batchDegraded ? 1 : 3;
         if ([self batchActiveCount]>=limit || (self.activeSet.count && ![self batchActiveCount])) return;
@@ -101,9 +101,9 @@ NSString *DyyinRadarCurrentAccount(void) {
     if (!DyyinAccountScopeMatches(r.account,r.accountGeneration)) { [self finish:r value:nil error:DyyinRadarError(-999, @"账号已切换，请重新操作。")]; return; }
     if ([self isBatch:r]) self.lastBatchStarted = NSProcessInfo.processInfo.systemUptime;
     else self.lastStarted = NSProcessInfo.processInfo.systemUptime;
-    __weak typeof(self) weakSelf = self; __weak DyyinRadarRequest *weakRequest = r;
+    __weak typeof(self) weakSelf = self; __weak DyyinRadarRequestV103 *weakRequest = r;
     r.deadline = [NSTimer timerWithTimeInterval:15 repeats:NO block:^(NSTimer *timer) {
-        DyyinRadarRequest *request = weakRequest;
+        DyyinRadarRequestV103 *request = weakRequest;
         if (request && !request.finished) {
             [weakSelf cancelRequest:request];
             [weakSelf finish:request value:nil error:DyyinRadarError(408, @"请求超时，稍后会自动重试。")];
@@ -113,12 +113,12 @@ NSString *DyyinRadarCurrentAccount(void) {
     if (r.start) {
         DyyinRadarReply reply = ^(id value, NSError *error) {
             dispatch_async(dispatch_get_main_queue(), ^{
-                DyyinRadarRequest *request = weakRequest;
+                DyyinRadarRequestV103 *request = weakRequest;
                 if (request && !request.finished) [weakSelf finish:request value:value error:error];
             });
         };
         DyyinRadarIsCurrent current = ^BOOL {
-            DyyinRadarRequest *request = weakRequest;
+            DyyinRadarRequestV103 *request = weakRequest;
             return request && !request.finished && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
                 DyyinAccountScopeMatches(request.account,request.accountGeneration);
         };
@@ -131,7 +131,7 @@ NSString *DyyinRadarCurrentAccount(void) {
     // 原始 AWENetwork 完成回调传两个对象；两种 error 顺序都接受。
     id callback = [^(id first, id second) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            DyyinRadarRequest *request = weakRequest; if (!request || request.finished) return;
+            DyyinRadarRequestV103 *request = weakRequest; if (!request || request.finished) return;
             NSError *error = [first isKindOfClass:NSError.class] ? first : [second isKindOfClass:NSError.class] ? second : nil;
             id value = first && first != NSNull.null && ![first isKindOfClass:NSError.class] ? first : second;
             if ([value isKindOfClass:NSError.class] || value == NSNull.null) value = nil;
@@ -163,7 +163,7 @@ NSString *DyyinRadarCurrentAccount(void) {
     [self pump];
     // 任务为 nil 时仍可能同步完成；缺失回调交给看门狗处理。
 }
-- (void)finish:(DyyinRadarRequest *)request value:(id)value error:(NSError *)error {
+- (void)finish:(DyyinRadarRequestV103 *)request value:(id)value error:(NSError *)error {
     if (request.finished) return;
     request.finished = YES; [request.deadline invalidate]; request.deadline = nil; request.task = nil;
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive || !DyyinAccountScopeMatches(request.account,request.accountGeneration)) {
@@ -196,32 +196,32 @@ NSString *DyyinRadarCurrentAccount(void) {
 }
 - (void)cancelOwner:(NSString *)owner {
     NSMutableArray *cancelled = [NSMutableArray array];
-    for (DyyinRadarRequest *r in self.queue.copy) if ([r.owner isEqual:owner]) { [self.queue removeObject:r]; [cancelled addObject:r]; }
-    for (DyyinRadarRequest *r in self.activeSet.copy) if ([r.owner isEqual:owner]) { [self cancelRequest:r]; [cancelled addObject:r]; }
-    for (DyyinRadarRequest *r in cancelled) [self finish:r value:nil error:DyyinRadarError(-999, @"请求已取消。")];
+    for (DyyinRadarRequestV103 *r in self.queue.copy) if ([r.owner isEqual:owner]) { [self.queue removeObject:r]; [cancelled addObject:r]; }
+    for (DyyinRadarRequestV103 *r in self.activeSet.copy) if ([r.owner isEqual:owner]) { [self cancelRequest:r]; [cancelled addObject:r]; }
+    for (DyyinRadarRequestV103 *r in cancelled) [self finish:r value:nil error:DyyinRadarError(-999, @"请求已取消。")];
     if (!self.queue.count) { [self.pumpTimer invalidate]; self.pumpTimer = nil; }
 }
 - (void)cancelAll {
     [self.pumpTimer invalidate]; self.pumpTimer = nil;
     NSArray *queued = self.queue.copy; [self.queue removeAllObjects];
     NSArray *actives = self.activeSet.allObjects;
-    for (DyyinRadarRequest *active in actives) [self cancelRequest:active];
-    for (DyyinRadarRequest *active in actives) [self finish:active value:nil error:DyyinRadarError(-999, @"已暂停请求。")];
-    for (DyyinRadarRequest *r in queued) [self finish:r value:nil error:DyyinRadarError(-999, @"已暂停请求。")];
+    for (DyyinRadarRequestV103 *active in actives) [self cancelRequest:active];
+    for (DyyinRadarRequestV103 *active in actives) [self finish:active value:nil error:DyyinRadarError(-999, @"已暂停请求。")];
+    for (DyyinRadarRequestV103 *r in queued) [self finish:r value:nil error:DyyinRadarError(-999, @"已暂停请求。")];
 }
 - (void)accountChanged {
 
     NSMutableArray *stale = [NSMutableArray array];
-    for (DyyinRadarRequest *request in self.queue.copy)
+    for (DyyinRadarRequestV103 *request in self.queue.copy)
         if (!DyyinAccountScopeMatches(request.account,request.accountGeneration)) {
             [self.queue removeObject:request]; [stale addObject:request];
         }
-    for (DyyinRadarRequest *active in self.activeSet.copy) {
+    for (DyyinRadarRequestV103 *active in self.activeSet.copy) {
         if (!DyyinAccountScopeMatches(active.account,active.accountGeneration)) {
             [self cancelRequest:active]; [stale addObject:active];
         }
     }
-    for (DyyinRadarRequest *request in stale) [self finish:request value:nil error:DyyinRadarError(-999, @"账号已切换，已暂停请求。")];
+    for (DyyinRadarRequestV103 *request in stale) [self finish:request value:nil error:DyyinRadarError(-999, @"账号已切换，已暂停请求。")];
     if (!self.queue.count && !self.activeSet.count) { [self.pumpTimer invalidate]; self.pumpTimer = nil; }
 }
 @end

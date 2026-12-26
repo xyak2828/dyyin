@@ -2,7 +2,7 @@
 #import "DyyinRadarStore.h"
 #import "DyyinRadarPolicy.h"
 #import <TargetConditionals.h>
-@interface DyyinRadarStore ()
+@interface DyyinRadarStoreV103 ()
 @property(nonatomic, copy) NSString *accountID;
 @property(nonatomic, copy) NSString *storageError;
 @property(nonatomic, strong) NSURL *directory;
@@ -84,11 +84,11 @@ BOOL DyyinRadarBackupDocumentValid(id object,NSString *filename) {
     for (id value in [object[@"options"] allValues]) if (![value isKindOfClass:NSNumber.class]) return NO;
     return YES;
 }
-@implementation DyyinRadarStore
+@implementation DyyinRadarStoreV103
 - (void)performBackupRead:(void (^)(void))action { if(action) dispatch_sync(self.writer,action); }
 
 + (instancetype)shared {
-    static DyyinRadarStore *store; static dispatch_once_t once;
+    static DyyinRadarStoreV103 *store; static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSURL *base = [NSFileManager.defaultManager URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
         store = [[self alloc] initWithDirectory:[base URLByAppendingPathComponent:@"DyyinRadar" isDirectory:YES]];
