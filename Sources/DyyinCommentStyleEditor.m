@@ -35,9 +35,9 @@ NSAttributedString *DyyinCommentPresetStylePreview(NSString *sample, NSInteger t
     return DyyinCommentRenderPlan(DyyinCommentPresetPreview(sample,type,pattern));
 }
 
-@interface DyyinCommentPresetTypePicker : UITableViewController
+@interface DyyinCommentPresetTypePickerV103 : UITableViewController
 @end
-@implementation DyyinCommentPresetTypePicker
+@implementation DyyinCommentPresetTypePickerV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"选择蓝字标识"; DyyinStyleController(self);
@@ -79,17 +79,17 @@ NSAttributedString *DyyinCommentPresetStylePreview(NSString *sample, NSInteger t
 
 void DyyinPresentCommentPresetTypePicker(UIViewController *source) {
     if (![DyyinString(@"comments.publishColor") isEqual:@"preset"]) return;
-    DyyinPresentController(source,[DyyinCommentPresetTypePicker new]);
+    DyyinPresentController(source,[DyyinCommentPresetTypePickerV103 new]);
 }
 
-@interface DyyinCommentSymbolEditor : UITableViewController
+@interface DyyinCommentSymbolEditorV103 : UITableViewController
 @property(nonatomic,copy) NSArray *originalRules;
 @property(nonatomic,strong) NSMutableArray *draft;
 @property(nonatomic) NSUInteger index;
 @property(nonatomic,weak) UIAlertController *symbolAlert;
 @end
 
-@implementation DyyinCommentSymbolEditor
+@implementation DyyinCommentSymbolEditorV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad];
@@ -208,7 +208,7 @@ void DyyinPresentCommentPresetTypePicker(UIViewController *source) {
 void DyyinPresentCommentSymbolEditor(UIViewController *source, NSUInteger index) {
     NSArray *rules=DyyinCommentSymbolRules([DyyinPreferences() objectForKey:@"comments.colorSymbols"]);
     if (index>rules.count || index>=8) return;
-    DyyinCommentSymbolEditor *editor=[DyyinCommentSymbolEditor new];
+    DyyinCommentSymbolEditorV103 *editor=[DyyinCommentSymbolEditorV103 new];
     editor.originalRules=rules; editor.draft=[rules mutableCopy]; editor.index=index;
     if (index==rules.count) {
         NSDictionary *rule=DyyinCommentSuggestedSymbolRule(rules);
@@ -229,12 +229,12 @@ void DyyinPresentCommentSymbolEditor(UIViewController *source, NSUInteger index)
 typedef NS_ENUM(NSInteger, DyyinSortIconRow) {
     DyyinSortIconPhotos, DyyinSortIconFiles, DyyinSortIconCrop, DyyinSortIconBackground, DyyinSortIconReset
 };
-@interface DyyinCommentSortAppearanceEditor : UITableViewController <PHPickerViewControllerDelegate>
+@interface DyyinCommentSortAppearanceEditorV103 : UITableViewController <PHPickerViewControllerDelegate>
 @property(nonatomic) NSUInteger selectionGeneration;
 @property(nonatomic) UIUserInterfaceStyle selectingStyle;
 @property(nonatomic) BOOL loading;
 @end
-@implementation DyyinCommentSortAppearanceEditor
+@implementation DyyinCommentSortAppearanceEditorV103
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad { [super viewDidLoad]; self.title=@"排序按钮外观"; DyyinStyleController(self); }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 3; }
@@ -269,7 +269,7 @@ typedef NS_ENUM(NSInteger, DyyinSortIconRow) {
         cell.detailTextLabel.text=@"透明 PNG、GIF、APNG";
         NSString *token=DyyinString(DyyinSortButtonAssetKey(style));
         if (indexPath.row==DyyinSortIconPhotos && DyyinIsLiveEntryAsset(token)) {
-            DyyinLiveEntryImageView *preview=[[DyyinLiveEntryImageView alloc] initWithFrame:CGRectMake(0,0,36,36)];
+            DyyinLiveEntryImageViewV103 *preview=[[DyyinLiveEntryImageViewV103 alloc] initWithFrame:CGRectMake(0,0,36,36)];
             cell.accessoryView=preview;
             DyyinLoadLiveEntryAsset(token,^(UIImage *image){ preview.image=image; });
         }
@@ -340,5 +340,5 @@ typedef NS_ENUM(NSInteger, DyyinSortIconRow) {
 @end
 void DyyinPresentCommentSortAppearanceEditor(UIViewController *source) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{ DyyinPresentCommentSortAppearanceEditor(source); }); return; }
-    if (source) DyyinPresentController(source,[DyyinCommentSortAppearanceEditor new]);
+    if (source) DyyinPresentController(source,[DyyinCommentSortAppearanceEditorV103 new]);
 }

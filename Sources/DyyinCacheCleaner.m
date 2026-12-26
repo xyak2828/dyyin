@@ -16,29 +16,29 @@ static NSDictionary *DyyinLastCacheStatistics, *DyyinLastCacheResult, *DyyinVisi
 static CFAbsoluteTime DyyinCacheLastScan;
 static dispatch_source_t DyyinCacheTimer;
 
-@interface DyyinCacheRoot : NSObject
+@interface DyyinCacheRootV103 : NSObject
 @property(nonatomic, copy) NSString *path;
 @property(nonatomic) int descriptor;
 @property(nonatomic) int scope;
 @property(nonatomic) uint64_t bytes;
 @property(nonatomic) uint64_t reclaimable;
 @end
-@implementation DyyinCacheRoot
+@implementation DyyinCacheRootV103
 - (instancetype)init { if ((self = [super init])) _descriptor = -1; return self; }
 - (void)dealloc { if (_descriptor >= 0) close(_descriptor); }
 @end
-@interface DyyinCacheFile : NSObject
-@property(nonatomic, strong) DyyinCacheRoot *root;
+@interface DyyinCacheFileV103 : NSObject
+@property(nonatomic, strong) DyyinCacheRootV103 *root;
 @property(nonatomic, copy) NSString *relative;
 @property(nonatomic) struct stat snapshot;
 @property(nonatomic) double newestWrite;
 @property(nonatomic) int kind;
 @end
-@implementation DyyinCacheFile @end
+@implementation DyyinCacheFileV103 @end
 
-@interface DyyinCacheJob : NSObject { @public DyyinCacheWalker walker; }
-@property(nonatomic, strong) NSArray<DyyinCacheRoot *> *roots;
-@property(nonatomic, strong) NSMutableArray<DyyinCacheFile *> *oldest;
+@interface DyyinCacheJobV103 : NSObject { @public DyyinCacheWalker walker; }
+@property(nonatomic, strong) NSArray<DyyinCacheRootV103 *> *roots;
+@property(nonatomic, strong) NSMutableArray<DyyinCacheFileV103 *> *oldest;
 @property(nonatomic, strong) NSMutableArray *completions;
 @property(nonatomic, strong) NSMutableSet<NSString *> *skippedFiles;
 @property(nonatomic) NSUInteger rootIndex;
@@ -67,11 +67,11 @@ static dispatch_source_t DyyinCacheTimer;
 @property(nonatomic) CFAbsoluteTime started;
 @property(nonatomic) CFAbsoluteTime published;
 @end
-@implementation DyyinCacheJob
+@implementation DyyinCacheJobV103
 - (instancetype)init { if ((self = [super init])) { _oldest = [NSMutableArray array]; _completions = [NSMutableArray array]; _skippedFiles = [NSMutableSet set]; _started = CFAbsoluteTimeGetCurrent(); } return self; }
 - (void)dealloc { DyyinCacheWalkClose(&walker); }
 @end
-static DyyinCacheJob *DyyinActiveCacheJob;
+static DyyinCacheJobV103 *DyyinActiveCacheJob;
 
 NSDictionary *DyyinCachedCacheStatistics(void) { return NSThread.isMainThread ? DyyinVisibleCacheStatistics : nil; }
 NSString *DyyinCacheFormatBytes(uint64_t bytes) {
@@ -110,7 +110,7 @@ static BOOL DyyinCacheIsPluginConfiguration(NSString *relative, NSArray<NSString
     return DyyinCachePluginConfiguration(relative.UTF8String, plugins, count);
 }
 static NSString *DyyinCacheIdentity(struct stat st) { return [NSString stringWithFormat:@"%llu:%llu", (unsigned long long)st.st_dev, (unsigned long long)st.st_ino]; }
-static NSArray<DyyinCacheRoot *> *DyyinCacheRoots(BOOL *incomplete) {
+static NSArray<DyyinCacheRootV103 *> *DyyinCacheRoots(BOOL *incomplete) {
     NSString *home = NSHomeDirectory().stringByResolvingSymlinksInPath;
     int container = open(home.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
     if (container < 0) { *incomplete = YES; return @[]; }
@@ -120,36 +120,36 @@ static NSArray<DyyinCacheRoot *> *DyyinCacheRoots(BOOL *incomplete) {
         char leaf[256]; NSString *anchor = [relative stringByAppendingPathComponent:@".dyyin-check"];
         int descriptor = DyyinCacheOpenParent(container, anchor.fileSystemRepresentation, leaf);
         if (descriptor < 0) { if (errno != ENOENT) *incomplete = YES; continue; }
-        DyyinCacheRoot *root = [DyyinCacheRoot new]; root.descriptor = descriptor; root.scope = scope;
+        DyyinCacheRootV103 *root = [DyyinCacheRootV103 new]; root.descriptor = descriptor; root.scope = scope;
         root.path = [home stringByAppendingPathComponent:relative];
         [roots addObject:root];
     }
     close(container); return roots;
 }
-static BOOL DyyinCacheOpenAllowed(DyyinCacheJob *job) {
+static BOOL DyyinCacheOpenAllowed(DyyinCacheJobV103 *job) {
     return job.activationGeneration == atomic_load_explicit(&DyyinCacheOpenGeneration, memory_order_relaxed) && DyyinCacheEventEnabled(job.activationEvent, atomic_load_explicit(&DyyinCacheOnLaunch, memory_order_relaxed), atomic_load_explicit(&DyyinCacheOnReturn, memory_order_relaxed)) && atomic_load_explicit(&DyyinCacheForeground, memory_order_relaxed);
 }
-static BOOL DyyinCacheJobCanRemove(DyyinCacheJob *job) {
+static BOOL DyyinCacheJobCanRemove(DyyinCacheJobV103 *job) {
     return job.remove && (job.manual ? !atomic_load_explicit(&DyyinCacheCancelled, memory_order_acquire) : DyyinCacheOpenAllowed(job) || (job.byRules && atomic_load_explicit(&DyyinCacheEnabled, memory_order_relaxed)));
 }
-static BOOL DyyinCacheFileAllowed(DyyinCacheFile *file, DyyinCacheJob *job) {
+static BOOL DyyinCacheFileAllowed(DyyinCacheFileV103 *file, DyyinCacheJobV103 *job) {
     return DyyinCacheJobCanRemove(job) && DyyinCacheDeletionAllowed(job.manual || DyyinCacheOpenAllowed(job), atomic_load_explicit(&DyyinCacheEnabled, memory_order_relaxed),
         (job.manual && atomic_load_explicit(&DyyinCacheCancelled, memory_order_acquire)), file.root.scope, job.managedBytes,
         DyyinCacheByteLimit(atomic_load_explicit(&DyyinCacheMaxMB, memory_order_relaxed)), file.newestWrite,
         NSDate.date.timeIntervalSince1970, atomic_load_explicit(&DyyinCacheMaxAge, memory_order_relaxed));
 }
-static BOOL DyyinCacheRemoveFile(DyyinCacheFile *file, DyyinCacheJob *job, uint64_t *bytes) {
+static BOOL DyyinCacheRemoveFile(DyyinCacheFileV103 *file, DyyinCacheJobV103 *job, uint64_t *bytes) {
     if (DyyinCacheIsPluginConfiguration(file.relative, job.pluginNames) || !DyyinCacheFileAllowed(file, job)) return NO;
     struct stat expected = file.snapshot;
     if (job.manual || DyyinCacheOpenAllowed(job))
         return DyyinCacheUnlinkCurrent(file.root.descriptor, file.relative.fileSystemRepresentation, &expected, bytes);
     return DyyinCacheUnlinkVerified(file.root.descriptor, file.relative.fileSystemRepresentation, &expected);
 }
-static NSDictionary *DyyinCacheSnapshot(DyyinCacheJob *job, NSString *phase) {
+static NSDictionary *DyyinCacheSnapshot(DyyinCacheJobV103 *job, NSString *phase) {
     NSMutableArray *categories = [NSMutableArray array];
     NSArray *names = @[@"", @"应用缓存", @"临时文件", @"页面资源", @"投屏缓存", @"诊断日志"];
     NSArray *keys = @[@"", @"media", @"temporary", @"resources", @"cast", @"logs"];
-    for (DyyinCacheRoot *root in job.roots) [categories addObject:@{@"key": keys[root.scope], @"title": names[root.scope], @"bytes": @(root.bytes), @"reclaimableBytes": @(root.reclaimable)}];
+    for (DyyinCacheRootV103 *root in job.roots) [categories addObject:@{@"key": keys[root.scope], @"title": names[root.scope], @"bytes": @(root.bytes), @"reclaimableBytes": @(root.reclaimable)}];
     BOOL busy = ![phase isEqualToString:@"idle"];
     NSString *status = @"用量已更新，清理范围内仅保留插件配置";
     if ([phase isEqualToString:@"scanning"]) status = [NSString stringWithFormat:@"正在统计 · 已检查 %lu 个文件", (unsigned long)job.count];
@@ -172,7 +172,7 @@ static NSDictionary *DyyinCacheSnapshot(DyyinCacheJob *job, NSString *phase) {
     }
     return result;
 }
-static void DyyinCachePublish(DyyinCacheJob *job, NSString *phase, BOOL force) {
+static void DyyinCachePublish(DyyinCacheJobV103 *job, NSString *phase, BOOL force) {
     if (!force && CFAbsoluteTimeGetCurrent() - job.published < .35) return;
     job.published = CFAbsoluteTimeGetCurrent();
     NSDictionary *snapshot = DyyinCacheSnapshot(job, phase); DyyinLastCacheStatistics = snapshot;
@@ -181,7 +181,7 @@ static void DyyinCachePublish(DyyinCacheJob *job, NSString *phase, BOOL force) {
         [NSNotificationCenter.defaultCenter postNotificationName:DyyinCacheStatisticsChangedNotification object:nil userInfo:snapshot];
     });
 }
-static void DyyinCacheFinish(DyyinCacheJob *job) {
+static void DyyinCacheFinish(DyyinCacheJobV103 *job) {
     DyyinCacheWalkClose(&job->walker);
     if (DyyinCacheRecordCleanup(job.remove, job.manual || job.activationEvent != DyyinCacheEventNone,
         job.deletedCount, job.incomplete || job.skipped || job.cancelled)) {
@@ -199,13 +199,13 @@ static void DyyinCacheFinish(DyyinCacheJob *job) {
     atomic_store_explicit(&DyyinCacheManualPending, false, memory_order_release);
     dispatch_async(dispatch_get_main_queue(), ^{ for (void (^completion)(NSDictionary *) in callbacks) completion(statistics); });
 }
-static void DyyinCacheStep(DyyinCacheJob *job);
-static void DyyinCacheDeleteStep(DyyinCacheJob *job) {
+static void DyyinCacheStep(DyyinCacheJobV103 *job);
+static void DyyinCacheDeleteStep(DyyinCacheJobV103 *job) {
     @autoreleasepool {
         CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + .04; NSUInteger examined = 0;
         while (job.deleteIndex < job.oldest.count && examined++ < 256 && CFAbsoluteTimeGetCurrent() < deadline) {
             if (!DyyinCacheJobCanRemove(job)) { job.cancelled = job.manual; DyyinCacheFinish(job); return; }
-            DyyinCacheFile *file = job.oldest[job.deleteIndex++];
+            DyyinCacheFileV103 *file = job.oldest[job.deleteIndex++];
             if (!DyyinCacheFileAllowed(file, job)) continue;
             uint64_t size = (uint64_t)file.snapshot.st_size;
             job.reclaimableBytes -= MIN(job.reclaimableBytes, size); file.root.reclaimable -= MIN(file.root.reclaimable, size);
@@ -221,24 +221,24 @@ static void DyyinCacheDeleteStep(DyyinCacheJob *job) {
             if (job.overflow && (job.passDeleted || job.passSkipped) && DyyinCacheJobCanRemove(job)) {
                 job.rootIndex = 0; job.bytes = 0; job.count = 0; job.managedBytes = 0; job.reclaimableBytes = 0;
                 job.passDeleted = 0; job.passSkipped = 0; job.deleteIndex = 0; job.overflow = NO; job.scanFinished = NO; [job.oldest removeAllObjects];
-                for (DyyinCacheRoot *root in job.roots) { root.bytes = 0; root.reclaimable = 0; }
+                for (DyyinCacheRootV103 *root in job.roots) { root.bytes = 0; root.reclaimable = 0; }
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 100 * NSEC_PER_MSEC), DyyinCacheQueue, ^{ DyyinCacheStep(job); }); return;
             }
             job.verifying = YES; job.rootIndex = 0; job.bytes = 0; job.count = 0;
             job.managedBytes = 0; job.reclaimableBytes = 0; job.scanFinished = NO;
             [job.oldest removeAllObjects];
-            for (DyyinCacheRoot *root in job.roots) { root.bytes = 0; root.reclaimable = 0; }
+            for (DyyinCacheRootV103 *root in job.roots) { root.bytes = 0; root.reclaimable = 0; }
             dispatch_async(DyyinCacheQueue, ^{ DyyinCacheStep(job); }); return;
         }
     }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 10 * NSEC_PER_MSEC), DyyinCacheQueue, ^{ DyyinCacheDeleteStep(job); });
 }
-static void DyyinCacheStep(DyyinCacheJob *job) {
+static void DyyinCacheStep(DyyinCacheJobV103 *job) {
     @autoreleasepool {
         if (job.manual && atomic_load_explicit(&DyyinCacheCancelled, memory_order_acquire)) { job.cancelled = YES; DyyinCacheFinish(job); return; }
         CFAbsoluteTime deadline = CFAbsoluteTimeGetCurrent() + (job.remove ? .04 : .06); NSUInteger entries = 0;
         while (job.rootIndex < job.roots.count && entries++ < (job.remove ? 1000 : 12000) && CFAbsoluteTimeGetCurrent() < deadline) {
-            DyyinCacheRoot *root = job.roots[job.rootIndex];
+            DyyinCacheRootV103 *root = job.roots[job.rootIndex];
             if (!job->walker.frames && !DyyinCacheWalkStart(&job->walker, root.descriptor)) { job.incomplete = YES; job.rootIndex++; continue; }
             job->walker.pruneEmpty = job.verifying && DyyinCacheJobCanRemove(job);
             char path[4096]; struct stat st; int parent = -1;
@@ -251,7 +251,7 @@ static void DyyinCacheStep(DyyinCacheJob *job) {
             int kind = DyyinCacheFileKind(root.scope, path); if (!kind) continue;
             if (!job.verifying && [job.skippedFiles containsObject:DyyinCacheIdentity(st)]) continue;
             job.managedBytes = DyyinCacheAddBytes(job.managedBytes, size);
-            DyyinCacheFile *file = [DyyinCacheFile new]; file.root = root; file.relative = relative; file.snapshot = st; file.kind = kind;
+            DyyinCacheFileV103 *file = [DyyinCacheFileV103 new]; file.root = root; file.relative = relative; file.snapshot = st; file.kind = kind;
             file.newestWrite = MAX((double)st.st_mtime, (double)st.st_ctime);
             if (!DyyinCacheIdle(root.scope, file.newestWrite, NSDate.date.timeIntervalSince1970)) continue;
             job.reclaimableBytes = DyyinCacheAddBytes(job.reclaimableBytes, size); root.reclaimable = DyyinCacheAddBytes(root.reclaimable, size);
@@ -268,7 +268,7 @@ static void DyyinCacheStep(DyyinCacheJob *job) {
                 }
                 continue;
             }
-            NSUInteger position = [job.oldest indexOfObject:file inSortedRange:NSMakeRange(0, job.oldest.count) options:NSBinarySearchingInsertionIndex usingComparator:^NSComparisonResult(DyyinCacheFile *a, DyyinCacheFile *b) {
+            NSUInteger position = [job.oldest indexOfObject:file inSortedRange:NSMakeRange(0, job.oldest.count) options:NSBinarySearchingInsertionIndex usingComparator:^NSComparisonResult(DyyinCacheFileV103 *a, DyyinCacheFileV103 *b) {
                 if (a.newestWrite != b.newestWrite) return a.newestWrite < b.newestWrite ? NSOrderedAscending : NSOrderedDescending;
                 return [a.relative compare:b.relative];
             }];
@@ -303,7 +303,7 @@ static void DyyinCacheStart(int mode, NSUInteger generation, NSArray<NSString *>
         if (completion) [DyyinActiveCacheJob.completions addObject:[completion copy]];
         DyyinCachePublish(DyyinActiveCacheJob, DyyinActiveCacheJob.scanFinished ? @"cleaning" : @"scanning", YES); return;
     }
-    DyyinCacheJob *job = [DyyinCacheJob new]; BOOL incomplete = NO; job.roots = DyyinCacheRoots(&incomplete);
+    DyyinCacheJobV103 *job = [DyyinCacheJobV103 new]; BOOL incomplete = NO; job.roots = DyyinCacheRoots(&incomplete);
     job.incomplete = incomplete; job.remove = mode > 0; job.manual = mode == 2; job.byRules = mode == 1; job.activationEvent = mode >= DyyinCacheEventLaunch ? mode : DyyinCacheEventNone; job.activationGeneration = generation;
     if (completion) [job.completions addObject:[completion copy]];
     job.pluginNames = plugins;

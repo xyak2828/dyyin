@@ -66,22 +66,22 @@ static NSDictionary *DYCSDescriptor(id model,id value,NSString *fallback) {
         @"likes":DyyinRead(model,@"diggCount") ?: @(-1),@"time":DyyinRead(model,@"createTime") ?: @(-1),
         @"replies":DyyinRead(model,@"subCommentCount") ?: DyyinRead(model,@"subReplyCommentCount") ?: @(-1),@"media":@(media)};
 }
-@interface DyyinCommentSortSession : NSObject
+@interface DyyinCommentSortSessionV103 : NSObject
 @property(nonatomic,weak) id model;
 @property(nonatomic,weak) UIViewController *controller;
 @property(nonatomic,copy) NSString *work;
-@property(nonatomic,strong) DyyinCommentSortOrder *sections;
+@property(nonatomic,strong) DyyinCommentSortOrderV103 *sections;
 @property(nonatomic,strong) NSMapTable *rows;
 @property(nonatomic) BOOL applying,pending,reset,active,busy,supported;
 @property(nonatomic) NSUInteger eligible;
 @end
-@implementation DyyinCommentSortSession
-- (instancetype)init { if ((self=[super init])) { _sections=[DyyinCommentSortOrder new]; _rows=[NSMapTable weakToStrongObjectsMapTable]; } return self; }
+@implementation DyyinCommentSortSessionV103
+- (instancetype)init { if ((self=[super init])) { _sections=[DyyinCommentSortOrderV103 new]; _rows=[NSMapTable weakToStrongObjectsMapTable]; } return self; }
 @end
-static DyyinCommentSortSession *DyyinCommentSortSessionFor(id model) {
+static DyyinCommentSortSessionV103 *DyyinCommentSortSessionFor(id model) {
     if (!model) return nil;
-    DyyinCommentSortSession *state=objc_getAssociatedObject(model,&DyyinCommentSortSessionKey);
-    if (!state) { state=[DyyinCommentSortSession new]; state.model=model; objc_setAssociatedObject(model,&DyyinCommentSortSessionKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [DyyinCommentSortSessions addObject:state]; }
+    DyyinCommentSortSessionV103 *state=objc_getAssociatedObject(model,&DyyinCommentSortSessionKey);
+    if (!state) { state=[DyyinCommentSortSessionV103 new]; state.model=model; objc_setAssociatedObject(model,&DyyinCommentSortSessionKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [DyyinCommentSortSessions addObject:state]; }
     return state;
 }
 static NSString *DYCSMode(NSString *work) {
@@ -99,7 +99,7 @@ static void DYCSSaveMode(NSString *work,NSString *mode) {
     DyyinSet(@"comments.sortChoices",choices);
 }
 
-static NSArray *DYCSArrangeRows(id section,NSArray *models,DyyinCommentSortSession *state,NSString *mode,BOOL reset) {
+static NSArray *DYCSArrangeRows(id section,NSArray *models,DyyinCommentSortSessionV103 *state,NSString *mode,BOOL reset) {
     NSMutableArray *groups=[NSMutableArray new]; NSMutableDictionary *group=nil;
     NSString *rootID=nil;
     for (id value in models) {
@@ -114,14 +114,14 @@ static NSArray *DYCSArrangeRows(id section,NSArray *models,DyyinCommentSortSessi
         }
     }
     if (groups.count<2) return models;
-    DyyinCommentSortOrder *order=[state.rows objectForKey:section];
-    if (!order) { order=[DyyinCommentSortOrder new]; [state.rows setObject:order forKey:section]; }
+    DyyinCommentSortOrderV103 *order=[state.rows objectForKey:section];
+    if (!order) { order=[DyyinCommentSortOrderV103 new]; [state.rows setObject:order forKey:section]; }
     NSArray *sorted=[order arrange:groups mode:mode reset:reset];
     NSMutableArray *result=[NSMutableArray new];
     for (NSDictionary *entry in sorted) { [result addObjectsFromArray:entry[@"value"]]; if ([entry[@"movable"] boolValue]) state.eligible++; }
     return result;
 }
-static NSArray *DYCSArrange(NSArray *sections,DyyinCommentSortSession *state,BOOL delivery) {
+static NSArray *DYCSArrange(NSArray *sections,DyyinCommentSortSessionV103 *state,BOOL delivery) {
     if (!state || state.applying) return sections;
     state.supported=NO; state.eligible=0;
     if (![sections isKindOfClass:NSArray.class] || sections.count>2048) return sections;
@@ -146,7 +146,7 @@ static NSArray *DYCSArrange(NSArray *sections,DyyinCommentSortSession *state,BOO
     }
     if (!work.length) return sections;
     BOOL reset=(delivery && state.reset) || (state.work && ![state.work isEqual:work]);
-    if (reset) { state.sections=[DyyinCommentSortOrder new]; [state.rows removeAllObjects]; }
+    if (reset) { state.sections=[DyyinCommentSortOrderV103 new]; [state.rows removeAllObjects]; }
     state.work=work; if (delivery) state.reset=NO; state.supported=YES;
     NSString *mode=DYCSMode(work); BOOL wasActive=state.active; state.active=![mode isEqual:@"default"];
     BOOL baselineReset=reset || (!wasActive && !state.active);
@@ -180,7 +180,7 @@ static NSArray *DYCSArrange(NSArray *sections,DyyinCommentSortSession *state,BOO
         return result;
     } @finally { state.applying=NO; }
 }
-static void DYCSApply(DyyinCommentSortSession *state) {
+static void DYCSApply(DyyinCommentSortSessionV103 *state) {
     if (!state || state.applying || state.busy || !NSThread.isMainThread) return;
     id model=state.model; NSArray *before=DyyinRead(model,@"sectionViewModelsArray");
     SEL update=NSSelectorFromString(@"updateBySectionViewModels:animated:sync:");
@@ -206,10 +206,10 @@ static void DYCSApply(DyyinCommentSortSession *state) {
     } @finally { state.applying=NO; }
     if ([mode isEqual:@"default"]) [state.rows removeAllObjects];
 }
-static void DYCSSchedule(DyyinCommentSortSession *state) {
+static void DYCSSchedule(DyyinCommentSortSessionV103 *state) {
     if (!state || state.pending || state.applying || (!DyyinBool(@"comments.sortEnabled") && !state.active)) return;
-    state.pending=YES; __weak DyyinCommentSortSession *weak=state;
-    dispatch_async(dispatch_get_main_queue(),^{ DyyinCommentSortSession *current=weak; current.pending=NO; if (!current.busy) DYCSApply(current); });
+    state.pending=YES; __weak DyyinCommentSortSessionV103 *weak=state;
+    dispatch_async(dispatch_get_main_queue(),^{ DyyinCommentSortSessionV103 *current=weak; current.pending=NO; if (!current.busy) DYCSApply(current); });
 }
 static NSArray<UIView *> *DYCSViews(UIView *root) {
     if (!root) return @[];
@@ -232,7 +232,7 @@ static UIViewController *DYCSListController(UIViewController *root) {
 #import "DyyinButtonAsset.h"
 #import "DyyinCommentStyleEditor.h"
 
-@interface DyyinCommentSortPanel : NSObject
+@interface DyyinCommentSortPanelV103 : NSObject
 @property(nonatomic,weak) UIViewController *owner;
 @property(nonatomic,weak) UIView *anchor;
 @property(nonatomic,weak) UIViewController *list;
@@ -246,10 +246,10 @@ static UIViewController *DYCSListController(UIViewController *root) {
 
 - (void)layout;
 @end
-@implementation DyyinCommentSortPanel
+@implementation DyyinCommentSortPanelV103
 - (void)schedule {
     if (self.scheduled) return;
-    self.scheduled=YES; __weak DyyinCommentSortPanel *weak=self;
+    self.scheduled=YES; __weak DyyinCommentSortPanelV103 *weak=self;
     dispatch_async(dispatch_get_main_queue(),^{ weak.scheduled=NO; [weak layout]; });
 }
 
@@ -286,9 +286,9 @@ static UIViewController *DYCSListController(UIViewController *root) {
 
         if (!self.holdingSlot) {
             self.holdingSlot=YES; NSUInteger epoch=++self.slotEpoch;
-            __weak DyyinCommentSortPanel *weak=self;
+            __weak DyyinCommentSortPanelV103 *weak=self;
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW,160*NSEC_PER_MSEC),dispatch_get_main_queue(),^{
-                DyyinCommentSortPanel *panel=weak;
+                DyyinCommentSortPanelV103 *panel=weak;
                 if (!panel.holdingSlot || panel.slotEpoch!=epoch) return;
                 panel.holdingSlot=NO;
 
@@ -303,7 +303,7 @@ static UIViewController *DYCSListController(UIViewController *root) {
 
     UIViewController *list=self.list;
     if (!list || !list.viewIfLoaded.window || ![list.view isDescendantOfView:owner.view]) self.list=list=DYCSListController(owner);
-    DyyinCommentSortSession *state=DyyinCommentSortSessionFor(DyyinRead(list,@"viewModel")); state.controller=list;
+    DyyinCommentSortSessionV103 *state=DyyinCommentSortSessionFor(DyyinRead(list,@"viewModel")); state.controller=list;
     if (!state.supported) DYCSArrange(DyyinRead(state.model,@"sectionViewModelsArray"),state,NO);
 
     NSString *work=state.supported ? state.work : @"";
@@ -317,10 +317,10 @@ static UIViewController *DYCSListController(UIViewController *root) {
         self.button.accessibilityValue=[@{@"default":@"默认",@"popular":@"点赞最多",@"newest":@"时间最近",@"replies":@"回复最多",@"media":@"图片实况"} objectForKey:mode];
         self.menuKey=key; NSMutableArray *actions=[NSMutableArray new];
         NSArray *options=@[@[@"popular",@"点赞最多",@"hand.thumbsup"],@[@"replies",@"回复最多",@"bubble.left.and.bubble.right"],@[@"newest",@"时间最近",@"clock"],@[@"media",@"图片实况",@"photo.on.rectangle"],@[@"default",@"恢复默认",@"arrow.uturn.backward"]];
-        __weak DyyinCommentSortPanel *weak=self; __weak DyyinCommentSortSession *weakState=state;
+        __weak DyyinCommentSortPanelV103 *weak=self; __weak DyyinCommentSortSessionV103 *weakState=state;
         for (NSArray *option in options) {
             UIAction *action=[UIAction actionWithTitle:option[1] image:DyyinCommentSortSymbol(option[2]) identifier:nil handler:^(__unused UIAction *a) {
-                DyyinCommentSortSession *current=weakState;
+                DyyinCommentSortSessionV103 *current=weakState;
                 if (!DyyinBool(@"comments.sortEnabled") || !weak.owner.viewIfLoaded.window || !work.length || !current.supported || ![current.work isEqual:work]) return;
                 DYCSSaveMode(work,option[0]); DYCSApply(current); weak.menuKey=nil; [weak layout];
                 if (!current.eligible) DyyinToast(@"当前列表暂无可排序的评论");
@@ -337,10 +337,10 @@ static UIViewController *DYCSListController(UIViewController *root) {
     }
 }
 @end
-static DyyinCommentSortPanel *DYCSPanel(UIViewController *vc) {
-    DyyinCommentSortPanel *panel=objc_getAssociatedObject(vc,&DyyinCommentSortPanelKey);
+static DyyinCommentSortPanelV103 *DYCSPanel(UIViewController *vc) {
+    DyyinCommentSortPanelV103 *panel=objc_getAssociatedObject(vc,&DyyinCommentSortPanelKey);
     if (!panel && DyyinBool(@"comments.sortEnabled")) {
-        panel=[DyyinCommentSortPanel new]; panel.owner=vc; objc_setAssociatedObject(vc,&DyyinCommentSortPanelKey,panel,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [DyyinCommentSortPanels addObject:panel];
+        panel=[DyyinCommentSortPanelV103 new]; panel.owner=vc; objc_setAssociatedObject(vc,&DyyinCommentSortPanelKey,panel,OBJC_ASSOCIATION_RETAIN_NONATOMIC); [DyyinCommentSortPanels addObject:panel];
     }
     return panel;
 }
@@ -371,8 +371,8 @@ void DyyinInstallCommentSort(void) {
             NSString *key=note.userInfo[@"key"];
             if (!key.length || [key hasPrefix:@"comments.sort"] || [key isEqual:@"appearance"]) {
                 DyyinCommentSortInvalidateAppearance();
-                for (DyyinCommentSortSession *state in DyyinCommentSortSessions.allObjects) DYCSSchedule(state);
-                for (DyyinCommentSortPanel *panel in DyyinCommentSortPanels.allObjects) { panel.menuKey=nil; [panel layout]; }
+                for (DyyinCommentSortSessionV103 *state in DyyinCommentSortSessions.allObjects) DYCSSchedule(state);
+                for (DyyinCommentSortPanelV103 *panel in DyyinCommentSortPanels.allObjects) { panel.menuKey=nil; [panel layout]; }
             }
         }];
         [NSNotificationCenter.defaultCenter addObserverForName:NSBundleDidLoadNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
@@ -394,7 +394,7 @@ void DyyinInstallCommentSort(void) {
         BOOL willAppear=[name isEqual:@"viewWillAppear:"];
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^(UIViewController *vc,BOOL animated) {
-            DyyinCommentSortPanel *panel=NSThread.isMainThread ? DYCSPanel(vc) : nil;
+            DyyinCommentSortPanelV103 *panel=NSThread.isMainThread ? DYCSPanel(vc) : nil;
             if (panel && !appeared) {
                 panel.offstage=YES;
                 [panel layout];
@@ -446,7 +446,7 @@ void DyyinInstallCommentSort(void) {
         IMP replacement=imp_implementationWithBlock(^(id object,id incoming) {
             ((void (*)(id,SEL,id))original)(object,setter,incoming);
             if (NSThread.isMainThread) {
-                DyyinCommentSortSession *state=DyyinCommentSortSessionFor(object);
+                DyyinCommentSortSessionV103 *state=DyyinCommentSortSessionFor(object);
                 if (!state.applying && state.reset) @try { DYCSArrange(incoming,state,YES); } @catch (__unused NSException *e) {}
                 DYCSSchedule(state);
             }
@@ -466,12 +466,12 @@ void DyyinInstallCommentSort(void) {
         BOOL begin=[name hasPrefix:@"listWill"];
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^(id object,id view) {
-            DyyinCommentSortSession *state=NSThread.isMainThread ? DyyinCommentSortSessionFor(DyyinRead(object,@"viewModel")) : nil;
+            DyyinCommentSortSessionV103 *state=NSThread.isMainThread ? DyyinCommentSortSessionFor(DyyinRead(object,@"viewModel")) : nil;
             if (begin) state.busy=YES;
             ((void (*)(id,SEL,id))original)(object,selector,view);
             if (!begin && NSThread.isMainThread) {
                 state.busy=NO; DYCSSchedule(state);
-                for (DyyinCommentSortPanel *panel in DyyinCommentSortPanels.allObjects)
+                for (DyyinCommentSortPanelV103 *panel in DyyinCommentSortPanels.allObjects)
                     if (!panel.list || panel.list==object) [panel schedule];
             }
         });

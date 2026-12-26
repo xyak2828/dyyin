@@ -57,11 +57,11 @@ void DyyinPresentAccountSwitcher(UIViewController *source) {
         dispatch_async(dispatch_get_main_queue(), ^{ DyyinAccountPresenting = NO; });
     }
 }
-@interface DyyinAccountLongPressTarget : NSObject
+@interface DyyinAccountLongPressTargetV103 : NSObject
 @property(nonatomic, weak) UIView *bar;
 - (void)pressed:(UILongPressGestureRecognizer *)gesture;
 @end
-@implementation DyyinAccountLongPressTarget
+@implementation DyyinAccountLongPressTargetV103
 - (void)pressed:(UILongPressGestureRecognizer *)gesture {
     UIView *button = gesture.view, *bar = self.bar;
     if (gesture.state != UIGestureRecognizerStateBegan || !DyyinBool(@"account.quickSwitch") ||
@@ -96,7 +96,7 @@ static void DyyinAccountConfigureBar(UIView *bar) {
             continue;
         }
         if (gesture) continue;
-        DyyinAccountLongPressTarget *target = [DyyinAccountLongPressTarget new]; target.bar = bar;
+        DyyinAccountLongPressTargetV103 *target = [DyyinAccountLongPressTargetV103 new]; target.bar = bar;
         gesture = [[UILongPressGestureRecognizer alloc] initWithTarget:target action:@selector(pressed:)];
         gesture.minimumPressDuration = .5; gesture.cancelsTouchesInView = YES;
         objc_setAssociatedObject(button, &DyyinAccountTargetKey, target, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

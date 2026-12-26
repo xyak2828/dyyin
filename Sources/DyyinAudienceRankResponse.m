@@ -2,14 +2,14 @@
 #import "DyyinAudienceRankResponse.h"
 #import <objc/runtime.h>
 
-@protocol DyyinRankPB <NSObject>
+@protocol DyyinRankPBV103 <NSObject>
 + (id)parseFromData:(NSData *)data error:(NSError **)error;
 - (id)ieslive_toJsonWithInt64ToString:(BOOL)convert;
 @end
 
 static id RParse(NSString *name,NSData *bytes) {
     if (![bytes isKindOfClass:NSData.class] || !bytes.length || bytes.length>524288) return nil;
-    Class<DyyinRankPB> cls=NSClassFromString(name);
+    Class<DyyinRankPBV103> cls=NSClassFromString(name);
     Method method=class_getClassMethod(cls,@selector(parseFromData:error:));
     if (!method || method_getNumberOfArguments(method)!=4) return nil;
     char type[32]; method_getReturnType(method,type,sizeof(type));
@@ -43,7 +43,7 @@ NSDictionary *DyyinDecodeAudienceRankResponse(NSData *bytes) {
         char type[32]; method_getReturnType(method,type,sizeof(type));
         if (type[0]!='@') return nil;
         method_getArgumentType(method,2,type,sizeof(type)); if (!strchr("BcC",type[0])) return nil;
-        NSDictionary *data=[(id<DyyinRankPB>)payload ieslive_toJsonWithInt64ToString:YES];
+        NSDictionary *data=[(id<DyyinRankPBV103>)payload ieslive_toJsonWithInt64ToString:YES];
         if (![data isKindOfClass:NSDictionary.class]) return nil;
         if (!data[@"ranks"]) {
             for (NSString *key in @[@"rank_list",@"rankList",@"audience_list",@"list"]) {

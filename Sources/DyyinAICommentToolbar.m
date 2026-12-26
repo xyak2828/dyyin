@@ -47,19 +47,19 @@ static NSString *Identifier(NSString *accessibility,NSString *elementClass) {
     return elements[name];
 }
 
-@interface DyyinToolbarPlacement : NSObject
+@interface DyyinToolbarPlacementV103 : NSObject
 @property(nonatomic,weak) UIView *middle;
 @property(nonatomic) CGAffineTransform original, applied;
 @property(nonatomic) BOOL hidAccessibility, priorAccessibility;
 @end
-@implementation DyyinToolbarPlacement @end
+@implementation DyyinToolbarPlacementV103 @end
 
-@interface DyyinToolbarItem : NSObject
+@interface DyyinToolbarItemV103 : NSObject
 @property(nonatomic,weak) UIView *view;
 @property(nonatomic,copy) NSString *identifier;
 @property(nonatomic) CGRect native, slot;
 @end
-@implementation DyyinToolbarItem @end
+@implementation DyyinToolbarItemV103 @end
 
 static char PlacementKey, ToolbarKey, StackKey, ClipKey;
 static BOOL Shown(UIView *view,UIView *middle) {
@@ -70,7 +70,7 @@ static BOOL Shown(UIView *view,UIView *middle) {
     return NO;
 }
 static CGAffineTransform NativeTransform(UIView *view) {
-    DyyinToolbarPlacement *p=objc_getAssociatedObject(view,&PlacementKey);
+    DyyinToolbarPlacementV103 *p=objc_getAssociatedObject(view,&PlacementKey);
     CGAffineTransform actual=view.transform;
     return p && CGAffineTransformEqualToTransform(actual,p.applied) ? p.original : actual;
 }
@@ -83,7 +83,7 @@ static CGRect NativeRect(UIView *view,UIView *middle) {
     return [view.superview convertRect:CGRectOffset(rect,position.x,position.y) toView:middle];
 }
 BOOL DyyinCommentToolbarHidesAvailableSend(UIControl *send) {
-    DyyinToolbarPlacement *placement=objc_getAssociatedObject(send,&PlacementKey);
+    DyyinToolbarPlacementV103 *placement=objc_getAssociatedObject(send,&PlacementKey);
     UIView *middle=placement.middle;
     if (!placement.hidAccessibility || !middle.window || ![send.accessibilityIdentifier isEqual:@"CommentInputViewSendButton"] ||
         ![send isDescendantOfView:middle] || !Shown(send,middle) || !Shown(middle,middle.window) ||
@@ -92,19 +92,19 @@ BOOL DyyinCommentToolbarHidesAvailableSend(UIControl *send) {
     return !CGRectIsEmpty(visible) && CGRectIntersectsRect([middle convertRect:visible toView:middle.window],middle.window.bounds);
 }
 static void RestorePlacement(UIView *view,UIView *middle) {
-    DyyinToolbarPlacement *p=objc_getAssociatedObject(view,&PlacementKey);
+    DyyinToolbarPlacementV103 *p=objc_getAssociatedObject(view,&PlacementKey);
     if (!p || p.middle!=middle) return;
     if (CGAffineTransformEqualToTransform(view.transform,p.applied) && !CGAffineTransformEqualToTransform(view.transform,p.original))
         view.transform=p.original;
     if (p.hidAccessibility && view.accessibilityElementsHidden) view.accessibilityElementsHidden=p.priorAccessibility;
     objc_setAssociatedObject(view,&PlacementKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
-static void Place(DyyinToolbarItem *item,UIView *middle,CGFloat destination,CGFloat scale,BOOL hide) {
+static void Place(DyyinToolbarItemV103 *item,UIView *middle,CGFloat destination,CGFloat scale,BOOL hide) {
     UIView *view=item.view;
-    DyyinToolbarPlacement *p=objc_getAssociatedObject(view,&PlacementKey);
+    DyyinToolbarPlacementV103 *p=objc_getAssociatedObject(view,&PlacementKey);
     CGAffineTransform base=NativeTransform(view);
     if (!p || p.middle!=middle) {
-        p=[DyyinToolbarPlacement new]; p.middle=middle;
+        p=[DyyinToolbarPlacementV103 new]; p.middle=middle;
         objc_setAssociatedObject(view,&PlacementKey,p,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     CGFloat y=CGRectGetMidY(item.native);
@@ -125,14 +125,14 @@ static void Place(DyyinToolbarItem *item,UIView *middle,CGFloat destination,CGFl
     }
 }
 
-@interface DyyinToolbarHits : UIView
-@property(nonatomic,copy) NSArray<DyyinToolbarItem *> *items;
+@interface DyyinToolbarHitsV103 : UIView
+@property(nonatomic,copy) NSArray<DyyinToolbarItemV103 *> *items;
 @end
-@implementation DyyinToolbarHits
+@implementation DyyinToolbarHitsV103
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *middle=self.superview;
     CGPoint p=[self convertPoint:point toView:middle];
-    for (DyyinToolbarItem *item in self.items) {
+    for (DyyinToolbarItemV103 *item in self.items) {
         UIView *view=item.view;
         if (!CGRectContainsPoint(item.slot,p) || !view || !Shown(view,middle)) continue;
         for (UIView *v=view;v!=middle;v=v.superview) if (!v.userInteractionEnabled) return nil;
@@ -142,23 +142,23 @@ static void Place(DyyinToolbarItem *item,UIView *middle,CGFloat destination,CGFl
 }
 @end
 
-@interface DyyinToolbarState : NSObject
+@interface DyyinToolbarStateV103 : NSObject
 @property(nonatomic,weak) UIView *middle;
 @property(nonatomic,weak) UIButton *ai;
-@property(nonatomic,strong) DyyinToolbarHits *hits;
+@property(nonatomic,strong) DyyinToolbarHitsV103 *hits;
 @property(nonatomic,strong) NSHashTable<UIView *> *placed,*unclipped,*stacks;
 @property(nonatomic) BOOL queued,layingOut;
 @end
-@implementation DyyinToolbarState @end
+@implementation DyyinToolbarStateV103 @end
 
-static void ApplyToolbar(DyyinToolbarState *state);
+static void ApplyToolbar(DyyinToolbarStateV103 *state);
 static void StackDidLayout(UIView *stack) {
-    DyyinToolbarState *state=objc_getAssociatedObject(stack,&StackKey);
+    DyyinToolbarStateV103 *state=objc_getAssociatedObject(stack,&StackKey);
     if (!state || state.queued || state.layingOut || ![stack isDescendantOfView:state.middle]) return;
     state.queued=YES;
-    __weak DyyinToolbarState *weak=state;
+    __weak DyyinToolbarStateV103 *weak=state;
     dispatch_async(dispatch_get_main_queue(),^{
-        DyyinToolbarState *live=weak;
+        DyyinToolbarStateV103 *live=weak;
         live.queued=NO;
         if (live && live.middle.window && objc_getAssociatedObject(live.middle,&ToolbarKey)==live) ApplyToolbar(live);
     });
@@ -204,18 +204,18 @@ static void Collect(UIView *node,UIView *middle,UIView *element,NSString *elemen
                     ((UIStackView *)container).axis==UILayoutConstraintAxisHorizontal)) {
             CGRect rect=NativeRect(node,middle);
             if (rect.size.width>0 && rect.size.height>0 && CGRectIntersectsRect(rect,middle.bounds)) {
-                DyyinToolbarItem *item=[DyyinToolbarItem new]; item.view=node; item.native=rect; item.identifier=key;
+                DyyinToolbarItemV103 *item=[DyyinToolbarItemV103 new]; item.view=node; item.native=rect; item.identifier=key;
                 [items addObject:item];
             }
             return;
         }
     }
     for (UIView *child in node.subviews) {
-        if ([child isKindOfClass:DyyinToolbarHits.class] || [child.accessibilityIdentifier isEqual:@"DyyinAICommentButton"]) continue;
+        if ([child isKindOfClass:DyyinToolbarHitsV103.class] || [child.accessibilityIdentifier isEqual:@"DyyinAICommentButton"]) continue;
         Collect(child,middle,element,elementID,items,editors,stacks,budget);
     }
 }
-static void ResetUnused(DyyinToolbarState *state,NSHashTable *placed,NSHashTable *unclipped) {
+static void ResetUnused(DyyinToolbarStateV103 *state,NSHashTable *placed,NSHashTable *unclipped) {
     for (UIView *view in state.placed.allObjects)
         if (![placed containsObject:view]) RestorePlacement(view,state.middle);
     for (UIView *view in state.unclipped.allObjects)
@@ -226,14 +226,14 @@ static void ResetUnused(DyyinToolbarState *state,NSHashTable *placed,NSHashTable
     state.placed=placed; state.unclipped=unclipped;
 }
 void DyyinRestoreAICommentToolbar(UIView *middle) {
-    DyyinToolbarState *state=objc_getAssociatedObject(middle,&ToolbarKey);
+    DyyinToolbarStateV103 *state=objc_getAssociatedObject(middle,&ToolbarKey);
     if (!state) return;
     [state.hits removeFromSuperview]; [state.ai removeFromSuperview]; ResetUnused(state,nil,nil);
     for (UIView *view in state.stacks.allObjects) if (objc_getAssociatedObject(view,&StackKey)==state)
         objc_setAssociatedObject(view,&StackKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(middle,&ToolbarKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
-static void AllowDrawing(DyyinToolbarState *state,UIView *view,NSHashTable *unclipped) {
+static void AllowDrawing(DyyinToolbarStateV103 *state,UIView *view,NSHashTable *unclipped) {
     for (UIView *node=view.superview;node && node!=state.middle;node=node.superview) {
         if (node.clipsToBounds || objc_getAssociatedObject(node,&ClipKey)) {
             if (node.clipsToBounds) node.clipsToBounds=NO;
@@ -243,14 +243,14 @@ static void AllowDrawing(DyyinToolbarState *state,UIView *view,NSHashTable *uncl
         }
     }
 }
-static NSComparisonResult LeftToRight(DyyinToolbarItem *a,DyyinToolbarItem *b) {
+static NSComparisonResult LeftToRight(DyyinToolbarItemV103 *a,DyyinToolbarItemV103 *b) {
     CGFloat x=CGRectGetMidX(a.native),other=CGRectGetMidX(b.native);
     return x<other ? NSOrderedAscending : x>other ? NSOrderedDescending : NSOrderedSame;
 }
 
-static void LayoutRow(DyyinToolbarState *state) {
+static void LayoutRow(DyyinToolbarStateV103 *state) {
     UIView *middle=state.middle;
-    NSMutableArray<DyyinToolbarItem *> *items=[NSMutableArray new],*row=[NSMutableArray new];
+    NSMutableArray<DyyinToolbarItemV103 *> *items=[NSMutableArray new],*row=[NSMutableArray new];
     NSMutableArray<UIView *> *editors=[NSMutableArray new];
     NSUInteger budget=512;
     NSHashTable *stacks=[NSHashTable weakObjectsHashTable];
@@ -265,14 +265,14 @@ static void LayoutRow(DyyinToolbarState *state) {
     state.stacks=stacks;
     NSHashTable *placed=[NSHashTable weakObjectsHashTable],*unclipped=[NSHashTable weakObjectsHashTable];
     NSArray *order=DyyinCommentToolbarOrder(),*hidden=DyyinCommentToolbarHidden();
-    DyyinToolbarItem *anchor=nil;
+    DyyinToolbarItemV103 *anchor=nil;
     for (NSString *key in @[@"image",@"mention",@"emoji",@"voice",@"nativeAI",@"send"]) {
-        for (DyyinToolbarItem *item in items) if ([item.identifier isEqual:key]) { anchor=item; break; }
+        for (DyyinToolbarItemV103 *item in items) if ([item.identifier isEqual:key]) { anchor=item; break; }
         if (anchor) break;
     }
     CGFloat y=anchor ? CGRectGetMidY(anchor.native) : 0,left=CGRectGetMinX(middle.bounds)+MAX(8,middle.safeAreaInsets.left);
     CGFloat right=CGRectGetMaxX(middle.bounds)-MAX(8,middle.safeAreaInsets.right),nativeLeft=right;
-    if (anchor) for (DyyinToolbarItem *item in items) {
+    if (anchor) for (DyyinToolbarItemV103 *item in items) {
         if (fabs(CGRectGetMidY(item.native)-y)>MIN(18,(anchor.native.size.height+item.native.size.height)*.42)) continue;
         nativeLeft=MIN(nativeLeft,CGRectGetMinX(item.native));
         if (item.identifier && [hidden containsObject:item.identifier]) {
@@ -291,20 +291,20 @@ static void LayoutRow(DyyinToolbarState *state) {
     UIButton *ai=state.ai;
     if (ai && anchor && ![hidden containsObject:@"ai"] && right>left) {
         if (ai.superview!=middle) { [ai removeFromSuperview]; ai.translatesAutoresizingMaskIntoConstraints=YES; [middle addSubview:ai]; }
-        DyyinToolbarItem *item=[DyyinToolbarItem new]; item.identifier=@"ai"; item.view=ai; item.native=CGRectMake(nativeLeft-32,y-16,32,32);
+        DyyinToolbarItemV103 *item=[DyyinToolbarItemV103 new]; item.identifier=@"ai"; item.view=ai; item.native=CGRectMake(nativeLeft-32,y-16,32,32);
         [row addObject:item];
     } else [ai removeFromSuperview];
-    [row sortUsingComparator:^NSComparisonResult(DyyinToolbarItem *a,DyyinToolbarItem *b){
+    [row sortUsingComparator:^NSComparisonResult(DyyinToolbarItemV103 *a,DyyinToolbarItemV103 *b){
         NSUInteger first=a.identifier ? [order indexOfObject:a.identifier] : NSNotFound;
         NSUInteger second=b.identifier ? [order indexOfObject:b.identifier] : NSNotFound;
         return first==second ? LeftToRight(a,b) : first<second ? NSOrderedAscending : NSOrderedDescending;
     }];
     CGFloat available=MAX(0,right-left),total=0;
-    for (DyyinToolbarItem *item in row) total+=item.native.size.width;
+    for (DyyinToolbarItemV103 *item in row) total+=item.native.size.width;
     CGFloat scale=total>available && total>0 ? available/total : 1;
     CGFloat gap=row.count ? MAX(0,(available-total*scale)/row.count) : 0;
     CGFloat x=left+gap/2;
-    if (available>0) for (DyyinToolbarItem *item in row) {
+    if (available>0) for (DyyinToolbarItemV103 *item in row) {
         CGFloat width=item.native.size.width*scale,mid=x+width/2;
         if (item.view==ai) {
             CGRect frame=CGRectMake(x,y-16*scale,width,32*scale);
@@ -320,16 +320,16 @@ static void LayoutRow(DyyinToolbarState *state) {
     ResetUnused(state,placed,unclipped);
     if (row.count && available>0) {
         if (!state.hits) {
-            state.hits=[DyyinToolbarHits new]; state.hits.accessibilityElementsHidden=YES;
+            state.hits=[DyyinToolbarHitsV103 new]; state.hits.accessibilityElementsHidden=YES;
             [middle addSubview:state.hits];
         } else if (middle.subviews.lastObject!=state.hits) [middle bringSubviewToFront:state.hits];
         CGRect bounds=row.firstObject.slot;
-        for (DyyinToolbarItem *item in row) bounds=CGRectUnion(bounds,item.slot);
+        for (DyyinToolbarItemV103 *item in row) bounds=CGRectUnion(bounds,item.slot);
         if (!CGRectEqualToRect(state.hits.frame,bounds)) state.hits.frame=bounds;
         state.hits.items=row;
     } else { [state.hits removeFromSuperview]; state.hits=nil; }
 }
-static void ApplyToolbar(DyyinToolbarState *state) {
+static void ApplyToolbar(DyyinToolbarStateV103 *state) {
     if (state.layingOut) return;
     state.layingOut=YES;
     [UIView performWithoutAnimation:^{ LayoutRow(state); }];
@@ -339,9 +339,9 @@ void DyyinLayoutAICommentToolbar(UIView *middle,UIButton *aiButton) {
     if (!middle.window || (!aiButton && !DyyinCommentToolbarHidden().count && [DyyinCommentToolbarOrder() isEqualToArray:DefaultOrder()])) {
         DyyinRestoreAICommentToolbar(middle); return;
     }
-    DyyinToolbarState *state=objc_getAssociatedObject(middle,&ToolbarKey);
+    DyyinToolbarStateV103 *state=objc_getAssociatedObject(middle,&ToolbarKey);
     if (!state) {
-        state=[DyyinToolbarState new]; state.middle=middle;
+        state=[DyyinToolbarStateV103 new]; state.middle=middle;
         objc_setAssociatedObject(middle,&ToolbarKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         ObserveNativeLayout();
     }

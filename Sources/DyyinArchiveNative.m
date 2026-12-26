@@ -160,7 +160,7 @@ static BOOL DyyinNativeCellMatches(UITableViewCell *cell,UITableView *table,id m
     NSIndexPath *index=[table indexPathForCell:cell];
     return DyyinNativeIndexValid(table,index) && DyyinNativeVMMatches(DyyinNativeInvoke(model,@"messageViewModelAtIndexPath:",@[index]),record);
 }
-@interface DyyinArchiveLocator : NSObject
+@interface DyyinArchiveLocatorV103 : NSObject
 @property(nonatomic, copy) NSDictionary *record;
 @property(nonatomic, weak) UIViewController *list;
 @property(nonatomic, strong) NSTimer *timer;
@@ -176,8 +176,8 @@ static BOOL DyyinNativeCellMatches(UITableViewCell *cell,UITableView *table,id m
 - (void)beginFrom:(UIViewController *)source;
 - (void)finish:(NSString *)message;
 @end
-static DyyinArchiveLocator *DyyinActiveLocator;
-@implementation DyyinArchiveLocator
+static DyyinArchiveLocatorV103 *DyyinActiveLocator;
+@implementation DyyinArchiveLocatorV103
 - (void)finish:(NSString *)message {
     [self.timer invalidate]; self.timer = nil; [self.highlight.layer removeAllAnimations]; [self.highlight removeFromSuperview]; self.highlight = nil;
     DyyinDismissToast(@"archive-location"); if (message.length) DyyinToast(message);
@@ -210,7 +210,7 @@ static DyyinArchiveLocator *DyyinActiveLocator;
         DyyinShowToast(@"archive-location", @"正在定位原消息…", YES, NO);
         [self tick:self.timer];
     };
-    if ([navigation isKindOfClass:NSClassFromString(@"DyyinNavigationController")]) {
+    if ([navigation isKindOfClass:NSClassFromString(@"DyyinNavigationControllerV103")]) {
         if (navigation.presentingViewController) [navigation dismissViewControllerAnimated:!UIAccessibilityIsReduceMotionEnabled() completion:navigate];
         else navigate();
     } else if (source.presentingViewController) [source dismissViewControllerAnimated:!UIAccessibilityIsReduceMotionEnabled() completion:navigate];
@@ -306,6 +306,6 @@ void DyyinArchiveLocateMessage(UIViewController *source, NSDictionary *record) {
     if (![record[@"account"] isEqual:DyyinCurrentAccountID()]) { DyyinToast(@"账号已切换，请重新打开记录"); return; }
     if (DyyinActiveLocator && [DyyinActiveLocator.record isEqual:record]) return;
     [DyyinActiveLocator finish:nil];
-    DyyinActiveLocator = [DyyinArchiveLocator new]; DyyinActiveLocator.record = record;
+    DyyinActiveLocator = [DyyinArchiveLocatorV103 new]; DyyinActiveLocator.record = record;
     [DyyinActiveLocator beginFrom:source ?: DyyinTopController()];
 }

@@ -11,16 +11,16 @@ static char DyyinAdChapterStateKey;
 static NSMutableSet *DyyinAdChapterHooks;
 static _Thread_local const void *DyyinAdChapterIssuingSeek;
 
-@interface DyyinAdChapterSession : NSObject
+@interface DyyinAdChapterSessionV103 : NSObject
 @property(nonatomic, weak) id owner, model, player, context;
 @property(nonatomic, copy) NSString *itemID;
 @property(nonatomic, strong) NSArray *sourceChapters, *sourceAdIndices, *ranges, *chapterSnapshot, *indexSnapshot;
 @property(nonatomic) NSUInteger chapterCount, indexCount, generation, epoch;
 @property(nonatomic) double duration, target, beganAt, planCheckedAt;
-@property(nonatomic, strong) DyyinAdChapterRange *suppressed, *pendingRange;
+@property(nonatomic, strong) DyyinAdChapterRangeV103 *suppressed, *pendingRange;
 @property(nonatomic) BOOL pending, completed, danmakuSynced, resumeRequested;
 @end
-@implementation DyyinAdChapterSession @end
+@implementation DyyinAdChapterSessionV103 @end
 
 static BOOL DyyinChapterClassSignature(Class cls, SEL selector, char result, const char *arguments) {
     Method method=class_getInstanceMethod(cls,selector);
@@ -51,11 +51,11 @@ static double DyyinChapterDouble(id object, NSString *name) {
     SEL selector=NSSelectorFromString(name);
     return DyyinChapterSignature(object,selector,'d',"") ? ((double (*)(id,SEL))objc_msgSend)(object,selector) : NAN;
 }
-static void DyyinAdChapterCancel(DyyinAdChapterSession *state) {
+static void DyyinAdChapterCancel(DyyinAdChapterSessionV103 *state) {
     state.generation++; state.pending=NO; state.completed=NO; state.pendingRange=nil;
     state.danmakuSynced=NO; state.resumeRequested=NO;
 }
-static BOOL DyyinAdChapterScope(DyyinAdChapterSession *state) {
+static BOOL DyyinAdChapterScope(DyyinAdChapterSessionV103 *state) {
     id owner=state.owner, model=state.model, player=state.player, context=state.context;
     if (!NSThread.isMainThread || !DyyinAdChapterEnabled || state.epoch!=DyyinAdChapterEpoch ||
         !owner || !model || !player || !context ||
@@ -73,7 +73,7 @@ static BOOL DyyinAdChapterScope(DyyinAdChapterSession *state) {
     UIView *view=((UIViewController *)owner).viewIfLoaded;
     return view.window && !view.hidden && view.alpha>0.01;
 }
-static id DyyinAdChapterDanmaku(DyyinAdChapterSession *state) {
+static id DyyinAdChapterDanmaku(DyyinAdChapterSessionV103 *state) {
     id dispatcher=DyyinChapterObject(state.owner,@"dispatcherManager");
     SEL lookup=NSSelectorFromString(@"controllerByClassName:");
     if (!DyyinChapterSignature(dispatcher,lookup,'@',"@")) return nil;
@@ -98,7 +98,7 @@ static NSArray *DyyinAdChapterNormalize(NSArray *chapters) {
     }
     return rows;
 }
-static BOOL DyyinAdChapterRefresh(DyyinAdChapterSession *state, NSArray *chapters, NSArray *indices, double duration) {
+static BOOL DyyinAdChapterRefresh(DyyinAdChapterSessionV103 *state, NSArray *chapters, NSArray *indices, double duration) {
     NSArray *normalized=DyyinAdChapterNormalize(chapters);
     NSArray *snapshot=[indices isKindOfClass:NSArray.class] ? [indices copy] : @[];
     BOOL changed=fabs(state.duration-duration)>0.05 ||
@@ -113,14 +113,14 @@ static BOOL DyyinAdChapterRefresh(DyyinAdChapterSession *state, NSArray *chapter
     }
     return changed;
 }
-static BOOL DyyinAdChapterMetadataCurrent(DyyinAdChapterSession *state) {
+static BOOL DyyinAdChapterMetadataCurrent(DyyinAdChapterSessionV103 *state) {
     NSArray *chapters=DyyinChapterObject(state.model,@"chapterList");
     NSArray *indices=DyyinChapterObject(DyyinChapterObject(state.model,@"chapterData"),@"adChapterIndexArray");
     if (![chapters isKindOfClass:NSArray.class] || ![indices isKindOfClass:NSArray.class]) return NO;
     return [state.chapterSnapshot isEqualToArray:DyyinAdChapterNormalize(chapters)] &&
            [state.indexSnapshot isEqualToArray:indices];
 }
-static void DyyinAdChapterConfirm(DyyinAdChapterSession *state, NSUInteger generation) {
+static void DyyinAdChapterConfirm(DyyinAdChapterSessionV103 *state, NSUInteger generation) {
     if (!state.pending || state.generation!=generation || !state.completed) return;
     if (!DyyinAdChapterScope(state) || !DyyinAdChapterMetadataCurrent(state) || NSProcessInfo.processInfo.systemUptime-state.beganAt>4) {
         DyyinAdChapterCancel(state); return;
@@ -128,7 +128,7 @@ static void DyyinAdChapterConfirm(DyyinAdChapterSession *state, NSUInteger gener
     id player=state.player;
     double actual=DyyinChapterDouble(player,@"currentPlaybackTime");
 
-    DyyinAdChapterRange *range=state.pendingRange;
+    DyyinAdChapterRangeV103 *range=state.pendingRange;
 
     BOOL nativeLoop=range.end>=state.duration && state.target>1 && actual>=0 && actual<1 &&
         DyyinChapterBool(player,@"isPlaying",NO);
@@ -155,14 +155,14 @@ static void DyyinAdChapterConfirm(DyyinAdChapterSession *state, NSUInteger gener
         !DyyinChapterBool(player,@"isPlaying",NO)) return;
     state.pending=NO; state.completed=NO; state.pendingRange=nil;
     NSString *message=[NSString stringWithFormat:@"已跳过 %lu 个广告章节",(unsigned long)range.chapterCount];
-    __weak DyyinAdChapterSession *weakState=state;
+    __weak DyyinAdChapterSessionV103 *weakState=state;
     UIWindow *window=((UIViewController *)state.owner).viewIfLoaded.window;
     DyyinShowSuccessToastInWindow(@"adChapter",message,window,^BOOL {
-        DyyinAdChapterSession *current=weakState;
+        DyyinAdChapterSessionV103 *current=weakState;
         return current && current.generation==generation && DyyinAdChapterScope(current);
     },nil);
 }
-static void DyyinAdChapterSeek(DyyinAdChapterSession *state, DyyinAdChapterRange *range) {
+static void DyyinAdChapterSeek(DyyinAdChapterSessionV103 *state, DyyinAdChapterRangeV103 *range) {
     if (!DyyinAdChapterScope(state) || !DyyinChapterBool(state.player,@"isPlaying",NO)) return;
     NSArray *chapters=DyyinChapterObject(state.model,@"chapterList");
     NSArray *indices=DyyinChapterObject(DyyinChapterObject(state.model,@"chapterData"),@"adChapterIndexArray");
@@ -181,11 +181,11 @@ static void DyyinAdChapterSeek(DyyinAdChapterSession *state, DyyinAdChapterRange
     state.pending=YES; state.completed=NO; state.danmakuSynced=NO; state.resumeRequested=NO;
     state.pendingRange=range; state.suppressed=range;
     NSUInteger generation=++state.generation;
-    __weak DyyinAdChapterSession *weakState=state;
+    __weak DyyinAdChapterSessionV103 *weakState=state;
 
     void (^completion)(BOOL)=^(BOOL finished) {
         dispatch_async(dispatch_get_main_queue(),^{
-            DyyinAdChapterSession *current=weakState;
+            DyyinAdChapterSessionV103 *current=weakState;
             if (!current.pending || current.generation!=generation) return;
             if (!finished || !DyyinAdChapterScope(current)) { DyyinAdChapterCancel(current); return; }
             current.completed=YES;
@@ -193,7 +193,7 @@ static void DyyinAdChapterSeek(DyyinAdChapterSession *state, DyyinAdChapterRange
             for (NSNumber *delay in @[@0.12,@0.4,@1.0]) {
                 if (!current.pending) break;
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay.doubleValue*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
-                    DyyinAdChapterSession *later=weakState;
+                    DyyinAdChapterSessionV103 *later=weakState;
                     @try { DyyinAdChapterConfirm(later,generation); } @catch (__unused NSException *e) { DyyinAdChapterCancel(later); }
                 });
             }
@@ -205,19 +205,19 @@ static void DyyinAdChapterSeek(DyyinAdChapterSession *state, DyyinAdChapterRange
     @catch (__unused NSException *e) { DyyinAdChapterCancel(state); return; }
     @finally { DyyinAdChapterIssuingSeek=previous; }
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,4*NSEC_PER_SEC),dispatch_get_main_queue(),^{
-        DyyinAdChapterSession *current=weakState;
+        DyyinAdChapterSessionV103 *current=weakState;
         if (current.pending && current.generation==generation) DyyinAdChapterCancel(current);
     });
 }
 static void DyyinAdChapterObserve(id owner, double time, double duration) {
     if (!NSThread.isMainThread || !DyyinAdChapterEnabled || !isfinite(time) || !isfinite(duration) || duration<=0) return;
-    DyyinAdChapterSession *state=objc_getAssociatedObject(owner,&DyyinAdChapterStateKey);
+    DyyinAdChapterSessionV103 *state=objc_getAssociatedObject(owner,&DyyinAdChapterStateKey);
     id model=DyyinChapterObject(owner,@"model"), player=DyyinChapterObject(owner,@"videoDelegate");
     id context=DyyinChapterObject(owner,@"context");
     NSString *itemID=DyyinIdentifier(DyyinChapterObject(model,@"itemID"));
     if (!model || !player || !context || !itemID.length) { DyyinAdChapterCancel(state); return; }
     if (!state || state.model!=model || state.player!=player || state.context!=context || ![state.itemID isEqualToString:itemID]) {
-        DyyinAdChapterCancel(state); state=[DyyinAdChapterSession new];
+        DyyinAdChapterCancel(state); state=[DyyinAdChapterSessionV103 new];
         state.owner=owner; state.model=model; state.player=player; state.context=context; state.itemID=itemID;
         state.epoch=DyyinAdChapterEpoch;
         objc_setAssociatedObject(owner,&DyyinAdChapterStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -237,7 +237,7 @@ static void DyyinAdChapterObserve(id owner, double time, double duration) {
         DyyinAdChapterRefresh(state,chapters,indices,duration);
     }
     if (state.pending) { DyyinAdChapterConfirm(state,state.generation); return; }
-    DyyinAdChapterRange *range=DyyinAdChapterRangeAtTime(state.ranges,time);
+    DyyinAdChapterRangeV103 *range=DyyinAdChapterRangeAtTime(state.ranges,time);
     BOOL fullVideo=state.suppressed && state.suppressed.start==0 && state.suppressed.end>=state.duration;
     if (state.suppressed && !fullVideo && (time<state.suppressed.start || time>=state.suppressed.end)) state.suppressed=nil;
     if (!range || range==state.suppressed) return;
@@ -282,7 +282,7 @@ static void DyyinAdChapterInstallKnown(void) {
     if (![DyyinAdChapterHooks containsObject:key] && DyyinChapterClassSignature(cls,setModel,'v',"@")) {
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^(id owner,id model) {
-            DyyinAdChapterSession *state=objc_getAssociatedObject(owner,&DyyinAdChapterStateKey);
+            DyyinAdChapterSessionV103 *state=objc_getAssociatedObject(owner,&DyyinAdChapterStateKey);
             if (state && state.model!=model) {
                 DyyinAdChapterCancel(state);
                 objc_setAssociatedObject(owner,&DyyinAdChapterStateKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -297,7 +297,7 @@ static void DyyinAdChapterInstallKnown(void) {
     if (![DyyinAdChapterHooks containsObject:key] && DyyinChapterClassSignature(playerClass,seek,'v',"d?")) {
         __block IMP original=NULL;
         IMP replacement=imp_implementationWithBlock(^(id player,double time,id completion) {
-            DyyinAdChapterSession *state=objc_getAssociatedObject(player,&DyyinAdChapterStateKey);
+            DyyinAdChapterSessionV103 *state=objc_getAssociatedObject(player,&DyyinAdChapterStateKey);
 
             if (state.pending && DyyinAdChapterIssuingSeek!=(__bridge const void *)state) DyyinAdChapterCancel(state);
             ((void (*)(id,SEL,double,id))original)(player,seek,time,completion);

@@ -108,13 +108,13 @@ static BOOL UsableWindow(UIWindow *window) {
     return window && !window.hidden && window.alpha>=.01 && window.rootViewController && window.windowLevel==UIWindowLevelNormal;
 }
 
-@interface DyyinAICommentTask : NSObject
+@interface DyyinAICommentTaskV103 : NSObject
 @property(nonatomic,weak) UIView *middle,*input;
 @property(nonatomic,weak) UIViewController *panel;
 @property(nonatomic,weak) id feed;
 @property(nonatomic,strong) UIWindowScene *scene;
 @property(nonatomic,weak) UIWindow *originWindow,*progressWindow;
-@property(nonatomic,strong) DyyinAIAnalysis *job;
+@property(nonatomic,strong) DyyinAIAnalysisV103 *job;
 @property(nonatomic,copy) NSString *work,*account,*token,*caption,*persona,*modelName,*key,*mode,*effort;
 @property(nonatomic,copy) NSString *result,*staged,*issue,*progressMessage,*pendingNotice;
 @property(nonatomic,strong) NSURL *endpoint,*video,*remote;
@@ -126,9 +126,9 @@ static BOOL UsableWindow(UIWindow *window) {
 - (void)pressed:(UIButton *)button;
 - (void)cancel;
 @end
-static DyyinAICommentTask *CommentTask;
+static DyyinAICommentTaskV103 *CommentTask;
 
-@implementation DyyinAICommentTask
+@implementation DyyinAICommentTaskV103
 - (BOOL)live:(NSUInteger)rev {
     if (self.revision!=rev || !self.work.length || !DyyinBool(@"aiComment.enabled") ||
         UIApplication.sharedApplication.applicationState==UIApplicationStateBackground) return NO;
@@ -321,7 +321,7 @@ static DyyinAICommentTask *CommentTask;
 - (void)generate {
     if (self.submitting || self.submitted || self.busy || ![self current:self.revision]) return;
     if (![self loadSettings]) return;
-    [self.job cancel]; self.job=[DyyinAIAnalysis new];
+    [self.job cancel]; self.job=[DyyinAIAnalysisV103 new];
     self.issue=nil; self.awaitingText=NO; self.busy=YES;
     NSUInteger rev=++self.revision; [self watch:rev];
     if (self.parts) { [self request]; return; }
@@ -516,7 +516,7 @@ void DyyinInstallAIComment(void) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(),^{DyyinInstallAIComment();}); return; }
     static dispatch_once_t once;
     dispatch_once(&once,^{
-        CommentTask=[DyyinAICommentTask new];
+        CommentTask=[DyyinAICommentTaskV103 new];
         Middles=[NSHashTable weakObjectsHashTable];
         NSNotificationCenter *center=NSNotificationCenter.defaultCenter;
         [center addObserverForName:NSBundleDidLoadNotification object:nil queue:nil usingBlock:^(NSNotification *n){

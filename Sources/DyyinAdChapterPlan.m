@@ -3,7 +3,7 @@
 #import <math.h>
 #import <string.h>
 
-@implementation DyyinAdChapterRange @end
+@implementation DyyinAdChapterRangeV103 @end
 
 static double DyyinAdChapterNumber(id value) {
     return [value isKindOfClass:NSNumber.class] ? [value doubleValue] : NAN;
@@ -25,7 +25,7 @@ static NSNumber *DyyinAdChapterIndex(id value, NSUInteger count) {
     if (!isfinite(index) || index<0 || floor(index)!=index || index>=(double)count) return nil;
     return @((NSUInteger)index);
 }
-NSArray<DyyinAdChapterRange *> *DyyinAdChapterBuildRanges(NSArray *chapters, NSArray *adIndices, double duration) {
+NSArray<DyyinAdChapterRangeV103 *> *DyyinAdChapterBuildRanges(NSArray *chapters, NSArray *adIndices, double duration) {
     if (![chapters isKindOfClass:NSArray.class] || !chapters.count || chapters.count>8192 ||
         ![adIndices isKindOfClass:NSArray.class] || !adIndices.count || adIndices.count>8192 ||
         !isfinite(duration) || duration<=0) return @[];
@@ -71,11 +71,11 @@ NSArray<DyyinAdChapterRange *> *DyyinAdChapterBuildRanges(NSArray *chapters, NSA
         }
         if (j<ordered.count) end=MIN(end,[ordered[j][@"start"] doubleValue]);
         if (isAd && end>start) {
-            DyyinAdChapterRange *previous=ranges.lastObject;
+            DyyinAdChapterRangeV103 *previous=ranges.lastObject;
             if (previous && fabs(previous.end-start)<0.000001) {
                 previous.end=end; previous.chapterCount+=j-i;
             } else {
-                DyyinAdChapterRange *range=[DyyinAdChapterRange new];
+                DyyinAdChapterRangeV103 *range=[DyyinAdChapterRangeV103 new];
                 range.start=start; range.end=end; range.chapterCount=j-i; [ranges addObject:range];
             }
         }
@@ -83,12 +83,12 @@ NSArray<DyyinAdChapterRange *> *DyyinAdChapterBuildRanges(NSArray *chapters, NSA
     }
     return ranges.copy;
 }
-DyyinAdChapterRange *DyyinAdChapterRangeAtTime(NSArray<DyyinAdChapterRange *> *ranges, double time) {
+DyyinAdChapterRangeV103 *DyyinAdChapterRangeAtTime(NSArray<DyyinAdChapterRangeV103 *> *ranges, double time) {
     if (!isfinite(time) || time<0) return nil;
 
     NSUInteger low=0,high=ranges.count;
     while (low<high) {
-        NSUInteger middle=low+(high-low)/2; DyyinAdChapterRange *range=ranges[middle];
+        NSUInteger middle=low+(high-low)/2; DyyinAdChapterRangeV103 *range=ranges[middle];
         if (time<range.start) high=middle;
         else if (time>=range.end) low=middle+1;
         else return range;

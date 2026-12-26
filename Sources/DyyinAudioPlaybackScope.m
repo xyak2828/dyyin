@@ -13,14 +13,14 @@ static atomic_bool DyyinAPInterrupted, DyyinAPMediaLost, DyyinAPInactive, DyyinA
 static NSHashTable *DyyinAPCreationPages;
 static __weak id DyyinAPCurrent;
 static NSString *DyyinAPReason=@"等待前台视频或非互动直播";
-@interface DyyinAPOwner : NSObject { @public atomic_bool released; }
+@interface DyyinAPOwnerV103 : NSObject { @public atomic_bool released; }
 @property(nonatomic,weak) id owner;
 @property(nonatomic) BOOL displayed;
 @property(nonatomic) uint64_t evidence;
 @end
-@implementation DyyinAPOwner
+@implementation DyyinAPOwnerV103
 @end
-static NSMutableArray<DyyinAPOwner *> *DyyinAPOwners;
+static NSMutableArray<DyyinAPOwnerV103 *> *DyyinAPOwners;
 static NSTimer *DyyinAPTimer;
 static const NSUInteger DyyinAPOwnerLimit=32;
 static BOOL DyyinAPOwnerOverflow;
@@ -29,12 +29,12 @@ static atomic_bool DyyinAPCleanupPending;
 static void DyyinAPRefresh(void);
 static BOOL DyyinAPReconcileTimer(void);
 
-@interface DyyinAPOwnerLifetime : NSObject
-@property(nonatomic,weak) DyyinAPOwner *record;
+@interface DyyinAPOwnerLifetimeV103 : NSObject
+@property(nonatomic,weak) DyyinAPOwnerV103 *record;
 @end
-@implementation DyyinAPOwnerLifetime
+@implementation DyyinAPOwnerLifetimeV103
 - (void)dealloc {
-    DyyinAPOwner *record=_record;
+    DyyinAPOwnerV103 *record=_record;
     if (!record) return;
     atomic_store_explicit(&record->released,true,memory_order_release);
     DyyinAudioPlaybackScopeInvalidate();
@@ -47,7 +47,7 @@ static BOOL DyyinAPReconcileTimer(void);
 @end
 static void DyyinAPPruneOwners(void) {
     for (NSUInteger i=DyyinAPOwners.count;i>0;i--) {
-        DyyinAPOwner *record=DyyinAPOwners[i-1];
+        DyyinAPOwnerV103 *record=DyyinAPOwners[i-1];
         if (!record.owner || !record.displayed || atomic_load_explicit(&record->released,memory_order_acquire))
             [DyyinAPOwners removeObjectAtIndex:i-1];
     }
@@ -205,7 +205,7 @@ id DyyinAudioMixCandidate(void) {
     if (!NSThread.isMainThread || DyyinAPOwnerOverflow || DyyinAPCreationPages.allObjects.count ||
         atomic_load(&DyyinAPInterrupted) || atomic_load(&DyyinAPMediaLost)) return nil;
     id candidate=nil;
-    for (DyyinAPOwner *record in [DyyinAPOwners copy]) {
+    for (DyyinAPOwnerV103 *record in [DyyinAPOwners copy]) {
         id owner=record.owner, player=nil;
         if (!record.displayed || !owner) continue;
         UIView *view=DyyinAPConsumerView(owner,&player);
@@ -232,7 +232,7 @@ static void DyyinAPRefresh(void) {
         DyyinAPPlaybackSession(session);
     id selected=nil,selectedPlayback=nil;
     NSMapTable<UIWindow *,NSNumber *> *windowSafety=[NSMapTable strongToStrongObjectsMapTable];
-    for (DyyinAPOwner *record in [DyyinAPOwners copy]) {
+    for (DyyinAPOwnerV103 *record in [DyyinAPOwners copy]) {
         id owner=record.owner;
         if (!owner) { [DyyinAPOwners removeObjectIdenticalTo:record]; continue; }
 
@@ -275,7 +275,7 @@ static void DyyinAPRefresh(void) {
         uint64_t next=generation+1;
         if (!atomic_compare_exchange_strong_explicit(&DyyinAPGeneration,&generation,next,memory_order_acq_rel,memory_order_acquire)) return;
         atomic_store_explicit(&DyyinAPGrant,0,memory_order_release);
-        for (DyyinAPOwner *record in DyyinAPOwners) if (record.evidence==generation) record.evidence=next;
+        for (DyyinAPOwnerV103 *record in DyyinAPOwners) if (record.evidence==generation) record.evidence=next;
         generation=next;DyyinAPCurrent=selectedPlayback;
     }
     atomic_store_explicit(&DyyinAPRegistration,true,memory_order_release);
@@ -288,8 +288,8 @@ static void DyyinAPEvent(id owner,unsigned event) {
     if (!event || event==3) DyyinAudioPlaybackScopeInvalidate();
     if (!NSThread.isMainThread) return;
     DyyinAPPruneOwners();
-    DyyinAPOwner *record=nil;
-    for (DyyinAPOwner *r in DyyinAPOwners) if (r.owner==owner) { record=r;break; }
+    DyyinAPOwnerV103 *record=nil;
+    for (DyyinAPOwnerV103 *r in DyyinAPOwners) if (r.owner==owner) { record=r;break; }
     if (DyyinAPExit && (!event || event==3) && record) {
         id backend=DyyinAPClass(owner,@"IESLivePlayerController") ?
             (DyyinAPRead(owner,@"tvlManager") ?: DyyinAPRead(owner,@"livePlayer")) : DyyinAPRead(owner,@"playerController");
@@ -297,7 +297,7 @@ static void DyyinAPEvent(id owner,unsigned event) {
     }
     if (!event) {
         if (record) [DyyinAPOwners removeObjectIdenticalTo:record];
-        DyyinAPOwnerLifetime *lifetime=objc_getAssociatedObject(owner,&DyyinAPOwnerLifetimeKey);
+        DyyinAPOwnerLifetimeV103 *lifetime=objc_getAssociatedObject(owner,&DyyinAPOwnerLifetimeKey);
         lifetime.record=nil;
         objc_setAssociatedObject(owner,&DyyinAPOwnerLifetimeKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         DyyinAPReconcileTimer();return;
@@ -310,9 +310,9 @@ static void DyyinAPEvent(id owner,unsigned event) {
             DyyinAPOwnerOverflow=YES;DyyinAudioPlaybackScopeInvalidate();
             DyyinAPReconcileTimer();return;
         }
-        record=[DyyinAPOwner new];record.owner=owner;atomic_init(&record->released,false);
+        record=[DyyinAPOwnerV103 new];record.owner=owner;atomic_init(&record->released,false);
         [DyyinAPOwners addObject:record];
-        DyyinAPOwnerLifetime *lifetime=[DyyinAPOwnerLifetime new];lifetime.record=record;
+        DyyinAPOwnerLifetimeV103 *lifetime=[DyyinAPOwnerLifetimeV103 new];lifetime.record=record;
         objc_setAssociatedObject(owner,&DyyinAPOwnerLifetimeKey,lifetime,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (event==1) record.displayed=YES;
@@ -434,7 +434,7 @@ void DyyinInstallAudioPlaybackScope(void) {
             void (^reconcile)(void)=^{
 
                 if (atomic_load_explicit(&DyyinAPGeneration,memory_order_acquire)==previous+1)
-                    for (DyyinAPOwner *record in DyyinAPOwners)
+                    for (DyyinAPOwnerV103 *record in DyyinAPOwners)
                         if (record.evidence==previous) record.evidence=previous+1;
                 DyyinAPUpdateRegistration();
                 DyyinAPRefresh();

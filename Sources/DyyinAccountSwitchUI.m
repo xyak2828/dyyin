@@ -10,7 +10,7 @@ static char DyyinAccountTransitionKey,DyyinAccountLayoutActiveKey;
 typedef NS_ENUM(NSUInteger,DyyinAccountPhase) {
     DyyinAccountPreparing, DyyinAccountShowing, DyyinAccountVisible, DyyinAccountHiding, DyyinAccountHidden
 };
-@interface DyyinAccountTransition:NSObject
+@interface DyyinAccountTransitionV103:NSObject
 @property(nonatomic) DyyinAccountPhase phase;
 @property(nonatomic) NSUInteger generation,rows;
 @property(nonatomic) CGFloat contentWidth;
@@ -18,12 +18,12 @@ typedef NS_ENUM(NSUInteger,DyyinAccountPhase) {
 @property(nonatomic,strong) UIViewPropertyAnimator *animator;
 @property(nonatomic,strong) NSMutableArray *completions;
 @end
-@implementation DyyinAccountTransition
+@implementation DyyinAccountTransitionV103
 - (instancetype)init { if ((self=[super init])) self.completions=[NSMutableArray new]; return self; }
 @end
-static DyyinAccountTransition *DyyinAccountTransitionFor(id owner) {
-    DyyinAccountTransition *state=objc_getAssociatedObject(owner,&DyyinAccountTransitionKey);
-    if (!state) { state=[DyyinAccountTransition new]; objc_setAssociatedObject(owner,&DyyinAccountTransitionKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+static DyyinAccountTransitionV103 *DyyinAccountTransitionFor(id owner) {
+    DyyinAccountTransitionV103 *state=objc_getAssociatedObject(owner,&DyyinAccountTransitionKey);
+    if (!state) { state=[DyyinAccountTransitionV103 new]; objc_setAssociatedObject(owner,&DyyinAccountTransitionKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
     return state;
 }
 static NSMutableSet *DyyinAccountUIHooks;
@@ -67,7 +67,7 @@ static void DyyinAccountCompactLayoutCell(UITableViewCell *cell) {
 }
 static DyyinAccountPopupFrame DyyinAccountCompactFrame(id controller) {
     UIView *root=[controller viewIfLoaded]; UITableView *table=DyyinRead(controller,@"tableView");
-    DyyinAccountTransition *state=DyyinAccountTransitionFor(controller);
+    DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(controller);
     NSUInteger rows=0; CGFloat contentWidth=248;
     if ([table isKindOfClass:UITableView.class])
         for (NSInteger section=0;section<table.numberOfSections;section++) rows+=(NSUInteger)[table numberOfRowsInSection:section];
@@ -141,7 +141,7 @@ static void DyyinAccountCompactDidLayout(id owner,SEL selector,IMP original) {
     @finally { objc_setAssociatedObject(owner,&DyyinAccountLayoutActiveKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 }
 static void DyyinAccountCompactPrepare(id owner) {
-    DyyinAccountTransition *state=DyyinAccountTransitionFor(owner);
+    DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(owner);
     if (state.phase!=DyyinAccountPreparing && state.phase!=DyyinAccountHidden) return;
     state.phase=DyyinAccountPreparing; state.closingRequested=NO;
     UIView *root=[owner viewIfLoaded],*container=DyyinRead(owner,@"containerView"),*mask=DyyinRead(owner,@"maskView");
@@ -153,7 +153,7 @@ static void DyyinAccountCompactPrepare(id owner) {
     }];
 }
 static void DyyinAccountCompactFreeze(id owner) {
-    DyyinAccountTransition *state=DyyinAccountTransitionFor(owner);
+    DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(owner);
     state.generation++;
     if (!state.animator) return;
     UIView *container=DyyinRead(owner,@"containerView"),*mask=DyyinRead(owner,@"maskView");
@@ -165,7 +165,7 @@ static void DyyinAccountCompactFreeze(id owner) {
     [UIView performWithoutAnimation:^{ container.transform=transform; container.alpha=alpha; mask.alpha=maskAlpha; }];
 }
 static void DyyinAccountCompactComplete(id owner) {
-    DyyinAccountTransition *state=DyyinAccountTransitionFor(owner);
+    DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(owner);
     DyyinAccountCompactFreeze(owner); state.phase=DyyinAccountHidden;
     UIView *container=DyyinRead(owner,@"containerView"),*mask=DyyinRead(owner,@"maskView");
     container.hidden=YES; mask.alpha=0;
@@ -173,7 +173,7 @@ static void DyyinAccountCompactComplete(id owner) {
     for (void (^callback)(void) in callbacks) callback();
 }
 static void DyyinAccountCompactShow(id owner) {
-    DyyinAccountTransition *state=DyyinAccountTransitionFor(owner);
+    DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(owner);
     if (state.phase!=DyyinAccountPreparing || state.closingRequested) return;
     DyyinAccountCompactPrepare(owner);
     [UIView performWithoutAnimation:^{ [[owner viewIfLoaded] layoutIfNeeded]; DyyinAccountCompactLayout(owner); }];
@@ -182,22 +182,22 @@ static void DyyinAccountCompactShow(id owner) {
     UIViewPropertyAnimator *animator=[[UIViewPropertyAnimator alloc] initWithDuration:UIAccessibilityIsReduceMotionEnabled() ? .14 : .24 curve:UIViewAnimationCurveEaseOut animations:^{
         container.alpha=1; mask.alpha=1; container.transform=CGAffineTransformIdentity;
     }];
-    __weak DyyinAccountTransition *weakState=state;
+    __weak DyyinAccountTransitionV103 *weakState=state;
     [animator addCompletion:^(__unused UIViewAnimatingPosition position) {
-        DyyinAccountTransition *current=weakState;
+        DyyinAccountTransitionV103 *current=weakState;
         if (!current || current.generation!=generation) return;
         current.animator=nil; current.phase=DyyinAccountVisible;
     }];
     state.animator=animator; [animator startAnimation];
 }
 static BOOL DyyinAccountCompactRequestDismiss(id owner,void (^completion)(void)) {
-    DyyinAccountTransition *state=DyyinAccountTransitionFor(owner);
+    DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(owner);
     if (state.phase==DyyinAccountHidden) { if (completion) completion(); return NO; }
     if (state.closingRequested) { if (completion) [state.completions addObject:[completion copy]]; return NO; }
     state.closingRequested=YES; return YES;
 }
 static void DyyinAccountCompactHide(id owner,void (^completion)(void)) {
-    DyyinAccountTransition *state=DyyinAccountTransitionFor(owner);
+    DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(owner);
     if (state.phase==DyyinAccountHidden) { if (completion) completion(); return; }
     if (state.phase==DyyinAccountHiding) { if (completion) [state.completions addObject:[completion copy]]; return; }
     if (completion) [state.completions insertObject:[completion copy] atIndex:0];
@@ -279,7 +279,7 @@ void DyyinInstallAccountSwitchUI(void) {
                     if (!DyyinAccountCompact(owner)) return;
                     if (appearing) DyyinAccountCompactPrepare(owner);
                     else {
-                        DyyinAccountTransition *state=DyyinAccountTransitionFor(owner);
+                        DyyinAccountTransitionV103 *state=DyyinAccountTransitionFor(owner);
                         if (state.closingRequested) DyyinAccountCompactComplete(owner);
                         else {
                             DyyinAccountCompactFreeze(owner); state.phase=DyyinAccountPreparing;

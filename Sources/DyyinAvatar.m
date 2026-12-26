@@ -135,17 +135,17 @@ static NSString *DyyinAvatarDigest(NSString *url) {
 static UIImage *DyyinAvatarDecode(NSData *data) {
     if (!data.length || data.length > 4 * 1024 * 1024) return nil;
     CGImageSourceRef source = CGImageSourceCreateWithData((__bridge CFDataRef)data, NULL); if (!source) return nil;
-    CGImageRef thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)@{(id)kCGImageSourceCreateThumbnailFromImageAlways: @YES, (id)kCGImageSourceThumbnailMaxPixelSize: @320, (id)kCGImageSourceCreateThumbnailWithTransform: @YES});
+    CGImageRef thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, (__bridge CFDictionaryRef)@{(id)kCGImageSourceCreateThumbnailFromImageAlways: @YES, (id)kCGImageSourceThumbnailMaxPixelSize: @160, (id)kCGImageSourceCreateThumbnailWithTransform: @YES});
     UIImage *image = thumbnail ? [UIImage imageWithCGImage:thumbnail scale:2 orientation:UIImageOrientationUp] : nil;
     if (thumbnail) CGImageRelease(thumbnail); CFRelease(source); return image;
 }
-@interface DyyinAvatarRequest : NSObject
+@interface DyyinAvatarRequestV103 : NSObject
 @property(nonatomic, strong) NSMutableData *data;
 @property(nonatomic, copy) NSString *url;
 @property(nonatomic, strong) NSMutableArray *callbacks;
 @end
-@implementation DyyinAvatarRequest @end
-@interface DyyinAvatarCache : NSObject <NSURLSessionDataDelegate>
+@implementation DyyinAvatarRequestV103 @end
+@interface DyyinAvatarCacheV103 : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic, strong) NSCache *images;
 @property(nonatomic, strong) NSMutableDictionary *requests;
 @property(nonatomic, strong) NSMutableDictionary *tasks;
@@ -156,8 +156,8 @@ static UIImage *DyyinAvatarDecode(NSData *data) {
 + (instancetype)shared;
 - (void)load:(NSString *)url completion:(void (^)(UIImage *))completion;
 @end
-@implementation DyyinAvatarCache
-+ (instancetype)shared { static DyyinAvatarCache *cache; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [self new]; }); return cache; }
+@implementation DyyinAvatarCacheV103
++ (instancetype)shared { static DyyinAvatarCacheV103 *cache; static dispatch_once_t once; dispatch_once(&once, ^{ cache = [self new]; }); return cache; }
 - (instancetype)init {
     if ((self = [super init])) {
         _images = [NSCache new]; _images.totalCostLimit = 16 * 1024 * 1024; _requests = [NSMutableDictionary dictionary]; _tasks = [NSMutableDictionary dictionary]; _failed = [NSMutableDictionary dictionary];
@@ -168,7 +168,7 @@ static UIImage *DyyinAvatarDecode(NSData *data) {
         dispatch_async(_io, ^{ [NSFileManager.defaultManager createDirectoryAtURL:self.root withIntermediateDirectories:YES attributes:@{NSFileProtectionKey:NSFileProtectionCompleteUntilFirstUserAuthentication} error:nil]; });
     } return self;
 }
-- (void)complete:(DyyinAvatarRequest *)request image:(UIImage *)image {
+- (void)complete:(DyyinAvatarRequestV103 *)request image:(UIImage *)image {
     if (image) [self.images setObject:image forKey:request.url cost:(NSUInteger)(image.size.width * image.size.height * image.scale * image.scale * 4)];
     else self.failed[request.url] = @(NSDate.date.timeIntervalSince1970);
     NSArray *callbacks = [request.callbacks copy]; [self.requests removeObjectForKey:request.url];
@@ -179,8 +179,8 @@ static UIImage *DyyinAvatarDecode(NSData *data) {
     NSNumber *failedAt = self.failed[url];
     if (failedAt && NSDate.date.timeIntervalSince1970 - failedAt.doubleValue < 30) { completion(nil); return; }
     [self.failed removeObjectForKey:url];
-    DyyinAvatarRequest *existing = self.requests[url]; if (existing) { [existing.callbacks addObject:[completion copy]]; return; }
-    DyyinAvatarRequest *request = [DyyinAvatarRequest new]; request.url = url; request.callbacks = [NSMutableArray arrayWithObject:[completion copy]]; self.requests[url] = request;
+    DyyinAvatarRequestV103 *existing = self.requests[url]; if (existing) { [existing.callbacks addObject:[completion copy]]; return; }
+    DyyinAvatarRequestV103 *request = [DyyinAvatarRequestV103 new]; request.url = url; request.callbacks = [NSMutableArray arrayWithObject:[completion copy]]; self.requests[url] = request;
     NSURL *path = [self.root URLByAppendingPathComponent:DyyinAvatarDigest(url)];
     dispatch_async(self.io, ^{
         UIImage *local = DyyinAvatarDecode([NSData dataWithContentsOfURL:path options:NSDataReadingMappedIfSafe error:nil]);
@@ -195,10 +195,10 @@ static UIImage *DyyinAvatarDecode(NSData *data) {
     completion(ok && response.expectedContentLength <= 4 * 1024 * 1024 ? NSURLSessionResponseAllow : NSURLSessionResponseCancel);
 }
 - (void)URLSession:(NSURLSession *)session dataTask:(NSURLSessionDataTask *)task didReceiveData:(NSData *)data {
-    DyyinAvatarRequest *request = self.tasks[@(task.taskIdentifier)]; if (request.data.length + data.length > 4 * 1024 * 1024) { [task cancel]; return; } [request.data appendData:data];
+    DyyinAvatarRequestV103 *request = self.tasks[@(task.taskIdentifier)]; if (request.data.length + data.length > 4 * 1024 * 1024) { [task cancel]; return; } [request.data appendData:data];
 }
 - (void)URLSession:(NSURLSession *)session task:(NSURLSessionTask *)task didCompleteWithError:(NSError *)error {
-    DyyinAvatarRequest *request = self.tasks[@(task.taskIdentifier)]; [self.tasks removeObjectForKey:@(task.taskIdentifier)]; if (!request) return;
+    DyyinAvatarRequestV103 *request = self.tasks[@(task.taskIdentifier)]; [self.tasks removeObjectForKey:@(task.taskIdentifier)]; if (!request) return;
     NSData *data = request.data; request.data = nil;
     dispatch_async(self.io, ^{
         UIImage *image = error ? nil : DyyinAvatarDecode(data);
@@ -207,14 +207,14 @@ static UIImage *DyyinAvatarDecode(NSData *data) {
     });
 }
 @end
-@interface DyyinAvatarBindingState : NSObject
+@interface DyyinAvatarBindingStateV103 : NSObject
 @property(nonatomic, copy) NSString *binding;
 @property(nonatomic) BOOL loaded;
 @property(nonatomic) BOOL loading;
 @property(nonatomic) NSTimeInterval nextAttempt;
 @property(nonatomic) NSUInteger attempts;
 @end
-@implementation DyyinAvatarBindingState @end
+@implementation DyyinAvatarBindingStateV103 @end
 static char kDyyinAvatarBinding, kDyyinCurrentAvatarBinding, kDyyinCurrentAvatarRetries;
 static UIImage *DyyinAvatarPlaceholder(UIImageView *view) {
     if (!objc_getAssociatedObject(view, &kDyyinCurrentAvatarBinding)) return [UIImage systemImageNamed:@"person.crop.circle.fill"];
@@ -229,11 +229,11 @@ static UIImage *DyyinAvatarPlaceholder(UIImageView *view) {
     });
     return image;
 }
-static void DyyinTryAvatar(UIImageView *view, NSArray *urls, NSUInteger index, DyyinAvatarBindingState *state) {
+static void DyyinTryAvatar(UIImageView *view, NSArray *urls, NSUInteger index, DyyinAvatarBindingStateV103 *state) {
     if (!view || objc_getAssociatedObject(view, &kDyyinAvatarBinding) != state) return;
     if (index >= urls.count) { state.loading = NO; state.nextAttempt = NSDate.date.timeIntervalSince1970 + 30; return; }
     __weak UIImageView *weakView = view;
-    [[DyyinAvatarCache shared] load:urls[index] completion:^(UIImage *image) {
+    [[DyyinAvatarCacheV103 shared] load:urls[index] completion:^(UIImage *image) {
         UIImageView *live = weakView;
         if (!live || objc_getAssociatedObject(live, &kDyyinAvatarBinding) != state) return;
         if (image) { live.image = image; state.loaded = YES; state.loading = NO; }
@@ -245,11 +245,11 @@ void DyyinLoadAvatarURLs(UIImageView *view, NSArray *candidates, NSString *ident
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinLoadAvatarURLs(view, candidates, identity); }); return; }
     NSArray *urls = DyyinAvatarURLs(candidates);
     NSString *binding = [NSString stringWithFormat:@"%@|%@", identity ?: @"", [urls componentsJoinedByString:@"|"]];
-    DyyinAvatarBindingState *state = objc_getAssociatedObject(view, &kDyyinAvatarBinding);
+    DyyinAvatarBindingStateV103 *state = objc_getAssociatedObject(view, &kDyyinAvatarBinding);
     if ([state.binding isEqual:binding] && (state.loaded || state.loading || state.nextAttempt > NSDate.date.timeIntervalSince1970)) return;
     if (![state.binding isEqual:binding]) {
         BOOL samePerson = [state.binding hasPrefix:[(identity ?: @"") stringByAppendingString:@"|"]];
-        state = [DyyinAvatarBindingState new]; state.binding = binding;
+        state = [DyyinAvatarBindingStateV103 new]; state.binding = binding;
         objc_setAssociatedObject(view, &kDyyinAvatarBinding, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (!samePerson) view.image = DyyinAvatarPlaceholder(view);
     }

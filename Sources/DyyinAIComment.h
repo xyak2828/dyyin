@@ -15,7 +15,7 @@ BOOL DyyinAIStoreKey(NSURL *endpoint,NSString *key);
 
 void DyyinAIReadService(NSURL *url, NSString *key, NSUInteger limit, void (^completion)(id json, NSInteger status, NSError *error));
 
-@interface DyyinAIAnalysis : NSObject
+@interface DyyinAIAnalysisV103 : NSObject
 - (void)prepareVideo:(NSURL *)video remote:(NSURL *)remote photos:(NSArray<NSURL *> *)photos mode:(NSString *)mode
           completion:(void (^)(NSArray *parts))completion;
 - (void)request:(NSURL *)endpoint key:(NSString *)key body:(NSDictionary *)body

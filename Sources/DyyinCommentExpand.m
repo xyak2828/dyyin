@@ -6,52 +6,52 @@
 #import <objc/runtime.h>
 #import <objc/message.h>
 
-@interface DyyinCommentExpansion : NSObject {
+@interface DyyinCommentExpansionV103 : NSObject {
 @public DyyinCommentExpandState state;
 }
 @end
-@implementation DyyinCommentExpansion
+@implementation DyyinCommentExpansionV103
 @end
 
-@interface DyyinCommentExpansionSession : NSObject
-@property(nonatomic, strong) NSMutableDictionary<NSString *, DyyinCommentExpansion *> *records;
+@interface DyyinCommentExpansionSessionV103 : NSObject
+@property(nonatomic, strong) NSMutableDictionary<NSString *, DyyinCommentExpansionV103 *> *records;
 @property(nonatomic) NSUInteger dispatchDepth;
 @property(nonatomic, weak) UIViewController *owner;
 @property(nonatomic, weak) UICollectionView *list;
 @property(nonatomic) BOOL busy, scanning, scanPending, suspended, closed;
 @property(nonatomic) NSTimeInterval resumeAfter;
 @end
-@implementation DyyinCommentExpansionSession
+@implementation DyyinCommentExpansionSessionV103
 - (instancetype)init {
     if ((self = [super init])) _records = [NSMutableDictionary dictionary];
     return self;
 }
 @end
 
-@interface DyyinCommentExpansionBinding : NSObject
+@interface DyyinCommentExpansionBindingV103 : NSObject
 @property(nonatomic, copy) NSString *identity;
 @property(nonatomic) uint64_t generation;
 @property(nonatomic) uint64_t pendingTicket;
-@property(nonatomic, weak) DyyinCommentExpansionSession *session;
-@property(nonatomic, weak) DyyinCommentExpansion *record;
+@property(nonatomic, weak) DyyinCommentExpansionSessionV103 *session;
+@property(nonatomic, weak) DyyinCommentExpansionV103 *record;
 @property(nonatomic, weak) id model;
 @property(nonatomic, weak) id section;
 @end
-@implementation DyyinCommentExpansionBinding
+@implementation DyyinCommentExpansionBindingV103
 @end
 
-static void DyyinCESchedule(DyyinCommentExpansionSession *session);
+static void DyyinCESchedule(DyyinCommentExpansionSessionV103 *session);
 static void DyyinCEUserAction(UIControl *sender);
 
-@interface DyyinCommentExpansionTouch : NSObject
-@property(nonatomic, weak) DyyinCommentExpansionSession *session;
-@property(nonatomic, weak) DyyinCommentExpansion *record;
+@interface DyyinCommentExpansionTouchV103 : NSObject
+@property(nonatomic, weak) DyyinCommentExpansionSessionV103 *session;
+@property(nonatomic, weak) DyyinCommentExpansionV103 *record;
 @property(nonatomic, weak) UIView *cell;
-@property(nonatomic, weak) DyyinCommentExpansionBinding *binding;
+@property(nonatomic, weak) DyyinCommentExpansionBindingV103 *binding;
 @property(nonatomic) uint64_t generation;
 - (void)userAction:(UIControl *)sender;
 @end
-@implementation DyyinCommentExpansionTouch
+@implementation DyyinCommentExpansionTouchV103
 - (void)userAction:(UIControl *)sender { DyyinCEUserAction(sender); }
 @end
 
@@ -59,7 +59,7 @@ static char DyyinCEBindingKey, DyyinCESessionKey, DyyinCEIdentityKey, DyyinCETou
 static NSHashTable<UIView *> *DyyinCECells;
 static char DyyinCEContentPreparedKey;
 static NSUInteger DyyinCEUserDispatchDepth;
-static __weak DyyinCommentExpansionBinding *DyyinCERenderBinding;
+static __weak DyyinCommentExpansionBindingV103 *DyyinCERenderBinding;
 static NSMutableSet<NSString *> *DyyinCEHooks;
 static void DyyinCEInspect(UIView *cell);
 static void DyyinCERefreshBinding(UIView *cell);
@@ -198,7 +198,7 @@ static UIButton *DyyinCEButton(UIView *cell, NSString **text) {
             if (!title || !button.enabled) continue;
             BOOL nativeAction = NO;
             for (id target in button.allTargets) {
-                if ([target isKindOfClass:DyyinCommentExpansionTouch.class]) continue;
+                if ([target isKindOfClass:DyyinCommentExpansionTouchV103.class]) continue;
                 if ([button actionsForTarget:target forControlEvent:UIControlEventTouchUpInside].count) nativeAction = YES;
             }
             if (!nativeAction) continue;
@@ -209,10 +209,10 @@ static UIButton *DyyinCEButton(UIView *cell, NSString **text) {
     }
     return match;
 }
-static void DyyinCETrack(UIButton *button, UIView *cell, DyyinCommentExpansionBinding *binding) {
-    DyyinCommentExpansionTouch *touch = objc_getAssociatedObject(button, &DyyinCETouchKey);
+static void DyyinCETrack(UIButton *button, UIView *cell, DyyinCommentExpansionBindingV103 *binding) {
+    DyyinCommentExpansionTouchV103 *touch = objc_getAssociatedObject(button, &DyyinCETouchKey);
     if (!touch) {
-        touch = [DyyinCommentExpansionTouch new];
+        touch = [DyyinCommentExpansionTouchV103 new];
         objc_setAssociatedObject(button, &DyyinCETouchKey, touch, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [button addTarget:touch action:@selector(userAction:) forControlEvents:UIControlEventTouchDown | UIControlEventTouchUpInside | UIControlEventPrimaryActionTriggered];
     }
@@ -225,14 +225,14 @@ static void DyyinCETrack(UIButton *button, UIView *cell, DyyinCommentExpansionBi
 static void DyyinCEBind(UIView *cell, NSString *identity) {
     Class cls = DyyinCEClass(@"CommentNewCell");
     if (!NSThread.isMainThread || !cls || ![cell isKindOfClass:cls]) return;
-    DyyinCommentExpansionBinding *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
+    DyyinCommentExpansionBindingV103 *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
     if (!binding) {
-        binding = [DyyinCommentExpansionBinding new];
+        binding = [DyyinCommentExpansionBindingV103 new];
         objc_setAssociatedObject(cell, &DyyinCEBindingKey, binding, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [DyyinCECells addObject:cell];
     }
     if (!identity || ![binding.identity isEqualToString:identity]) {
-        DyyinCommentExpansion *old = binding.record;
+        DyyinCommentExpansionV103 *old = binding.record;
         if (old && DyyinCommentExpandCurrent(&old->state, binding.pendingTicket)) DyyinCommentExpandCancel(&old->state);
         binding.pendingTicket = 0;
         binding.generation++;
@@ -243,14 +243,14 @@ static void DyyinCEBind(UIView *cell, NSString *identity) {
 }
 static void DyyinCERefreshBinding(UIView *cell) {
     if (!cell || !NSThread.isMainThread) return;
-    DyyinCommentExpansionBinding *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
+    DyyinCommentExpansionBindingV103 *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
     NSString *identity = DyyinCEBindingIdentity(binding.model, binding.section) ?: DyyinCEModelIdentity(cell, 0);
     if (!binding || identity.length) {
-        DyyinCommentExpansion *previous = binding.record;
+        DyyinCommentExpansionV103 *previous = binding.record;
         NSString *oldIdentity = binding.identity;
         if (previous && binding.model && [oldIdentity hasPrefix:@"model/"] && identity.length && ![identity hasPrefix:@"model/"]) {
-            DyyinCommentExpansionSession *session = binding.session;
-            DyyinCommentExpansion *known = [session.records objectForKey:identity];
+            DyyinCommentExpansionSessionV103 *session = binding.session;
+            DyyinCommentExpansionV103 *known = [session.records objectForKey:identity];
             if (session && (!known || known == previous)) {
                 [session.records removeObjectForKey:oldIdentity];
                 [session.records setObject:previous forKey:identity];
@@ -262,10 +262,10 @@ static void DyyinCERefreshBinding(UIView *cell) {
         if (previous && [oldIdentity hasPrefix:@"model/"] && identity && ![oldIdentity isEqualToString:identity]) {
             binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
             if (previous->state.userSelected || previous->state.resolved) {
-                DyyinCommentExpansionSession *session = objc_getAssociatedObject(DyyinCEOwner(cell), &DyyinCESessionKey);
-                DyyinCommentExpansion *record = [session.records objectForKey:identity];
+                DyyinCommentExpansionSessionV103 *session = objc_getAssociatedObject(DyyinCEOwner(cell), &DyyinCESessionKey);
+                DyyinCommentExpansionV103 *record = [session.records objectForKey:identity];
                 if (session && !record && session.records.count < 2048) {
-                    record = [DyyinCommentExpansion new];
+                    record = [DyyinCommentExpansionV103 new];
                     [session.records setObject:record forKey:identity];
                 }
                 if (record) {
@@ -280,13 +280,13 @@ static void DyyinCERefreshBinding(UIView *cell) {
 }
 static void DyyinCEBindSource(UIView *cell, id model, id section) {
     if (!NSThread.isMainThread) return;
-    DyyinCommentExpansionBinding *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
+    DyyinCommentExpansionBindingV103 *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
     if (model && binding.model == model) {
         if (section) binding.section = section;
         DyyinCERefreshBinding(cell);
         return;
     }
-    DyyinCommentExpansion *previous = binding.record;
+    DyyinCommentExpansionV103 *previous = binding.record;
     if (model && binding.model && binding.model != model && previous) {
         if (DyyinCommentExpandCurrent(&previous->state, binding.pendingTicket)) DyyinCommentExpandCancel(&previous->state);
         binding.pendingTicket = 0;
@@ -301,17 +301,17 @@ static void DyyinCEBindSource(UIView *cell, id model, id section) {
     binding.model = model;
     binding.section = section;
 }
-static DyyinCommentExpansionSession *DyyinCESession(UIViewController *owner) {
+static DyyinCommentExpansionSessionV103 *DyyinCESession(UIViewController *owner) {
     if (!owner) return nil;
-    DyyinCommentExpansionSession *session = objc_getAssociatedObject(owner, &DyyinCESessionKey);
+    DyyinCommentExpansionSessionV103 *session = objc_getAssociatedObject(owner, &DyyinCESessionKey);
     if (!session) {
-        session = [DyyinCommentExpansionSession new];
+        session = [DyyinCommentExpansionSessionV103 new];
         session.owner = owner;
         objc_setAssociatedObject(owner, &DyyinCESessionKey, session, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     return session;
 }
-static BOOL DyyinCEReady(DyyinCommentExpansionSession *session) {
+static BOOL DyyinCEReady(DyyinCommentExpansionSessionV103 *session) {
     UIViewController *owner = session.owner;
     UICollectionView *list = session.list;
     return DyyinBool(@"comments.enabled") && !session.closed && !session.suspended && owner.isViewLoaded &&
@@ -319,12 +319,12 @@ static BOOL DyyinCEReady(DyyinCommentExpansionSession *session) {
         !list.tracking && !list.dragging && !list.decelerating && UIApplication.sharedApplication.applicationState == UIApplicationStateActive;
 }
 static void DyyinCEUserAction(UIControl *sender) {
-    DyyinCommentExpansionTouch *touch = objc_getAssociatedObject(sender, &DyyinCETouchKey);
-    DyyinCommentExpansionSession *session = touch.session;
-    DyyinCommentExpansionBinding *binding = touch.binding;
+    DyyinCommentExpansionTouchV103 *touch = objc_getAssociatedObject(sender, &DyyinCETouchKey);
+    DyyinCommentExpansionSessionV103 *session = touch.session;
+    DyyinCommentExpansionBindingV103 *binding = touch.binding;
     if (!session || session.dispatchDepth || !binding || binding.generation != touch.generation ||
         objc_getAssociatedObject(touch.cell, &DyyinCEBindingKey) != binding) return;
-    DyyinCommentExpansion *record = touch.record;
+    DyyinCommentExpansionV103 *record = touch.record;
     if (record) DyyinCommentExpandUser(&record->state);
     DyyinCERefreshBinding(touch.cell);
     record = binding.record;
@@ -333,23 +333,23 @@ static void DyyinCEUserAction(UIControl *sender) {
     DyyinCESchedule(session);
 }
 static void DyyinCEControlAction(UIControl *control, SEL action, id target, UIEvent *event, IMP original) {
-    DyyinCommentExpansionTouch *touch = objc_getAssociatedObject(control, &DyyinCETouchKey);
+    DyyinCommentExpansionTouchV103 *touch = objc_getAssociatedObject(control, &DyyinCETouchKey);
     BOOL userAction = touch && !touch.session.dispatchDepth;
     if (touch) DyyinCEUserAction(control);
     if (userAction) DyyinCEUserDispatchDepth++;
     @try { ((void (*)(id, SEL, SEL, id, id))original)(control, @selector(sendAction:to:forEvent:), action, target, event); }
     @finally { if (userAction) DyyinCEUserDispatchDepth--; }
 }
-static void DyyinCERelease(DyyinCommentExpansionSession *session) {
+static void DyyinCERelease(DyyinCommentExpansionSessionV103 *session) {
     session.busy = NO;
     session.resumeAfter = MAX(session.resumeAfter, NSProcessInfo.processInfo.systemUptime + 0.16);
     DyyinCESchedule(session);
 }
-static void DyyinCEConfirm(UIView *cell, DyyinCommentExpansionBinding *binding, DyyinCommentExpansionSession *session,
-                          DyyinCommentExpansion *record, uint64_t generation, uint64_t ticket, NSUInteger probe) {
+static void DyyinCEConfirm(UIView *cell, DyyinCommentExpansionBindingV103 *binding, DyyinCommentExpansionSessionV103 *session,
+                          DyyinCommentExpansionV103 *record, uint64_t generation, uint64_t ticket, NSUInteger probe) {
     DyyinCERefreshBinding(cell);
     if (!DyyinCommentExpandCurrent(&record->state, ticket)) { DyyinCERelease(session); return; }
-    DyyinCommentExpansionBinding *current = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
+    DyyinCommentExpansionBindingV103 *current = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
     if (!DyyinBool(@"comments.enabled") || session.closed || session.suspended || current != binding ||
         current.generation != generation || current.session != session || !DyyinCEVisible(cell, cell)) {
         DyyinCommentExpandCancel(&record->state); DyyinCERelease(session); return;
@@ -366,13 +366,13 @@ static void DyyinCEConfirm(UIView *cell, DyyinCommentExpansionBinding *binding, 
         DyyinCEConfirm(weakCell, binding, session, record, generation, ticket, probe + 1);
     });
 }
-static void DyyinCESchedule(DyyinCommentExpansionSession *session) {
+static void DyyinCESchedule(DyyinCommentExpansionSessionV103 *session) {
     if (!session || session.scanPending || session.closed || session.suspended || !DyyinBool(@"comments.enabled")) return;
     session.scanPending = YES;
     NSTimeInterval delay = MAX(0.06, session.resumeAfter - NSProcessInfo.processInfo.systemUptime);
-    __weak DyyinCommentExpansionSession *weakSession = session;
+    __weak DyyinCommentExpansionSessionV103 *weakSession = session;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        DyyinCommentExpansionSession *current = weakSession;
+        DyyinCommentExpansionSessionV103 *current = weakSession;
         if (!current) return;
         current.scanPending = NO;
         if (!DyyinCEReady(current) || current.busy) return;
@@ -393,18 +393,18 @@ static void DyyinCESchedule(DyyinCommentExpansionSession *session) {
 static void DyyinCEInspect(UIView *cell) {
     if (!NSThread.isMainThread || !DyyinBool(@"comments.enabled")) return;
     DyyinCERefreshBinding(cell);
-    DyyinCommentExpansionBinding *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
+    DyyinCommentExpansionBindingV103 *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
     if (!binding.identity.length || !DyyinCEVisible(cell, cell)) return;
-    DyyinCommentExpansionSession *session = DyyinCESession(DyyinCEOwner(cell));
+    DyyinCommentExpansionSessionV103 *session = DyyinCESession(DyyinCEOwner(cell));
     if (!session || session.closed) return;
     for (UIView *parent = cell.superview; parent; parent = parent.superview)
         if ([parent isKindOfClass:UICollectionView.class]) { session.list = (UICollectionView *)parent; break; }
     NSString *title = nil;
     UIButton *button = DyyinCEButton(cell, &title);
     if (!button) return;
-    DyyinCommentExpansion *record = [session.records objectForKey:binding.identity];
+    DyyinCommentExpansionV103 *record = [session.records objectForKey:binding.identity];
     if (!record && session.records.count < 2048) {
-        record = [DyyinCommentExpansion new];
+        record = [DyyinCommentExpansionV103 new];
         [session.records setObject:record forKey:binding.identity];
     }
     if (!record) return;
@@ -428,7 +428,7 @@ static void DyyinCEInspect(UIView *cell) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIView *current = weakCell;
         DyyinCERefreshBinding(current);
-        DyyinCommentExpansionBinding *bound = objc_getAssociatedObject(current, &DyyinCEBindingKey);
+        DyyinCommentExpansionBindingV103 *bound = objc_getAssociatedObject(current, &DyyinCEBindingKey);
         if (!DyyinCommentExpandCurrent(&record->state, ticket)) { DyyinCERelease(session); return; }
         if (!DyyinCEReady(session) || bound != binding || bound.generation != generation || bound.session != session ||
             DyyinCEOwner(current) != session.owner || !DyyinCEVisible(current, current) ||
@@ -470,7 +470,7 @@ static void DyyinCEPrimeContent(id content) {
         objc_setAssociatedObject(content, &DyyinCEContentPreparedKey, @(YES), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (!DyyinBool(@"comments.enabled")) return;
         if (NSThread.isMainThread) {
-            DyyinCommentExpansion *record = DyyinCERenderBinding.record;
+            DyyinCommentExpansionV103 *record = DyyinCERenderBinding.record;
             if (DyyinCEUserDispatchDepth || (record && record->state.userSelected)) return;
         }
         Method getter = class_getInstanceMethod(object_getClass(content), @selector(expanded));
@@ -482,7 +482,7 @@ static void DyyinCEPrimeContent(id content) {
 }
 static void DyyinCEWithRenderBinding(UIView *cell, void (^render)(void)) {
     if (!NSThread.isMainThread) { render(); return; }
-    DyyinCommentExpansionBinding *previous = DyyinCERenderBinding;
+    DyyinCommentExpansionBindingV103 *previous = DyyinCERenderBinding;
     DyyinCERenderBinding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
     @try { render(); } @finally { DyyinCERenderBinding = previous; }
 }
@@ -511,8 +511,8 @@ void DyyinInstallCommentExpand(void) {
             NSString *key = note.userInfo[@"key"];
             if (key.length && ![key isEqualToString:@"comments.enabled"]) return;
             for (UIView *cell in DyyinCECells.allObjects) {
-                DyyinCommentExpansionBinding *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
-                DyyinCommentExpansion *record = binding.record;
+                DyyinCommentExpansionBindingV103 *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
+                DyyinCommentExpansionV103 *record = binding.record;
                 if (record && record->state.pending) DyyinCommentExpandCancel(&record->state);
                 DyyinCEInspect(cell);
             }
@@ -552,7 +552,7 @@ void DyyinInstallCommentExpand(void) {
     DyyinCEHook(controllerClass, @"viewDidAppear:", "vB", ^id(IMP original) {
         return ^(UIViewController *controller, BOOL animated) {
             ((void (*)(id, SEL, BOOL))original)(controller, @selector(viewDidAppear:), animated);
-            DyyinCommentExpansionSession *session = objc_getAssociatedObject(controller, &DyyinCESessionKey);
+            DyyinCommentExpansionSessionV103 *session = objc_getAssociatedObject(controller, &DyyinCESessionKey);
             session.suspended = NO;
             for (UIView *cell in DyyinCECells.allObjects) if (DyyinCEOwner(cell) == controller) DyyinCEInspect(cell);
             DyyinCESchedule(session);
@@ -560,9 +560,9 @@ void DyyinInstallCommentExpand(void) {
     });
     DyyinCEHook(controllerClass, @"viewWillDisappear:", "vB", ^id(IMP original) {
         return ^(UIViewController *controller, BOOL animated) {
-            DyyinCommentExpansionSession *session = objc_getAssociatedObject(controller, &DyyinCESessionKey);
+            DyyinCommentExpansionSessionV103 *session = objc_getAssociatedObject(controller, &DyyinCESessionKey);
             session.suspended = YES;
-            for (DyyinCommentExpansion *record in session.records.allValues) DyyinCommentExpandCancel(&record->state);
+            for (DyyinCommentExpansionV103 *record in session.records.allValues) DyyinCommentExpandCancel(&record->state);
             ((void (*)(id, SEL, BOOL))original)(controller, @selector(viewWillDisappear:), animated);
         };
     });
@@ -573,7 +573,7 @@ void DyyinInstallCommentExpand(void) {
             return ^(UIViewController *controller, id list) {
                 ((void (*)(id, SEL, id))original)(controller, sel, list);
                 if (!DyyinBool(@"comments.enabled")) return;
-                DyyinCommentExpansionSession *session = DyyinCESession(controller);
+                DyyinCommentExpansionSessionV103 *session = DyyinCESession(controller);
                 if ([list isKindOfClass:UICollectionView.class] && DyyinCEOwner(list) == controller) session.list = list;
                 DyyinCESchedule(session);
             };
@@ -621,7 +621,7 @@ void DyyinInstallCommentExpand(void) {
     DyyinCEHook(cellClass, @"prepareForReuse", "v", ^id(IMP original) {
         return ^(UIView *cell) {
             DyyinCEBind(cell, nil);
-            DyyinCommentExpansionBinding *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
+            DyyinCommentExpansionBindingV103 *binding = objc_getAssociatedObject(cell, &DyyinCEBindingKey);
             binding.model = nil;
             binding.section = nil;
             ((void (*)(id, SEL))original)(cell, @selector(prepareForReuse));
@@ -662,9 +662,9 @@ void DyyinInstallCommentExpand(void) {
             BOOL closing = controller.isBeingDismissed || controller.isMovingFromParentViewController || controller.navigationController.isBeingDismissed;
             ((void (*)(id, SEL, BOOL))original)(controller, @selector(viewDidDisappear:), animated);
             if (closing) {
-                DyyinCommentExpansionSession *session = objc_getAssociatedObject(controller, &DyyinCESessionKey);
+                DyyinCommentExpansionSessionV103 *session = objc_getAssociatedObject(controller, &DyyinCESessionKey);
                 session.closed = YES;
-                for (DyyinCommentExpansion *record in session.records.allValues) DyyinCommentExpandCancel(&record->state);
+                for (DyyinCommentExpansionV103 *record in session.records.allValues) DyyinCommentExpandCancel(&record->state);
                 objc_setAssociatedObject(controller, &DyyinCESessionKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
         };

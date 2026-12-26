@@ -9,7 +9,7 @@ static double DYCSSCore(id value) {
     if (![value isKindOfClass:NSNumber.class]) return -1;
     double n=[value doubleValue]; return isfinite(n) && n>=0 ? n : -1;
 }
-@implementation DyyinCommentSortOrder
+@implementation DyyinCommentSortOrderV103
 - (NSArray<NSDictionary *> *)arrange:(NSArray<NSDictionary *> *)entries mode:(NSString *)mode reset:(BOOL)reset {
     if (![entries isKindOfClass:NSArray.class] || entries.count>2048 || !DyyinCommentSortModeValid(mode)) return entries;
     NSMutableDictionary *byID=[NSMutableDictionary new]; NSMutableArray *input=[NSMutableArray new];

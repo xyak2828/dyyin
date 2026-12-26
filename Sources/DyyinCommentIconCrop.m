@@ -5,7 +5,7 @@
 #import <QuartzCore/QuartzCore.h>
 #include <math.h>
 
-@interface DyyinCommentIconCrop : UIViewController <UIScrollViewDelegate>
+@interface DyyinCommentIconCropV103 : UIViewController <UIScrollViewDelegate>
 @property(nonatomic,strong) UIImage *image;
 @property(nonatomic,strong) UIScrollView *viewport;
 @property(nonatomic,strong) UIImageView *imageView;
@@ -15,7 +15,7 @@
 @property(nonatomic) CGFloat lastSide;
 @property(nonatomic) BOOL finished;
 @end
-@implementation DyyinCommentIconCrop
+@implementation DyyinCommentIconCropV103
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"裁剪排序图标"; DyyinStyleController(self);
     self.navigationItem.leftBarButtonItem=[[UIBarButtonItem alloc] initWithTitle:@"取消" style:UIBarButtonItemStylePlain target:self action:@selector(cancel)];
@@ -92,6 +92,6 @@
 @end
 void DyyinPresentCommentIconCrop(UIViewController *source,UIImage *image,void (^completion)(NSData *png)) {
     if (!NSThread.isMainThread || !source.navigationController || !image.CGImage || image.size.width<=0 || image.size.height<=0) return;
-    DyyinCommentIconCrop *crop=[DyyinCommentIconCrop new]; crop.image=image; crop.completion=completion;
+    DyyinCommentIconCropV103 *crop=[DyyinCommentIconCropV103 new]; crop.image=image; crop.completion=completion;
     [source.navigationController pushViewController:crop animated:YES];
 }

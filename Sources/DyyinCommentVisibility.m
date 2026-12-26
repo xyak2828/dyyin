@@ -186,14 +186,14 @@ static NSDictionary *DyyinVisibilityReceipt(NSDictionary *snapshot,id first,id s
     } @catch (__unused NSException *exception) { return nil; }
 }
 
-@interface DyyinCommentVisibilityJob : NSObject
+@interface DyyinCommentVisibilityJobV103 : NSObject
 @property(nonatomic,copy) NSDictionary *receipt;
 @property(nonatomic,copy) NSString *key;
 @property(nonatomic) NSUInteger requestSerial;
 @property(nonatomic,copy) NSString *incompleteReason;
 @end
-@implementation DyyinCommentVisibilityJob @end
-static BOOL DyyinVisibilityCurrent(DyyinCommentVisibilityJob *job) {
+@implementation DyyinCommentVisibilityJobV103 @end
+static BOOL DyyinVisibilityCurrent(DyyinCommentVisibilityJobV103 *job) {
     return DyyinVisibilityPending[job.key]==job && DyyinVisibilityScope(job.receipt);
 }
 static NSString *DyyinVisibilityExcerpt(NSString *text) {
@@ -211,17 +211,17 @@ static NSString *DyyinVisibilityExcerpt(NSString *text) {
     }
     return shown ? preview : @"附件评论";
 }
-static void DyyinVisibilityFinish(DyyinCommentVisibilityJob *job,NSString *outcome) {
+static void DyyinVisibilityFinish(DyyinCommentVisibilityJobV103 *job,NSString *outcome) {
     if (DyyinVisibilityPending[job.key]!=job) return;
     BOOL current=DyyinVisibilityCurrent(job);
     [DyyinVisibilityPending removeObjectForKey:job.key];job.requestSerial++;
     if (!current || !outcome.length) return;
     DyyinVisibilityPresentResult(job.receipt,outcome,DyyinVisibilityExcerpt(job.receipt[@"text"]),YES);
 }
-static void DyyinVisibilityMarkIncomplete(DyyinCommentVisibilityJob *job,NSString *reason) {
+static void DyyinVisibilityMarkIncomplete(DyyinCommentVisibilityJobV103 *job,NSString *reason) {
     if (!job.incompleteReason.length) job.incompleteReason=reason;
 }
-static void DyyinVisibilityResponse(DyyinCommentVisibilityJob *job,id response,id error) {
+static void DyyinVisibilityResponse(DyyinCommentVisibilityJobV103 *job,id response,id error) {
     if (!DyyinVisibilityCurrent(job)) { DyyinVisibilityFinish(job,nil);return; }
     Class responseClass=NSClassFromString(@"AWECommentResponseModel");
     long long status=0;
@@ -272,7 +272,7 @@ static void DyyinVisibilityResponse(DyyinCommentVisibilityJob *job,id response,i
     NSString *outcome=job.incompleteReason.length ? [NSString stringWithFormat:@"暂无法判断（%@）",job.incompleteReason] : @"本次列表不可见";
     DyyinVisibilityFinish(job,outcome);
 }
-static void DyyinVisibilityRequest(DyyinCommentVisibilityJob *job) {
+static void DyyinVisibilityRequest(DyyinCommentVisibilityJobV103 *job) {
     if (!DyyinVisibilityCurrent(job)) { DyyinVisibilityFinish(job,nil);return; }
     if (![job.receipt[@"cid"] length]) { DyyinVisibilityFinish(job,@"暂无法判断（未取得评论编号）");return; }
     BOOL reply=[job.receipt[@"reply"] length]>0;
@@ -312,7 +312,7 @@ static void DyyinVisibilityAccepted(NSDictionary *receipt) {
         NSString *prefix=[NSString stringWithFormat:@"%@/%@/%@/%@/",receipt[@"account"],receipt[@"generation"],receipt[@"epoch"],receipt[@"aweme"]];
         NSString *ticket=[prefix stringByAppendingFormat:@"ticket:%@",receipt[@"ticket"]];
         NSString *key=[prefix stringByAppendingString:[receipt[@"cid"] length] ? receipt[@"cid"] : receipt[@"ticket"]];
-        for (DyyinCommentVisibilityJob *pending in DyyinVisibilityPending.allValues) {
+        for (DyyinCommentVisibilityJobV103 *pending in DyyinVisibilityPending.allValues) {
             if ([pending.receipt[@"ticket"] isEqual:receipt[@"ticket"]] && [pending.key hasPrefix:prefix]) {
 
                 if (![pending.receipt[@"cid"] length] && [receipt[@"cid"] length]) pending.receipt=receipt;
@@ -325,7 +325,7 @@ static void DyyinVisibilityAccepted(NSDictionary *receipt) {
         if (DyyinVisibilityPending.count>=8) {
             DyyinVisibilityPresent(receipt,@"评论检测任务较多，本条暂未加入",NO);return;
         }
-        DyyinCommentVisibilityJob *job=[DyyinCommentVisibilityJob new];job.receipt=receipt;job.key=key;
+        DyyinCommentVisibilityJobV103 *job=[DyyinCommentVisibilityJobV103 new];job.receipt=receipt;job.key=key;
         DyyinVisibilityPending[key]=job;
         DyyinVisibilitySetStatus(@"已收到发布成功回执，等待8秒后检测");
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW,8*NSEC_PER_SEC),dispatch_get_main_queue(),^{ DyyinVisibilityRequest(job); });
@@ -336,7 +336,7 @@ static void DyyinVisibilityCancelAll(void) {
     @synchronized(DyyinVisibilityLock()) { cancelledEpoch=DyyinVisibilityEpoch++; }
     DyyinDismissStaleCommentVisibilityToast();
     dispatch_async(dispatch_get_main_queue(),^{
-        for (DyyinCommentVisibilityJob *job in DyyinVisibilityPending.allValues)
+        for (DyyinCommentVisibilityJobV103 *job in DyyinVisibilityPending.allValues)
             if ([job.receipt[@"epoch"] unsignedIntegerValue]<=cancelledEpoch) DyyinVisibilityFinish(job,nil);
     });
 }
@@ -463,7 +463,7 @@ void DyyinInstallCommentVisibility(void) {
             DyyinDismissStaleCommentVisibilityToast();
             dispatch_async(dispatch_get_main_queue(),^{
                 BOOL cancelled=NO;
-                for (DyyinCommentVisibilityJob *job in DyyinVisibilityPending.allValues) if (!DyyinVisibilityCurrent(job)) { DyyinVisibilityFinish(job,nil);cancelled=YES; }
+                for (DyyinCommentVisibilityJobV103 *job in DyyinVisibilityPending.allValues) if (!DyyinVisibilityCurrent(job)) { DyyinVisibilityFinish(job,nil);cancelled=YES; }
                 NSDictionary *scope;
                 @synchronized(DyyinVisibilityLock()) { scope=DyyinVisibilityLastStatusScope; }
                 BOOL stale=!DyyinVisibilityStatusScopeCurrent(scope);

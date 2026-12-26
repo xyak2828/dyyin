@@ -19,7 +19,7 @@ static NSURLRequest *AICanonicalRedirect(NSURLRequest *original, NSURLRequest *n
     follow.URL=next.URL;
     return follow;
 }
-@interface DyyinAITransfer : NSObject <NSURLSessionDataDelegate>
+@interface DyyinAITransferV103 : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic,strong) NSMutableData *bytes;
 @property(nonatomic) NSUInteger limit;
 @property(atomic,strong) NSURLSession *session;
@@ -27,7 +27,7 @@ static NSURLRequest *AICanonicalRedirect(NSURLRequest *original, NSURLRequest *n
 @property(nonatomic) BOOL allowMediaRedirect;
 - (void)start:(NSURLRequest *)request limit:(NSUInteger)limit media:(BOOL)media completion:(AITransferReply)reply;
 @end
-@implementation DyyinAITransfer
+@implementation DyyinAITransferV103
 - (void)start:(NSURLRequest *)request limit:(NSUInteger)limit media:(BOOL)media completion:(AITransferReply)reply {
     self.bytes=[NSMutableData new]; self.limit=limit; self.reply=reply; self.allowMediaRedirect=media;
     NSURLSessionConfiguration *config=NSURLSessionConfiguration.ephemeralSessionConfiguration;
@@ -61,7 +61,7 @@ void DyyinAIReadService(NSURL *url, NSString *key, NSUInteger limit, void (^comp
     request.HTTPMethod=@"GET";
     [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     if (key.length) [request setValue:[@"Bearer " stringByAppendingString:key] forHTTPHeaderField:@"Authorization"];
-    DyyinAITransfer *transfer=[DyyinAITransfer new];
+    DyyinAITransferV103 *transfer=[DyyinAITransferV103 new];
     [transfer start:request limit:limit media:NO completion:^(NSData *data,NSInteger status,NSError *error) {
         id json=data.length ? [NSJSONSerialization JSONObjectWithData:data options:0 error:NULL] : nil;
         completion(json,status,error);
@@ -90,13 +90,13 @@ static void AIAddVisual(NSMutableArray *parts,NSString *label,NSData *data,BOOL 
     [parts addObject:@{@"type":@"text",@"text":label}];
     [parts addObject:@{@"type":type,type:@{@"url":[prefix stringByAppendingString:[data base64EncodedStringWithOptions:0]]}}];
 }
-@interface DyyinAIAnalysis ()
+@interface DyyinAIAnalysisV103 ()
 @property(atomic) BOOL cancelled;
-@property(atomic,strong) DyyinAITransfer *transfer;
+@property(atomic,strong) DyyinAITransferV103 *transfer;
 @property(atomic,strong) AVURLAsset *asset;
 @property(atomic,strong) AVAssetImageGenerator *generator;
 @end
-@implementation DyyinAIAnalysis
+@implementation DyyinAIAnalysisV103
 - (void)cancel {
     self.cancelled=YES;
     [self.transfer.session invalidateAndCancel];
@@ -115,7 +115,7 @@ static void AIAddVisual(NSMutableArray *parts,NSString *label,NSData *data,BOOL 
     if (![url.scheme.lowercaseString isEqual:@"https"]) return nil;
     dispatch_semaphore_t ready=dispatch_semaphore_create(0);
     __block NSData *result=nil;
-    DyyinAITransfer *x=[DyyinAITransfer new]; self.transfer=x;
+    DyyinAITransferV103 *x=[DyyinAITransferV103 new]; self.transfer=x;
     [x start:[NSURLRequest requestWithURL:url] limit:limit media:YES completion:^(NSData *data,NSInteger status,NSError *err){
         if (!err && status>=200 && status<300) result=data;
         dispatch_semaphore_signal(ready);
@@ -202,7 +202,7 @@ static void AIAddVisual(NSMutableArray *parts,NSString *label,NSData *data,BOOL 
         [request setValue:@"application/json" forHTTPHeaderField:@"Content-Type"];
         if (key.length) [request setValue:[@"Bearer " stringByAppendingString:key] forHTTPHeaderField:@"Authorization"];
         request.HTTPBody=[NSJSONSerialization dataWithJSONObject:body options:0 error:NULL];
-        DyyinAITransfer *x=[DyyinAITransfer new]; self.transfer=x;
+        DyyinAITransferV103 *x=[DyyinAITransferV103 new]; self.transfer=x;
         [x start:request limit:512*1024 media:NO completion:^(NSData *data,NSInteger status,NSError *err){
             NSString *message=nil,*reply=nil;
             if (err) message=@"模型连接失败或超时，请检查地址和网络";

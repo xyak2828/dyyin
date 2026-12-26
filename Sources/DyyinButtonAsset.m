@@ -16,7 +16,7 @@ void DyyinSetButtonAsset(NSString *key,NSString *token) {
 void DyyinApplyButtonAsset(UIButton *button,NSString *key) {
     NSString *token=DyyinString(key);
     NSString *previous=objc_getAssociatedObject(button,&TokenKey);
-    DyyinLiveEntryImageView *view=objc_getAssociatedObject(button,&ImageKey);
+    DyyinLiveEntryImageViewV103 *view=objc_getAssociatedObject(button,&ImageKey);
     if ([previous isEqual:token]) {
         [view refreshPlayback];
         return;
@@ -28,7 +28,7 @@ void DyyinApplyButtonAsset(UIButton *button,NSString *key) {
     button.titleLabel.hidden=NO;
     if (!DyyinIsLiveEntryAsset(token)) return;
     if (!view) {
-        view=[[DyyinLiveEntryImageView alloc] initWithFrame:button.bounds];
+        view=[[DyyinLiveEntryImageViewV103 alloc] initWithFrame:button.bounds];
         view.autoresizingMask=UIViewAutoresizingFlexibleWidth|UIViewAutoresizingFlexibleHeight;
         [button addSubview:view];
         objc_setAssociatedObject(button,&ImageKey,view,OBJC_ASSOCIATION_RETAIN_NONATOMIC);

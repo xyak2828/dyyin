@@ -71,7 +71,7 @@ static BOOL BWriteArchive(NSURL *stage,NSURL *zip,NSMutableDictionary *files,NSD
         hashes[name]=@{@"size":@(data.length),@"sha256":DyyinBackupDigest(data)};
     }
     if (!DyyinBackupValidateIconFiles(preferences,hashes,error)) return NO;
-    NSDictionary *manifest=@{@"format":@"com.dyyin.backup",@"schema":@1,@"version":DyyinVersion,
+    NSDictionary *manifest=@{@"format":@"com.dyyin.backup",@"schema":@1,@"version":DyyinVersionV103,
         @"created":@((long long)NSDate.date.timeIntervalSince1970),
         @"accounts":[accounts.allObjects sortedArrayUsingSelector:@selector(compare:)],@"files":hashes};
     NSData *encoded=[NSJSONSerialization dataWithJSONObject:manifest options:NSJSONWritingPrettyPrinted error:error];
@@ -140,13 +140,13 @@ BOOL DyyinBackupApplyPending(void){@autoreleasepool{
     return !BExists(BChild(journal,@"info.plist"));
 }}
 
-@interface DyyinBackupPicker : NSObject <UIDocumentPickerDelegate>
+@interface DyyinBackupPickerV103 : NSObject <UIDocumentPickerDelegate>
 @property(nonatomic,weak) UIViewController *source;
 @property(nonatomic,strong) NSURL *temporary;
 @property(nonatomic) BOOL importing;
 @end
-static DyyinBackupPicker *BPicker;
-@implementation DyyinBackupPicker
+static DyyinBackupPickerV103 *BPicker;
+@implementation DyyinBackupPickerV103
 - (void)finish{if(self.temporary)BRemove(self.temporary,nil);if(BPicker==self)BPicker=nil;BBusy=NO;}
 - (void)documentPickerWasCancelled:(UIDocumentPickerViewController *)controller{[self finish];}
 - (void)documentPicker:(UIDocumentPickerViewController *)controller didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls{
@@ -171,20 +171,20 @@ static DyyinBackupPicker *BPicker;
 @end
 static BOOL BBegin(UIViewController *source){if(BBusy){DyyinToast(@"正在处理上一项备份操作，请稍候");return NO;}if(source.presentedViewController){DyyinToast(@"请先关闭当前弹窗");return NO;}BBusy=YES;return YES;}
 void DyyinBackupExport(UIViewController *source){
-    if(!BBegin(source))return;NSDictionary *main=DyyinBackupFilteredPreferences(BDomain(BMain));NSString *owner=DyyinCurrentAccountID()?:@"";[DyyinRadarStore.shared flush];DyyinToast(@"正在生成完整备份…");
+    if(!BBegin(source))return;NSDictionary *main=DyyinBackupFilteredPreferences(BDomain(BMain));NSString *owner=DyyinCurrentAccountID()?:@"";[DyyinRadarStoreV103.shared flush];DyyinToast(@"正在生成完整备份…");
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0),^{__block NSError *error;NSURL *stage=BTemporary(&error);NSMutableDictionary *files=[NSMutableDictionary new];NSMutableSet *accounts=[NSMutableSet new];if(DyyinBackupAccountID(owner))[accounts addObject:owner];
         for(NSString *key in @[@"spark.settings",@"displayStats.accounts"])if([main[key] isKindOfClass:NSDictionary.class])for(NSString *uid in main[key])if(DyyinBackupAccountID(uid))[accounts addObject:uid];
         BOOL ok=stage && DyyinBackupValidatePreferences(main,&error);
         if(ok){NSURL *url=BChild(stage,@"preferences.plist");ok=BWritePlist(main,url,&error);if(ok)files[@"preferences.plist"]=url;}
-        if(ok){__block BOOL collected=NO;DyyinRecallWithBackupRead(^{DyyinEditWithBackupRead(^{[DyyinRadarStore.shared performBackupRead:^{collected=BCollect(BSupport(),stage,files,accounts,BReferencedIcons(main),&error);}];});});ok=collected;}
+        if(ok){__block BOOL collected=NO;DyyinRecallWithBackupRead(^{DyyinEditWithBackupRead(^{[DyyinRadarStoreV103.shared performBackupRead:^{collected=BCollect(BSupport(),stage,files,accounts,BReferencedIcons(main),&error);}];});});ok=collected;}
         NSDateFormatter *format=[NSDateFormatter new];format.locale=[[NSLocale alloc]initWithLocaleIdentifier:@"en_US_POSIX"];format.timeZone=[NSTimeZone timeZoneWithName:@"Asia/Shanghai"];format.dateFormat=@"yyyyMMdd_HHmmss_SSS";NSURL *zip=BChild(stage,[NSString stringWithFormat:@"DYYIN_backup_%@.zip",[format stringFromDate:NSDate.date]]);
         if(ok)ok=BWriteArchive(stage,zip,files,main,accounts,&error);
         dispatch_async(dispatch_get_main_queue(),^{if(!ok || !source.viewIfLoaded.window){BBusy=NO;if(stage)BRemove(stage,nil);if(source.viewIfLoaded.window)DyyinShowNotice(source,@"备份失败",error.localizedDescription?:@"请检查存储空间");return;}
-            UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initForExportingURLs:@[zip] asCopy:YES];DyyinBackupPicker *delegate=[DyyinBackupPicker new];delegate.source=source;delegate.temporary=stage;BPicker=delegate;picker.delegate=delegate;[source presentViewController:picker animated:YES completion:nil];
+            UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initForExportingURLs:@[zip] asCopy:YES];DyyinBackupPickerV103 *delegate=[DyyinBackupPickerV103 new];delegate.source=source;delegate.temporary=stage;BPicker=delegate;picker.delegate=delegate;[source presentViewController:picker animated:YES completion:nil];
         });
     });
 }
-void DyyinBackupImport(UIViewController *source){if(!BBegin(source))return;UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initForOpeningContentTypes:@[UTTypeZIP] asCopy:YES];picker.allowsMultipleSelection=NO;DyyinBackupPicker *delegate=[DyyinBackupPicker new];delegate.source=source;delegate.importing=YES;BPicker=delegate;picker.delegate=delegate;[source presentViewController:picker animated:YES completion:nil];}
+void DyyinBackupImport(UIViewController *source){if(!BBegin(source))return;UIDocumentPickerViewController *picker=[[UIDocumentPickerViewController alloc]initForOpeningContentTypes:@[UTTypeZIP] asCopy:YES];picker.allowsMultipleSelection=NO;DyyinBackupPickerV103 *delegate=[DyyinBackupPickerV103 new];delegate.source=source;delegate.importing=YES;BPicker=delegate;picker.delegate=delegate;[source presentViewController:picker animated:YES completion:nil];}
 void DyyinBackupClear(UIViewController *source){if(BBusy){DyyinToast(@"请等待备份操作完成");return;}
     DyyinConfirm(source,@"清空全部插件配置与记录？",@"将删除本机所有账号的插件配置、特别关心名单和变化历史、消息留存与编辑历史，以及本功能保存的凭据。抖音账号不会退出。非互关次数与授权限制保持不变。建议先备份。",@"继续",YES,^{
         DyyinConfirm(source,@"最后确认：清空无法撤销",@"确认后将于下次完全重启抖音时清空。已导出的备份文件仍保留；备份也不能增加或重置非互关次数。",@"确认清空",YES,^{NSError *error;NSURL *stage=BTemporary(&error);if(stage && BStage(stage,@"clear",&error)){DyyinSuccessToast(@"已安排清空操作");DyyinShowNotice(source,@"已安排清空",@"请完全退出并重新打开抖音。清空只作用于插件配置与本地记录，次数限制不变。");}else{if(stage)BRemove(stage,nil);DyyinShowNotice(source,@"无法安排清空",error.localizedDescription?:@"请检查存储空间");}});

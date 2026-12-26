@@ -332,13 +332,13 @@ static void DyyinAutoInstallLifecycle(Class cls) {
         });
     }
 }
-@interface DyyinAutoTail : NSObject
+@interface DyyinAutoTailV103 : NSObject
 @property(nonatomic,weak) id model,player;
 @property(nonatomic) NSUInteger epoch,generation,serial,progressChanges;
 @property(nonatomic) double time,duration;
 @property(nonatomic) BOOL sampled,enteredNaturally,checking,preciseClock;
 @end
-@implementation DyyinAutoTail @end
+@implementation DyyinAutoTailV103 @end
 
 static BOOL DyyinAutoInteractionBusy(id owner,id player) {
     id context=DyyinRead(owner,@"context");
@@ -347,7 +347,7 @@ static BOOL DyyinAutoInteractionBusy(id owner,id player) {
         [DyyinRead(context,@"isSlidingVertically") boolValue] || [DyyinRead(context,@"isScreenCasting") boolValue] ||
         DyyinAutoUserHold(player) || [DyyinRead(player,@"isPlayerInStall") boolValue];
 }
-static void DyyinAutoCancelTail(DyyinAutoTail *tail) {
+static void DyyinAutoCancelTail(DyyinAutoTailV103 *tail) {
     if (tail) { tail.generation++; tail.checking=NO; tail.enteredNaturally=NO; tail.sampled=NO; }
 }
 
@@ -368,7 +368,7 @@ static NSNumber *DyyinAutoDecoderTime(id player,double *duration) {
     *duration=length.doubleValue;
     return clock;
 }
-static void DyyinAutoConfirmTail(id owner,DyyinAutoTail *tail,double previous,NSUInteger stillSamples,NSUInteger remaining,double delay) {
+static void DyyinAutoConfirmTail(id owner,DyyinAutoTailV103 *tail,double previous,NSUInteger stillSamples,NSUInteger remaining,double delay) {
     __weak id weakOwner=owner;
     NSUInteger generation=tail.generation, changes=tail.progressChanges;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(delay*NSEC_PER_SEC)),dispatch_get_main_queue(),^{
@@ -410,7 +410,7 @@ static void DyyinAutoConfirmTail(id owner,DyyinAutoTail *tail,double previous,NS
 static void DyyinAutoProgress(id owner,double time,double duration) {
     if (!DyyinAutoEnabled || !NSThread.isMainThread || !isfinite(time) || !isfinite(duration) ||
         duration<=0 || time<0 || time>duration+.25) return;
-    DyyinAutoTail *tail=objc_getAssociatedObject(owner,&DyyinAutoProgressKey);
+    DyyinAutoTailV103 *tail=objc_getAssociatedObject(owner,&DyyinAutoProgressKey);
     double window=MIN(1.0,duration*.25);
     if (time<duration-window-2) {
         if (tail && tail.sampled) DyyinAutoCancelTail(tail);
@@ -421,7 +421,7 @@ static void DyyinAutoProgress(id owner,double time,double duration) {
     NSUInteger epoch=atomic_load_explicit(&DyyinAutoEpoch,memory_order_relaxed);
     if (!tail || tail.model!=model || tail.player!=player || tail.duration!=duration || tail.epoch!=epoch) {
         DyyinAutoCancelTail(tail);
-        tail=[DyyinAutoTail new]; tail.model=model; tail.player=player; tail.duration=duration; tail.epoch=epoch;
+        tail=[DyyinAutoTailV103 new]; tail.model=model; tail.player=player; tail.duration=duration; tail.epoch=epoch;
         objc_setAssociatedObject(owner,&DyyinAutoProgressKey,tail,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(player,&DyyinAutoProgressKey,tail,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         id context=DyyinRead(owner,@"context");
@@ -449,7 +449,7 @@ static void DyyinAutoProgress(id owner,double time,double duration) {
     DyyinAutoConfirmTail(owner,tail,time,0,32,time>=duration-.001 ? 0 : .08);
 }
 static void DyyinAutoUserChangedPlayback(id object) {
-    DyyinAutoTail *tail=objc_getAssociatedObject(object,&DyyinAutoProgressKey);
+    DyyinAutoTailV103 *tail=objc_getAssociatedObject(object,&DyyinAutoProgressKey);
     DyyinAutoCancelTail(tail);
     id source=tail.player ?: object;
     UIViewController *page=DyyinAutoPage(source);
@@ -529,7 +529,7 @@ static void DyyinAutoInstallCompletionHooks(void) {
                     if (!model || model!=DyyinAutoSourceModel(owner) || engine!=DyyinRead(owner,@"playerController") ||
                         [DyyinRead(owner,@"isPlayerInStall") boolValue]) return;
                     id source=DyyinRead(owner,@"playerViewController") ?: owner;
-                    DyyinAutoTail *tail=objc_getAssociatedObject(source,&DyyinAutoProgressKey) ?: objc_getAssociatedObject(owner,&DyyinAutoProgressKey);
+                    DyyinAutoTailV103 *tail=objc_getAssociatedObject(source,&DyyinAutoProgressKey) ?: objc_getAssociatedObject(owner,&DyyinAutoProgressKey);
                     if (!tail.enteredNaturally || tail.model!=model || tail.epoch!=atomic_load_explicit(&DyyinAutoEpoch,memory_order_relaxed)) return;
                     DyyinAutoCompleted(source,DyyinAutoPage(source),DyyinAutoWorkID(model),tail.serial,NO);
                 };

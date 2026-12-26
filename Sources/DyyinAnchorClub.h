@@ -1,2 +1,2 @@
 #import <UIKit/UIKit.h>
-UIViewController *DyyinAnchorClubController(void);
+UIViewController *DyyinAnchorClubControllerV102(void);
