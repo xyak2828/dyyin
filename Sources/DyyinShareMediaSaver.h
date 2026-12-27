@@ -6,7 +6,7 @@ NS_ASSUME_NONNULL_BEGIN
 typedef void (^DyyinShareMediaProgress)(NSUInteger completed, NSUInteger total, NSString *phase, double fraction);
 typedef void (^DyyinShareMediaCompletion)(NSDictionary *summary);
 
-@interface DyyinShareMediaSaverV103 : NSObject
+@interface DyyinShareMediaSaver : NSObject
 + (instancetype)saveResult:(NSDictionary *)result
                   indexes:(nullable NSIndexSet *)indexes
                  progress:(nullable DyyinShareMediaProgress)progress

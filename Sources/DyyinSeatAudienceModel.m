@@ -196,7 +196,7 @@ NSString *DyyinSeatFormatCount(NSString *value, BOOL compact) {
     return grouped;
 }
 
-@implementation DyyinSeatAudienceReadingV103 {
+@implementation DyyinSeatAudienceReading {
     __weak id _observedModel;
     NSString *_observedText;
     NSString *_countText;

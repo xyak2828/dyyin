@@ -1,6 +1,6 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <UIKit/UIKit.h>
-@interface DyyinShareAvatarLoadV103 : NSObject
+@interface DyyinShareAvatarLoad : NSObject
 + (instancetype)preview:(NSDictionary *)result imageView:(UIImageView *)imageView;
 - (void)cancel;
 @end
