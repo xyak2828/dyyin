@@ -5,6 +5,6 @@ FOUNDATION_EXPORT NSDictionary *DyyinCurrentLiveClockStyle(void);
 FOUNDATION_EXPORT NSDictionary *DyyinNormalizeLiveClockStyle(id value);
 FOUNDATION_EXPORT void DyyinPresentLiveClockStyle(UIViewController *source);
 
-@interface DyyinLiveClockBadgeV103 : UIView
+@interface DyyinLiveClockBadge : UIView
 - (void)applyStyle:(NSDictionary *)style digits:(NSString *)digits;
 @end

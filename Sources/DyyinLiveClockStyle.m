@@ -33,12 +33,12 @@ NSDictionary *DyyinCurrentLiveClockStyle(void) {
     return DyyinNormalizeLiveClockStyle(style);
 }
 
-@interface DyyinLiveClockBadgeV103 ()
+@interface DyyinLiveClockBadge ()
 @property(nonatomic, strong) UILabel *label;
 @property(nonatomic, strong) UIImageView *symbol;
 @property(nonatomic) CGFloat capsuleScale;
 @end
-@implementation DyyinLiveClockBadgeV103
+@implementation DyyinLiveClockBadge
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _label = [UILabel new];
@@ -92,13 +92,13 @@ NSDictionary *DyyinCurrentLiveClockStyle(void) {
 }
 @end
 
-@interface DyyinLiveClockStyleEditorV103 : UITableViewController <UIColorPickerViewControllerDelegate>
+@interface DyyinLiveClockStyleEditor : UITableViewController <UIColorPickerViewControllerDelegate>
 @property(nonatomic, strong) NSMutableDictionary *draft;
 @property(nonatomic, strong) UIView *preview;
-@property(nonatomic, strong) DyyinLiveClockBadgeV103 *badge;
+@property(nonatomic, strong) DyyinLiveClockBadge *badge;
 @property(nonatomic, copy) NSString *colorKey;
 @end
-@implementation DyyinLiveClockStyleEditorV103
+@implementation DyyinLiveClockStyleEditor
 - (instancetype)init {
     if ((self = [super initWithStyle:UITableViewStyleInsetGrouped])) {
         self.title = @"直播时长样式";
@@ -115,7 +115,7 @@ NSDictionary *DyyinCurrentLiveClockStyle(void) {
     self.preview.backgroundColor = [UIColor colorWithWhite:.22 alpha:1];
     self.preview.layer.cornerRadius = 18;
     self.preview.clipsToBounds = YES;
-    self.badge = [DyyinLiveClockBadgeV103 new];
+    self.badge = [DyyinLiveClockBadge new];
     [self.preview addSubview:self.badge];
     [self updatePreview];
 }
@@ -239,4 +239,4 @@ NSDictionary *DyyinCurrentLiveClockStyle(void) {
     else [self dismissViewControllerAnimated:YES completion:nil];
 }
 @end
-void DyyinPresentLiveClockStyle(UIViewController *source) { DyyinPresentController(source, [DyyinLiveClockStyleEditorV103 new]); }
+void DyyinPresentLiveClockStyle(UIViewController *source) { DyyinPresentController(source, [DyyinLiveClockStyleEditor new]); }

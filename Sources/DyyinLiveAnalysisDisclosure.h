@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
 
-@interface DyyinLAPKDisclosureV103 : NSObject
+@interface DyyinLAPKDisclosure : NSObject
 - (void)updateScope:(NSString *)scope teams:(NSArray<NSDictionary *> *)teams;
 - (BOOL)isExpanded:(NSString *)key;
 - (BOOL)toggle:(NSString *)key;

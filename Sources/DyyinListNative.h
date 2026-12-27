@@ -10,7 +10,7 @@ FOUNDATION_EXPORT BOOL DyyinListAcquire(id owner);
 FOUNDATION_EXPORT void DyyinListRelease(id owner);
 FOUNDATION_EXPORT void DyyinInstallListNative(void);
 
-@interface DyyinListNativeRequestV103 : NSObject
+@interface DyyinListNativeRequest : NSObject
 @property(nonatomic, readonly) BOOL submitted;
 + (instancetype)account:(NSString *)account target:(NSString *)target model:(Class)model invoke:(dispatch_block_t)invoke completion:(void (^)(id, NSError *))completion;
 - (void)cancel;

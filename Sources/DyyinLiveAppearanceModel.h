@@ -43,7 +43,7 @@ FOUNDATION_EXPORT DyyinLiveAppearanceLayout DyyinLiveAppearanceComputeLayout(
     DyyinLiveAppearance appearance, DyyinLiveAppearanceSize viewers, DyyinLiveAppearanceSize duration,
     BOOL showsViewers, BOOL showsDuration, DyyinLiveAppearanceSize available);
 
-@interface DyyinLiveAppearanceDraftV103 : NSObject {
+@interface DyyinLiveAppearanceDraft : NSObject {
     DyyinLiveAppearance _appearance;
     BOOL _finished;
 }

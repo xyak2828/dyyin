@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
 
-@interface DyyinLAGiftLedgerV103 : NSObject
+@interface DyyinLAGiftLedger : NSObject
 - (instancetype)initWithRoom:(NSString *)room;
 @property(nonatomic,readonly,copy) NSArray<NSDictionary *> *rows;
 @property(nonatomic,readonly,strong) NSDate *startedAt, *updated;

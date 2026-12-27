@@ -100,14 +100,14 @@ void DyyinLAClearCredential(BOOL auth) {
     if (LAWriteRecord(@"guest",@{@"owner":@"guest",@"paused":@YES})) LANotifyCredentials(YES);
     else DyyinToast(@"未能清除本机副本，请解锁后重试");
 }
-@interface DyyinLAVisitorBootstrapV103 : NSObject <NSURLSessionDataDelegate>
+@interface DyyinLAVisitorBootstrap : NSObject <NSURLSessionDataDelegate>
 @property(nonatomic,strong) NSURLSession *session;
 @property(nonatomic,strong) NSMutableArray *waiters;
 @property(nonatomic) NSUInteger revision;
 @property(nonatomic) BOOL responseAccepted,registration;
 @property(nonatomic) NSUInteger bodyBytes;
 @end
-static DyyinLAVisitorBootstrapV103 *LABootstrap;
+static DyyinLAVisitorBootstrap *LABootstrap;
 static BOOL LAVisitorAttempted;
 static NSTimeInterval LAVisitorRetryAfter;
 NSString *DyyinLAVisitorID(void) {
@@ -128,7 +128,7 @@ static BOOL LAStoreRegisteredVisitor(NSHTTPURLResponse *response) {
         if (visitor && LAStoreVisitor(@[visitor])) return YES;
     } return NO;
 }
-@implementation DyyinLAVisitorBootstrapV103
+@implementation DyyinLAVisitorBootstrap
 - (void)start:(BOOL)registration {
     self.registration=registration; self.responseAccepted=NO; self.bodyBytes=0;
     NSURLSessionConfiguration *config=NSURLSessionConfiguration.ephemeralSessionConfiguration;
@@ -178,7 +178,7 @@ void DyyinLAPrepareSession(void (^ready)(void)) {
     if (DyyinLAVisitorID().length) { if (ready) ready(); return; }
     if (LAVisitorAttempted && NSProcessInfo.processInfo.systemUptime<LAVisitorRetryAfter) { if (ready) ready(); return; }
     LAVisitorAttempted=YES;
-    DyyinLAVisitorBootstrapV103 *bootstrap=[DyyinLAVisitorBootstrapV103 new]; LABootstrap=bootstrap;
+    DyyinLAVisitorBootstrap *bootstrap=[DyyinLAVisitorBootstrap new]; LABootstrap=bootstrap;
     bootstrap.revision=LARevision; bootstrap.waiters=[NSMutableArray new]; if (ready) [bootstrap.waiters addObject:[ready copy]];
     [bootstrap start:YES];
 }

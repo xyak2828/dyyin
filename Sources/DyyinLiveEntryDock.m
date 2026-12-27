@@ -8,11 +8,11 @@ static char DyyinEntryDockKey;
 static NSHashTable *DyyinEntryDocks;
 static NSMutableDictionary *DyyinEntryDockMemories;
 
-@interface DyyinLiveEntryDockMemoryV103 : NSObject
+@interface DyyinLiveEntryDockMemory : NSObject
 @property(nonatomic) BOOL idle;
 @property(nonatomic) NSUInteger activity;
 @end
-@implementation DyyinLiveEntryDockMemoryV103 @end
+@implementation DyyinLiveEntryDockMemory @end
 
 static NSString *DyyinEntryOpacityKey(NSString *identifier) {
     return @{@"liveEntries.collectionPosition":@"liveEntries.opacity",
@@ -21,13 +21,13 @@ static NSString *DyyinEntryOpacityKey(NSString *identifier) {
         @"lucky.entry":@"lucky.entryOpacity",@"superLucky.entryPosition":@"superLucky.entryOpacity"}[identifier ?: @""];
 }
 
-@interface DyyinLiveEntryDockV103 : NSObject
+@interface DyyinLiveEntryDock : NSObject
 @property(nonatomic, weak) UIControl *entry;
 @property(nonatomic, weak) UIView *parent;
 @property(nonatomic) CGRect parentBounds;
 @property(nonatomic) CGRect restingFrame;
 @property(nonatomic) BOOL placed;
-@property(nonatomic,strong) DyyinLiveEntryDockMemoryV103 *memory;
+@property(nonatomic,strong) DyyinLiveEntryDockMemory *memory;
 @property(nonatomic,copy) NSString *identifier;
 @property(nonatomic) BOOL pending;
 @property(nonatomic) BOOL touching;
@@ -39,7 +39,7 @@ static NSString *DyyinEntryOpacityKey(NSString *identifier) {
 - (void)schedule;
 @end
 
-@implementation DyyinLiveEntryDockV103
+@implementation DyyinLiveEntryDock
 - (BOOL)visible {
     if (!self.placed || !self.entry.window || self.entry.hidden ||
         UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) return NO;
@@ -83,7 +83,7 @@ static NSString *DyyinEntryOpacityKey(NSString *identifier) {
     NSUInteger activity=self.memory.activity;
     __weak typeof(self) weakSelf=self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW,(int64_t)(1.8*NSEC_PER_SEC)),dispatch_get_main_queue(), ^{
-        DyyinLiveEntryDockV103 *dock=weakSelf;
+        DyyinLiveEntryDock *dock=weakSelf;
         if (!dock || dock.generation!=generation) return;
         dock.pending=NO;
         if (![dock visible] || dock.touching || dock.interacting || dock.memory.activity!=activity) return;
@@ -120,8 +120,8 @@ static NSString *DyyinEntryOpacityKey(NSString *identifier) {
 }
 @end
 
-static DyyinLiveEntryDockV103 *DyyinEntryDock(UIControl *entry) {
-    DyyinLiveEntryDockV103 *dock=objc_getAssociatedObject(entry,&DyyinEntryDockKey);
+static DyyinLiveEntryDock *DyyinEntryDock(UIControl *entry) {
+    DyyinLiveEntryDock *dock=objc_getAssociatedObject(entry,&DyyinEntryDockKey);
     if (dock) return dock;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
@@ -130,14 +130,14 @@ static DyyinLiveEntryDockV103 *DyyinEntryDock(UIControl *entry) {
         for (NSString *name in @[DyyinPreferencesChangedNotification,UIApplicationWillResignActiveNotification,
             UIApplicationDidBecomeActiveNotification])
             [NSNotificationCenter.defaultCenter addObserverForName:name object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-                for (DyyinLiveEntryDockV103 *item in DyyinEntryDocks.allObjects) {
+                for (DyyinLiveEntryDock *item in DyyinEntryDocks.allObjects) {
                     if ([note.name isEqualToString:UIApplicationWillResignActiveNotification]) {
                         [item cancel]; item.touching=NO; item.interacting=NO;
                     } else [item refresh];
                 }
             }];
     });
-    dock=[DyyinLiveEntryDockV103 new]; dock.entry=entry; dock.memory=[DyyinLiveEntryDockMemoryV103 new];
+    dock=[DyyinLiveEntryDock new]; dock.entry=entry; dock.memory=[DyyinLiveEntryDockMemory new];
     objc_setAssociatedObject(entry,&DyyinEntryDockKey,dock,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [DyyinEntryDocks addObject:dock];
     [entry addTarget:dock action:@selector(touchDown) forControlEvents:UIControlEventTouchDown];
@@ -147,23 +147,23 @@ static DyyinLiveEntryDockV103 *DyyinEntryDock(UIControl *entry) {
 }
 void DyyinLiveEntryDockConfigure(UIControl *entry, NSString *identifier) {
     if (!entry || !DyyinEntryOpacityKey(identifier)) return;
-    DyyinLiveEntryDockV103 *dock=DyyinEntryDock(entry);
+    DyyinLiveEntryDock *dock=DyyinEntryDock(entry);
     if ([dock.identifier isEqualToString:identifier]) return;
     [dock cancel]; dock.touching=NO; dock.interacting=NO;
-    DyyinLiveEntryDockMemoryV103 *memory=DyyinEntryDockMemories[identifier];
-    if (!memory) { memory=[DyyinLiveEntryDockMemoryV103 new]; DyyinEntryDockMemories[identifier]=memory; }
+    DyyinLiveEntryDockMemory *memory=DyyinEntryDockMemories[identifier];
+    if (!memory) { memory=[DyyinLiveEntryDockMemory new]; DyyinEntryDockMemories[identifier]=memory; }
     dock.identifier=identifier; dock.memory=memory;
 }
 void DyyinLiveEntryDockRefresh(UIControl *entry) {
     [objc_getAssociatedObject(entry,&DyyinEntryDockKey) refresh];
 }
 CGRect DyyinLiveEntryRestingFrame(UIView *entry) {
-    DyyinLiveEntryDockV103 *dock=objc_getAssociatedObject(entry,&DyyinEntryDockKey);
+    DyyinLiveEntryDock *dock=objc_getAssociatedObject(entry,&DyyinEntryDockKey);
     return dock.placed && !dock.interacting ? dock.restingFrame : entry.frame;
 }
 void DyyinLiveEntryPlace(UIControl *entry, CGRect frame, BOOL animated) {
     if (!entry.superview || CGRectIsEmpty(frame) || CGRectIsNull(frame)) return;
-    DyyinLiveEntryDockV103 *dock=DyyinEntryDock(entry);
+    DyyinLiveEntryDock *dock=DyyinEntryDock(entry);
     if (dock.interacting) return;
     BOOL moved=dock.parent!=entry.superview || !CGRectEqualToRect(dock.parentBounds,entry.superview.bounds);
     if (moved) {
@@ -176,7 +176,7 @@ void DyyinLiveEntryPlace(UIControl *entry, CGRect frame, BOOL animated) {
     [dock schedule];
 }
 void DyyinLiveEntryInteract(UIControl *entry, BOOL interacting) {
-    DyyinLiveEntryDockV103 *dock=DyyinEntryDock(entry);
+    DyyinLiveEntryDock *dock=DyyinEntryDock(entry);
     [dock cancel]; dock.interacting=interacting;
     if (interacting) {
         dock.memory.activity++; dock.memory.idle=NO;
@@ -190,7 +190,7 @@ void DyyinLiveEntryInteract(UIControl *entry, BOOL interacting) {
     }
 }
 void DyyinLiveEntryKeepAwake(UIControl *entry, BOOL awake) {
-    DyyinLiveEntryDockV103 *dock=DyyinEntryDock(entry);
+    DyyinLiveEntryDock *dock=DyyinEntryDock(entry);
     [dock cancel]; dock.interacting=awake; dock.touching=NO;
     if (awake) { dock.memory.activity++; dock.memory.idle=NO; }
     [dock applyAnimated:YES];

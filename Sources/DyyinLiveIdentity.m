@@ -16,7 +16,7 @@
 #import <stdatomic.h>
 #import <string.h>
 
-@protocol DyyinIdentityClientV103 <NSObject>
+@protocol DyyinIdentityClient <NSObject>
 - (instancetype)initWithConfig:(id)config netConfig:(id)net decoder:(id)decoder;
 - (instancetype)initWithConfig:(id)config receiver:(id)receiver diContext:(id)context;
 @end
@@ -30,9 +30,9 @@ static NSHashTable *DyyinIdentityStates;
 static NSMutableSet *DyyinIdentityInstalled;
 static atomic_bool DyyinIdentityAutomationBlocked;
 static NSSet<NSString *> *DyyinIdentityBlockedRooms;
-static DyyinLiveIdentityScopeV103 *DyyinIdentityScope(void) {
-    static DyyinLiveIdentityScopeV103 *scope; static dispatch_once_t once;
-    dispatch_once(&once, ^{ scope=[DyyinLiveIdentityScopeV103 new]; });
+static DyyinLiveIdentityScope *DyyinIdentityScope(void) {
+    static DyyinLiveIdentityScope *scope; static dispatch_once_t once;
+    dispatch_once(&once, ^{ scope=[DyyinLiveIdentityScope new]; });
     return scope;
 }
 void DyyinLiveIdentityPerformForRoom(NSString *roomID, BOOL guest, dispatch_block_t action) {
@@ -163,13 +163,13 @@ static BOOL DyyinIdentitySuspensionMatches(id object, id session) {
     return objc_getAssociatedObject(object,&DyyinIdentityObjectSessionKey)==session &&
         [objc_getAssociatedObject(object,&DyyinIdentitySuspendedKey) boolValue];
 }
-@interface DyyinIdentityStateV103 : NSObject {
+@interface DyyinIdentityState : NSObject {
 @public DyyinIdentityTransaction _transaction;
 }
 @property(nonatomic,weak) UIViewController *owner;
 @property(nonatomic,copy) NSString *roomID;
 @property(nonatomic,strong) NSObject *identityToken;
-@property(nonatomic,strong) DyyinLiveFloatingButtonV103 *button;
+@property(nonatomic,strong) DyyinLiveFloatingButton *button;
 @property(nonatomic,strong) NSTimer *deadlineTimer;
 @property(nonatomic,strong) id creator;
 @property(nonatomic,strong) id service;
@@ -194,7 +194,7 @@ static BOOL DyyinIdentitySuspensionMatches(id object, id session) {
 @end
 static void DyyinIdentityPublish(void) {
     NSMutableSet<NSString *> *rooms=[NSMutableSet set];
-    for (DyyinIdentityStateV103 *s in DyyinIdentityStates.allObjects)
+    for (DyyinIdentityState *s in DyyinIdentityStates.allObjects)
         if (s.owner && s.roomID.length && (DyyinIdentityBusy(s->_transaction) || s->_transaction.phase==DyyinIdentityBlocked))
             [rooms addObject:s.roomID];
     BOOL roomsChanged;
@@ -220,7 +220,7 @@ BOOL DyyinLiveIdentityAutomaticActionsPaused(void) {
 
     return atomic_load(&DyyinIdentityAutomationBlocked) || DyyinLiveToolsStealthActive();
 }
-@implementation DyyinIdentityStateV103
+@implementation DyyinIdentityState
 - (instancetype)init {
     if ((self=[super init])) [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(overlaysChanged:) name:DyyinLiveOverlaysVisibilityDidChangeNotification object:nil];
     return self;
@@ -243,7 +243,7 @@ BOOL DyyinLiveIdentityAutomaticActionsPaused(void) {
         !self.owner.isBeingDismissed && UIApplication.sharedApplication.applicationState==UIApplicationStateActive;
     if (!show) { [self.button removeFromSuperview]; return; }
     if (!self.button) {
-        self.button=[[DyyinLiveFloatingButtonV103 alloc] initWithFrame:CGRectZero];
+        self.button=[[DyyinLiveFloatingButton alloc] initWithFrame:CGRectZero];
         self.button.positionKey=@"liveTools.identityPosition"; self.button.overlayRole=DyyinLiveOverlayRoleIdentity;
         self.button.accessibilityHint=@"点按切换当前直播间身份，可拖动位置";
         [self.button addTarget:self action:@selector(switchIdentity) forControlEvents:UIControlEventTouchUpInside];
@@ -360,13 +360,13 @@ BOOL DyyinLiveIdentityAutomaticActionsPaused(void) {
     DyyinShowToast(@"liveIdentity",@"正在结束旧连接并切换身份…",YES,NO);
     __weak typeof(self) weakSelf=self;
     self.deadlineTimer=[NSTimer scheduledTimerWithTimeInterval:.5 repeats:YES block:^(NSTimer *timer) {
-        DyyinIdentityStateV103 *s=weakSelf;
+        DyyinIdentityState *s=weakSelf;
         if (!s) { [timer invalidate]; return; }
         if (DyyinIdentityExpire(&s->_transaction,CACurrentMediaTime())) [s fail:@"切换超时，已暂停自动请求。请退出直播间后重试"];
     }];
     ((void (*)(id,SEL,DyyinIdentityExitFinish))objc_msgSend)(service,NSSelectorFromString(@"exitRoom:"),[^(BOOL success) {
         DyyinIdentityMain(^{
-            DyyinIdentityStateV103 *s=weakSelf;
+            DyyinIdentityState *s=weakSelf;
             if (!s || s->_transaction.generation!=ticket || s->_transaction.phase!=DyyinIdentityLeaving) return;
             if (![s isCurrent] || !DyyinIdentityAccountMatches(s.accountID,s.accountGeneration)) {
                 [s fail:@"房间或账号已变化，本次切换已停止"]; return;
@@ -381,9 +381,9 @@ BOOL DyyinLiveIdentityAutomaticActionsPaused(void) {
             id previous=[DyyinIdentityScope() pushRequestGuest:s.targetGuest roomID:s.roomID];
             @try {
 
-            id<DyyinIdentityClientV103> client=s.usesMessageClient ?
-                [(id<DyyinIdentityClientV103>)[clientClass alloc] initWithConfig:s.config receiver:s.receiver diContext:s.diContext] :
-                [(id<DyyinIdentityClientV103>)[clientClass alloc] initWithConfig:s.config netConfig:s.creator decoder:s.decoder];
+            id<DyyinIdentityClient> client=s.usesMessageClient ?
+                [(id<DyyinIdentityClient>)[clientClass alloc] initWithConfig:s.config receiver:s.receiver diContext:s.diContext] :
+                [(id<DyyinIdentityClient>)[clientClass alloc] initWithConfig:s.config netConfig:s.creator decoder:s.decoder];
             if (!client) { [s fail:@"直播连接未能重建，请退出直播间后重新进入"]; return; }
             DyyinLiveIdentityAssociateRoom(client,s.roomID);
             DyyinLiveIdentityAssociateRoom(s.config,s.roomID);
@@ -453,30 +453,30 @@ BOOL DyyinLiveIdentityAutomaticActionsPaused(void) {
     self.roomID=nil; self.creator=nil; self.service=nil; self.decoder=nil; self.config=nil; self.receiver=nil; self.previousClient=nil; self.diContext=nil;
 }
 @end
-static DyyinIdentityStateV103 *DyyinIdentityFind(id object, NSString *key) {
-    for (DyyinIdentityStateV103 *s in DyyinIdentityStates.allObjects) {
+static DyyinIdentityState *DyyinIdentityFind(id object, NSString *key) {
+    for (DyyinIdentityState *s in DyyinIdentityStates.allObjects) {
         id candidate=[key isEqualToString:@"guarder"] ? DyyinLiveRoomValue(DyyinLiveRoomValue(s.owner,@"enterProcess"),@"roomGuarder") : DyyinLiveRoomValue(s.owner,key);
         if (candidate==object && s.roomID.length) return s;
     }
     return nil;
 }
-@interface DyyinIdentityEntryContextV103 : NSObject
+@interface DyyinIdentityEntryContext : NSObject
 @property(nonatomic,weak) id service;
-@property(nonatomic,weak) DyyinIdentityStateV103 *state;
+@property(nonatomic,weak) DyyinIdentityState *state;
 @property(nonatomic,strong) id session, requestToken;
 @property(nonatomic,copy) NSString *roomID, *accountID;
 @property(nonatomic) NSUInteger accountGeneration;
 @property(nonatomic) uint64_t ticket, stateGeneration;
 @property(nonatomic) BOOL guest, hadState;
 @end
-@implementation DyyinIdentityEntryContextV103 @end
-static BOOL DyyinIdentityEntryContextValid(DyyinIdentityEntryContextV103 *context, id room) {
+@implementation DyyinIdentityEntryContext @end
+static BOOL DyyinIdentityEntryContextValid(DyyinIdentityEntryContext *context, id room) {
     if (!context || !context.service ||
         objc_getAssociatedObject(context.service,&DyyinIdentityRequestKey)!=context.requestToken ||
         !DyyinIdentityAccountMatches(context.accountID,context.accountGeneration)) return NO;
     NSString *returned=DyyinIdentityRoom(room);
     if (returned.length && context.roomID.length && ![returned isEqual:context.roomID]) return NO;
-    DyyinIdentityStateV103 *state=context.state ?: DyyinIdentityFind(context.service,@"roomModel");
+    DyyinIdentityState *state=context.state ?: DyyinIdentityFind(context.service,@"roomModel");
     if (context.hadState && (!state || state.identityToken!=context.session ||
         state->_transaction.generation!=context.stateGeneration)) return NO;
     if (context.ticket && (!state || state->_transaction.generation!=context.ticket ||
@@ -489,13 +489,13 @@ static BOOL DyyinIdentityEntryContextValid(DyyinIdentityEntryContextV103 *contex
 }
 void DyyinLiveIdentityRefresh(UIViewController *owner, NSString *roomID) {
     if (!owner || !roomID.length) return;
-    DyyinIdentityStateV103 *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
+    DyyinIdentityState *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
     if (s && ![s.roomID isEqualToString:roomID]) {
         [DyyinIdentityScope() clearRoomGuest:s.roomID token:s.identityToken];
         [s invalidate]; s=nil;
     }
     if (!s) {
-        s=[DyyinIdentityStateV103 new]; s.owner=owner; s.roomID=roomID; s.identityToken=[NSObject new];
+        s=[DyyinIdentityState new]; s.owner=owner; s.roomID=roomID; s.identityToken=[NSObject new];
         objc_setAssociatedObject(owner,&DyyinIdentityStateKey,s,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [DyyinIdentityStates addObject:s];
         id process=DyyinLiveRoomValue(owner,@"enterProcess"), creator=DyyinLiveRoomValue(owner,@"messageActionCreator");
@@ -521,20 +521,20 @@ void DyyinLiveIdentityRefresh(UIViewController *owner, NSString *roomID) {
     DyyinIdentityPublish();
 }
 void DyyinLiveIdentityDeactivate(UIViewController *owner) {
-    DyyinIdentityStateV103 *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
+    DyyinIdentityState *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
     NSString *roomID=s.roomID ?: DyyinIdentityRoom(owner);
     [DyyinIdentityScope() clearRoomGuest:roomID token:s.identityToken];
     [s invalidate]; objc_setAssociatedObject(owner,&DyyinIdentityStateKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (s) DyyinIdentityPublish();
 }
 void DyyinLiveIdentityDeactivateTemporarily(UIViewController *owner) {
-    DyyinIdentityStateV103 *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
+    DyyinIdentityState *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
 
     [s.button removeFromSuperview];
     if (s) DyyinIdentityPublish();
 }
 void DyyinLiveIdentityPause(UIViewController *owner) {
-    DyyinIdentityStateV103 *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
+    DyyinIdentityState *s=objc_getAssociatedObject(owner,&DyyinIdentityStateKey);
     if (s && DyyinIdentityBusy(s->_transaction)) [s fail:@"切换已暂停，请返回直播间后退出重进"];
     [s refresh];
 }
@@ -607,7 +607,7 @@ void DyyinInstallLiveIdentityHooks(void) {
             DyyinLiveIdentityAssociateRoom(request,requestRoom);
             NSDictionary *snapshot=@{@"room":requestRoom ?: @"",@"guest":@(guest)};
             objc_setAssociatedObject(obj,&DyyinIdentityServiceIdentityKey,snapshot,OBJC_ASSOCIATION_RETAIN);
-            DyyinIdentityStateV103 *s=serviceBoundary && NSThread.isMainThread ? DyyinIdentityFind(obj,@"roomModel") : nil;
+            DyyinIdentityState *s=serviceBoundary && NSThread.isMainThread ? DyyinIdentityFind(obj,@"roomModel") : nil;
             uint64_t ticket=0;
             if (s && s->_transaction.phase==DyyinIdentityEntering && !s.entryCaptured) {
                 s.entryCaptured=YES; ticket=s->_transaction.generation;
@@ -615,9 +615,9 @@ void DyyinInstallLiveIdentityHooks(void) {
             }
             NSObject *requestToken=[NSObject new];
             objc_setAssociatedObject(obj,&DyyinIdentityRequestKey,requestToken,OBJC_ASSOCIATION_RETAIN);
-            DyyinIdentityEntryContextV103 *context=nil;
+            DyyinIdentityEntryContext *context=nil;
             if (serviceBoundary) {
-                context=[DyyinIdentityEntryContextV103 new]; context.service=obj; context.state=s;
+                context=[DyyinIdentityEntryContext new]; context.service=obj; context.state=s;
                 context.session=s.identityToken; context.hadState=s!=nil;
                 context.stateGeneration=s ? s->_transaction.generation : 0;
                 context.requestToken=requestToken; context.roomID=requestRoom; context.guest=guest; context.ticket=ticket;
@@ -640,7 +640,7 @@ void DyyinInstallLiveIdentityHooks(void) {
                 DyyinIdentityMain(^{
                     if (objc_getAssociatedObject(obj,&DyyinIdentityRequestKey)!=requestToken) return;
                     if (!DyyinIdentityEntryContextValid(context,room)) return;
-                    DyyinIdentityStateV103 *state=context.state ?: DyyinIdentityFind(context.service,@"roomModel");
+                    DyyinIdentityState *state=context.state ?: DyyinIdentityFind(context.service,@"roomModel");
 
                     id previous=[DyyinIdentityScope() pushRequestGuest:guest roomID:requestRoom];
                     @try {
@@ -690,7 +690,7 @@ void DyyinInstallLiveIdentityHooks(void) {
                 if (!DyyinIdentitySuspensionMatches(obj,session)) return;
                 DyyinIdentityCall(obj,@"cancelPermissionTimer");
                 DyyinIdentityCall(DyyinLiveRoomValue(obj,@"audiencePing"),@"stopAudiencePing");
-                DyyinIdentityStateV103 *state=DyyinIdentityFind(obj,@"guarder");
+                DyyinIdentityState *state=DyyinIdentityFind(obj,@"guarder");
                 if (session && state.identityToken!=session) return;
                 [state fail:@"游客连接需要验证，已暂停自动请求。请更新游客会话后重新进入"];
             });
@@ -708,7 +708,7 @@ void DyyinInstallLiveIdentityHooks(void) {
         if (rejected) DyyinIdentityMain(^{
             if (!DyyinIdentitySuspensionMatches(obj,session)) return;
             DyyinIdentityCall(obj,@"stop");
-            for (DyyinIdentityStateV103 *s in DyyinIdentityStates.allObjects)
+            for (DyyinIdentityState *s in DyyinIdentityStates.allObjects)
                 if ((!session || s.identityToken==session) && DyyinLiveRoomValue(DyyinLiveRoomValue(s.owner,@"messageActionCreator"),@"imClient")==obj)
                     [s fail:@"游客消息连接需要验证，已暂停自动请求。请更新游客会话后重新进入"];
         });
