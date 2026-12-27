@@ -202,14 +202,14 @@ static NSNumber *DyyinConfirmActionState(id owner, id model, DyyinConfirmActionT
 
 static BOOL DyyinConfirmEqual(id a, id b) { return a == b || [a isEqual:b]; }
 
-@interface DyyinConfirmRequestTicketV103 : NSObject
+@interface DyyinConfirmRequestTicket : NSObject
 @property(nonatomic) DyyinConfirmActionType action;
 @property(nonatomic) DyyinConfirmIntent intent;
 @property(nonatomic) NSTimeInterval deadline;
 @property(nonatomic) BOOL consumed;
 @property(nonatomic, copy) NSString *identity;
 @end
-@implementation DyyinConfirmRequestTicketV103
+@implementation DyyinConfirmRequestTicket
 @end
 
 static char DyyinConfirmTicketKey;
@@ -220,7 +220,7 @@ static void DyyinConfirmMarkRequest(id request, id owner, DyyinConfirmActionType
     if (!replace && objc_getAssociatedObject(request, &DyyinConfirmTicketKey)) return;
     NSString *identity = DyyinConfirmIdentity(DyyinConfirmModel(request, action) ?: DyyinConfirmModel(owner, action));
     if (!identity) return;
-    DyyinConfirmRequestTicketV103 *ticket = [DyyinConfirmRequestTicketV103 new];
+    DyyinConfirmRequestTicket *ticket = [DyyinConfirmRequestTicket new];
     ticket.action = action;
     ticket.intent = intent;
     ticket.deadline = NSProcessInfo.processInfo.systemUptime + 30;
@@ -262,7 +262,7 @@ void DyyinConfirmGuard(DyyinConfirmActionType action, DyyinConfirmIntent intent,
         });
         return;
     }
-    DyyinConfirmRequestTicketV103 *ticket = subject ? objc_getAssociatedObject(subject, &DyyinConfirmTicketKey) : nil;
+    DyyinConfirmRequestTicket *ticket = subject ? objc_getAssociatedObject(subject, &DyyinConfirmTicketKey) : nil;
     if (ticket && !ticket.consumed && ticket.action == action &&
         (action != DyyinConfirmActionFollow || ticket.intent == intent || intent == DyyinConfirmIntentToggle) &&
         ticket.deadline >= NSProcessInfo.processInfo.systemUptime &&
@@ -300,7 +300,7 @@ void DyyinConfirmGuard(DyyinConfirmActionType action, DyyinConfirmIntent intent,
     NSString *name = action == DyyinConfirmActionFollow ?
         DyyinConfirmString(DyyinConfirmRead(model, @"nickname") ?: DyyinConfirmRead(model, @"nickName")) : nil;
     BOOL isComment = commentAction || DyyinConfirmRead(model, @"commentID") != nil;
-    [DyyinConfirmPromptV103 presentForAction:action intent:effectiveIntent name:name isComment:isComment
+    [DyyinConfirmPrompt presentForAction:action intent:effectiveIntent name:name isComment:isComment
                          decision:^(BOOL confirmed) {
         if (!confirmed) {
             if (cancellation) cancellation();
@@ -318,7 +318,7 @@ void DyyinConfirmGuard(DyyinConfirmActionType action, DyyinConfirmIntent intent,
                      (!sourceWindow || (DyyinConfirmSourceView(owner) == sourceView && sourceView.window == sourceWindow));
         if (!valid) {
             if (cancellation) cancellation();
-            [DyyinConfirmPromptV103 showStaleNotice];
+            [DyyinConfirmPrompt showStaleNotice];
             return;
         }
         DyyinConfirmMarkRequest(subject, owner, action, effectiveIntent, YES);

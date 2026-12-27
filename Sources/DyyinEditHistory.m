@@ -14,16 +14,16 @@ NSNotificationName const DyyinEditHistoryChangedNotification = @"DyyinEditHistor
 NSNotificationName const DyyinEditDetectedNotification = @"DyyinEditDetected";
 static atomic_bool DyyinEditSwitch;
 static char kDyyinEditState, kDyyinEditContext;
-@interface DyyinEditBindingV103 : NSObject
+@interface DyyinEditBinding : NSObject
 @property(atomic, copy) NSDictionary *record;
 @property(atomic, copy) NSDictionary *identity;
 @end
-@implementation DyyinEditBindingV103 @end
-static DyyinEditBindingV103 *DyyinEditBindingFor(id message) {
+@implementation DyyinEditBinding @end
+static DyyinEditBinding *DyyinEditBindingFor(id message) {
     if (!message) return nil;
     @synchronized(message) {
-        DyyinEditBindingV103 *state = objc_getAssociatedObject(message, &kDyyinEditState);
-        if (!state) { state = [DyyinEditBindingV103 new]; objc_setAssociatedObject(message, &kDyyinEditState, state, OBJC_ASSOCIATION_RETAIN); }
+        DyyinEditBinding *state = objc_getAssociatedObject(message, &kDyyinEditState);
+        if (!state) { state = [DyyinEditBinding new]; objc_setAssociatedObject(message, &kDyyinEditState, state, OBJC_ASSOCIATION_RETAIN); }
         return state;
     }
 }
@@ -76,10 +76,10 @@ static void DyyinEditNotify(void) {
         });
     });
 }
-@interface DyyinEditStoreV103 : NSObject
+@interface DyyinEditStore : NSObject
 @property(nonatomic) sqlite3 *database;
 @property(nonatomic, strong) dispatch_queue_t queue;
-@property(nonatomic, strong) NSHashTable<DyyinEditBindingV103 *> *bindings;
+@property(nonatomic, strong) NSHashTable<DyyinEditBinding *> *bindings;
 @property(atomic, copy) NSString *status;
 @property(nonatomic) NSTimeInterval lastMaintenance;
 + (instancetype)shared;
@@ -88,8 +88,8 @@ static void DyyinEditNotify(void) {
 - (void)remove:(NSString *)account conversation:(NSString *)conversation key:(NSString *)key;
 - (void)maintenance;
 @end
-@implementation DyyinEditStoreV103
-+ (instancetype)shared { static DyyinEditStoreV103 *store; static dispatch_once_t once; dispatch_once(&once, ^{ store = [self new]; }); return store; }
+@implementation DyyinEditStore
++ (instancetype)shared { static DyyinEditStore *store; static dispatch_once_t once; dispatch_once(&once, ^{ store = [self new]; }); return store; }
 - (instancetype)init {
     if ((self = [super init])) {
         _queue = dispatch_queue_create("com.dyyin.edit-history", DISPATCH_QUEUE_SERIAL); _bindings = [NSHashTable weakObjectsHashTable];
@@ -123,7 +123,7 @@ static void DyyinEditNotify(void) {
     sqlite3_finalize(statement); return record;
 }
 - (void)publish:(NSDictionary *)record identity:(NSDictionary *)identity {
-    for (DyyinEditBindingV103 *binding in self.bindings.allObjects) {
+    for (DyyinEditBinding *binding in self.bindings.allObjects) {
         NSDictionary *bound = binding.identity;
         if (![bound[@"account"] isEqual:identity[@"account"]] || ![bound[@"conversation"] isEqual:identity[@"conversation"]]) continue;
         if ([bound[@"key"] isEqual:identity[@"key"]] || ([bound[@"serverID"] length] && ![bound[@"serverID"] isEqual:@"0"] && [bound[@"serverID"] isEqual:identity[@"serverID"]])) binding.record = record;
@@ -132,7 +132,7 @@ static void DyyinEditNotify(void) {
 - (void)observe:(id)message content:(NSDictionary *)content info:(NSDictionary *)info observedAt:(NSTimeInterval)observedAt account:(NSString *)eventAccount recalled:(BOOL)recalled {
     if (!self.database || !DyyinEditCaptureEnabled()) return;
     BOOL capturedEvent = info != nil && content != nil;
-    DyyinEditBindingV103 *binding = DyyinEditBindingFor(message);
+    DyyinEditBinding *binding = DyyinEditBindingFor(message);
     NSDictionary *identity = DyyinMessageIdentity(message); if (!identity) return;
     NSString *account = identity[@"account"], *conversation = identity[@"conversation"], *sender = identity[@"sender"];
     if ((eventAccount.length && ![eventAccount isEqual:account]) || ![account isEqual:DyyinCurrentAccountID()] || !DyyinEditAllowed(account, conversation) || !sender.length || [sender isEqual:@"0"] || [sender isEqual:account]) return;
@@ -226,7 +226,7 @@ static void DyyinEditNotify(void) {
         }
         if (ok) ok = sqlite3_exec(self.database, "COMMIT", NULL, NULL, NULL) == SQLITE_OK;
         if (!ok) sqlite3_exec(self.database, "ROLLBACK", NULL, NULL, NULL);
-        if (ok) for (DyyinEditBindingV103 *binding in self.bindings.allObjects) if ([keys containsObject:binding.record[@"key"]]) binding.record = nil;
+        if (ok) for (DyyinEditBinding *binding in self.bindings.allObjects) if ([keys containsObject:binding.record[@"key"]]) binding.record = nil;
         DyyinEditNotify(); dispatch_async(dispatch_get_main_queue(), ^{ if (ok) DyyinSuccessToast(@"编辑历史已删除"); else DyyinToast(@"删除失败，请重试"); });
     });
 }
@@ -243,7 +243,7 @@ static void DyyinEditNotify(void) {
     }
     sqlite3_finalize(statement);
     if (changed) {
-        for (DyyinEditBindingV103 *binding in self.bindings.allObjects) binding.record = [self recordForKey:binding.record[@"key"] account:binding.identity[@"account"]];
+        for (DyyinEditBinding *binding in self.bindings.allObjects) binding.record = [self recordForKey:binding.record[@"key"] account:binding.identity[@"account"]];
         DyyinEditNotify();
     }
 }
@@ -252,10 +252,10 @@ static void DyyinEditNotify(void) {
 void DyyinObserveEditedMessage(id message, NSDictionary *content, NSDictionary *editInfo) {
     if (!message || !DyyinEditCaptureEnabled()) return;
     NSDictionary *snapshot = DyyinEditImmutable(content), *info = [editInfo copy];
-    DyyinEditStoreV103 *store = [DyyinEditStoreV103 shared];
+    DyyinEditStore *store = [DyyinEditStore shared];
     NSTimeInterval observedAt = NSDate.date.timeIntervalSince1970;
     NSUInteger accountGeneration = 0; NSString *currentAccount = DyyinAccountScopeCaptureKnownID(&accountGeneration);
-    NSString *account = ((DyyinEditBindingV103 *)objc_getAssociatedObject(message, &kDyyinEditState)).identity[@"account"] ?: currentAccount;
+    NSString *account = ((DyyinEditBinding *)objc_getAssociatedObject(message, &kDyyinEditState)).identity[@"account"] ?: currentAccount;
     BOOL recalled = DyyinMessageWasRecalled(message);
     dispatch_async(store.queue, ^{ @autoreleasepool {
         if (DyyinAccountScopeMatches(account,accountGeneration)) [store observe:message content:snapshot info:info observedAt:observedAt account:account recalled:recalled];
@@ -284,17 +284,17 @@ void DyyinObserveEditContext(id viewModel) {
     });
 }
 NSDictionary *DyyinEditRecordForMessage(id message) {
-    DyyinEditBindingV103 *binding = objc_getAssociatedObject(message, &kDyyinEditState);
+    DyyinEditBinding *binding = objc_getAssociatedObject(message, &kDyyinEditState);
     NSDictionary *record = binding.record;
     return [record[@"account"] isEqual:DyyinCurrentAccountID()] && DyyinEditAllowed(record[@"account"], record[@"conversation"]) && [record[@"changes"] unsignedIntegerValue] ? record : nil;
 }
-void DyyinEditWithBackupRead(void (^action)(void)) { if(action) dispatch_sync([DyyinEditStoreV103 shared].queue,action); }
-void DyyinClearEditHistory(void) { [[DyyinEditStoreV103 shared] remove:DyyinCurrentAccountID() conversation:nil key:nil]; }
-void DyyinEditHistoryMaintenance(void) { DyyinEditStoreV103 *store = [DyyinEditStoreV103 shared]; dispatch_async(store.queue, ^{ [store maintenance]; }); }
-NSString *DyyinEditHistoryStatus(void) { return [DyyinEditStoreV103 shared].status; }
+void DyyinEditWithBackupRead(void (^action)(void)) { if(action) dispatch_sync([DyyinEditStore shared].queue,action); }
+void DyyinClearEditHistory(void) { [[DyyinEditStore shared] remove:DyyinCurrentAccountID() conversation:nil key:nil]; }
+void DyyinEditHistoryMaintenance(void) { DyyinEditStore *store = [DyyinEditStore shared]; dispatch_async(store.queue, ^{ [store maintenance]; }); }
+NSString *DyyinEditHistoryStatus(void) { return [DyyinEditStore shared].status; }
 void DyyinInstallEditHistory(void) {
     atomic_store_explicit(&DyyinEditSwitch, DyyinBool(@"edit.enabled"), memory_order_relaxed);
-    [DyyinEditStoreV103 shared]; static dispatch_once_t once;
+    [DyyinEditStore shared]; static dispatch_once_t once;
     dispatch_once(&once, ^{
         [NSNotificationCenter.defaultCenter addObserverForName:DyyinPreferencesChangedNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             atomic_store_explicit(&DyyinEditSwitch, DyyinBool(@"edit.enabled"), memory_order_relaxed);
@@ -311,7 +311,7 @@ static NSString *DyyinEditDate(double time) {
     return [format stringFromDate:[NSDate dateWithTimeIntervalSince1970:time]];
 }
 static NSString *DyyinEditVersionText(NSDictionary *version) { return [version[@"text"] length] ? version[@"text"] : (version[@"summary"] ?: @"未取得可显示的内容"); }
-@interface DyyinEditHistoryControllerV103 : UITableViewController <UISearchResultsUpdating>
+@interface DyyinEditHistoryController : UITableViewController <UISearchResultsUpdating>
 @property(nonatomic, copy) NSString *account;
 @property(nonatomic, copy) NSString *conversation;
 @property(nonatomic, copy) NSString *messageKey;
@@ -324,7 +324,7 @@ static NSString *DyyinEditVersionText(NSDictionary *version) { return [version[@
 @property(nonatomic) BOOL more;
 - (void)reload;
 @end
-@implementation DyyinEditHistoryControllerV103
+@implementation DyyinEditHistoryController
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; DyyinStyleController(self);
@@ -351,7 +351,7 @@ static NSString *DyyinEditVersionText(NSDictionary *version) { return [version[@
     if (self.loading || ![self.account isEqual:DyyinCurrentAccountID()]) return;
     self.loading = YES; NSUInteger generation = ++self.generation, offset = self.rows.count;
     NSString *account = self.account, *conversation = self.conversation, *key = self.messageKey;
-    DyyinEditStoreV103 *store = [DyyinEditStoreV103 shared]; __weak typeof(self) weakSelf = self;
+    DyyinEditStore *store = [DyyinEditStore shared]; __weak typeof(self) weakSelf = self;
     dispatch_async(store.queue, ^{
         NSMutableArray *rows = [NSMutableArray array]; NSDictionary *detail = nil; sqlite3_stmt *statement = NULL;
         if (key.length) {
@@ -469,7 +469,7 @@ static NSString *DyyinEditVersionText(NSDictionary *version) { return [version[@
 - (void)deleteConversation:(NSString *)conversation key:(NSString *)key {
     NSString *account = self.account; if (![account isEqual:DyyinCurrentAccountID()]) return;
     NSString *title = key.length ? @"删除这条消息的编辑历史？" : (conversation.length ? @"删除此会话的编辑历史？" : @"清空当前账号的编辑历史？");
-    DyyinConfirm(self, title, @"仅删除所选范围的本地编辑版本，无法恢复。", @"删除", YES, ^{ if ([account isEqual:DyyinCurrentAccountID()]) [[DyyinEditStoreV103 shared] remove:account conversation:conversation key:key]; });
+    DyyinConfirm(self, title, @"仅删除所选范围的本地编辑版本，无法恢复。", @"删除", YES, ^{ if ([account isEqual:DyyinCurrentAccountID()]) [[DyyinEditStore shared] remove:account conversation:conversation key:key]; });
 }
 - (void)deleteCurrent { [self deleteConversation:self.conversation key:self.messageKey]; }
 - (UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)path {
@@ -483,6 +483,6 @@ static NSString *DyyinEditVersionText(NSDictionary *version) { return [version[@
 @end
 void DyyinPresentEditHistory(UIViewController *source, NSString *conversation, NSString *messageKey) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DyyinPresentEditHistory(source, conversation, messageKey); }); return; }
-    DyyinEditHistoryControllerV103 *controller = [DyyinEditHistoryControllerV103 new]; controller.account = DyyinCurrentAccountID(); controller.conversation = conversation; controller.messageKey = messageKey;
+    DyyinEditHistoryController *controller = [DyyinEditHistoryController new]; controller.account = DyyinCurrentAccountID(); controller.conversation = conversation; controller.messageKey = messageKey;
     DyyinPresentController(source ?: DyyinTopController(), controller);
 }

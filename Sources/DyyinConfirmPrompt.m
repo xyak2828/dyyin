@@ -2,9 +2,9 @@
 #import "DyyinConfirmPrompt.h"
 #import "DyyinLiveFloatingButton.h"
 
-static __weak DyyinConfirmPromptV103 *DyyinConfirmVisiblePrompt;
+static __weak DyyinConfirmPrompt *DyyinConfirmVisiblePrompt;
 
-@interface DyyinConfirmPromptV103 ()
+@interface DyyinConfirmPrompt ()
 @property(nonatomic, strong) UIView *panel;
 @property(nonatomic, strong) UIStackView *buttons;
 @property(nonatomic, strong) UILabel *heading;
@@ -12,7 +12,7 @@ static __weak DyyinConfirmPromptV103 *DyyinConfirmVisiblePrompt;
 @property(nonatomic) BOOL finishing;
 @end
 
-@implementation DyyinConfirmPromptV103
+@implementation DyyinConfirmPrompt
 
 + (void)presentForAction:(DyyinConfirmActionType)action intent:(DyyinConfirmIntent)intent
                     name:(NSString *)name isComment:(BOOL)isComment
@@ -23,7 +23,7 @@ static __weak DyyinConfirmPromptV103 *DyyinConfirmVisiblePrompt;
         if (decision) decision(NO);
         return;
     }
-    DyyinConfirmPromptV103 *prompt = [[self alloc] initWithFrame:window.bounds];
+    DyyinConfirmPrompt *prompt = [[self alloc] initWithFrame:window.bounds];
     prompt.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     prompt.overrideUserInterfaceStyle = DyyinConfirmUserInterfaceStyle();
     prompt.decision = decision;

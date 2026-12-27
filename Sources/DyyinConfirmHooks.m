@@ -203,7 +203,7 @@ static dispatch_block_t DyyinConfirmUnfollowOperation(const DyyinConfirmHook *ho
             if (DyyinConfirmRead(owner, @"relationView") != relation || DyyinConfirmRead(machine, @"currentState") != state ||
                 DyyinConfirmRead(state, @"context") != context ||
                 ![userID isEqual:DyyinConfirmRead(DyyinConfirmRead(DyyinConfirmRead(context, @"followContext"), @"user"), @"userID")]) {
-                [DyyinConfirmPromptV103 showStaleNotice];
+                [DyyinConfirmPrompt showStaleNotice];
                 return;
             }
             BOOL originalDoubleCheck = [DyyinConfirmRead(context, @"enableDoubleCheckAlert") boolValue];
@@ -228,7 +228,7 @@ static dispatch_block_t DyyinConfirmUnfollowOperation(const DyyinConfirmHook *ho
         if (!DyyinConfirmMatches(class_getInstanceMethod([store class], selector), DyyinConfirmShapeV)) return nil;
         return ^{
             if (DyyinConfirmRead(owner, @"store") != store) {
-                [DyyinConfirmPromptV103 showStaleNotice];
+                [DyyinConfirmPrompt showStaleNotice];
                 return;
             }
             ((void (*)(id, SEL))objc_msgSend)(store, selector);
@@ -406,7 +406,7 @@ static void DyyinConfirmInstallFeedButtonHook(void) {
                 if (!DyyinConfirmFeedAction(button, &action) || !DyyinConfirmEnabled(action)) { block(); return; }
                 DyyinConfirmGuard(action, DyyinConfirmIntentToggle, button, nil, ^{
                     if (((id (*)(id, SEL))original)(button, selector) != block) {
-                        [DyyinConfirmPromptV103 showStaleNotice];
+                        [DyyinConfirmPrompt showStaleNotice];
                         return;
                     }
                     block();

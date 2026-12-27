@@ -17,14 +17,11 @@
 #import "DyyinListClear.h"
 #import <math.h>
 
-NSString *const DyyinVersionV103 = @"1.1.4";
-BOOL DyyinOSAtLeast(NSInteger major) {
-    return NSProcessInfo.processInfo.operatingSystemVersion.majorVersion >= major;
-}
+NSString *const DyyinVersion = @"1.0";
 #ifndef DYYIN_BUILD_TIME
 #define DYYIN_BUILD_TIME "未记录"
 #endif
-NSString *const DyyinBuildTimeV103 = @DYYIN_BUILD_TIME;
+NSString *const DyyinBuildTime = @DYYIN_BUILD_TIME;
 NSNotificationName const DyyinPreferencesChangedNotification = @"DyyinPreferencesChanged";
 NSNotificationName const DyyinRecallChangedNotification = @"DyyinRecallChanged";
 NSNotificationName const DyyinRecallDetectedNotification = @"DyyinRecallDetected";
@@ -353,7 +350,7 @@ NSString *DyyinCompatibilityReport(void) {
     NSMutableString *report = [NSMutableString stringWithFormat:
         @"抖音功能优化 兼容性自检\n抖音版本 %@ (build %@)\n插件版本 %@ · 构建 %@\n系统 %@\n",
         info[@"CFBundleShortVersionString"] ?: @"未知", info[@"CFBundleVersion"] ?: @"未知",
-        DyyinVersionV103, DyyinBuildTimeV103, UIDevice.currentDevice.systemVersion ?: @"未知"];
+        DyyinVersion, DyyinBuildTime, UIDevice.currentDevice.systemVersion ?: @"未知"];
     NSDictionary<NSString *, NSNumber *> *hooks = DyyinHookReport();
     NSArray<NSString *> *names = [hooks.allKeys sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
     NSUInteger ok = 0;
@@ -472,7 +469,7 @@ UIColor *DyyinCardBackground(void) {
             [UIColor colorWithRed:.098 green:.106 blue:.122 alpha:1] : UIColor.whiteColor;
     }];
 }
-@interface DyyinNavigationControllerV103 : UINavigationController <UINavigationControllerDelegate, UIGestureRecognizerDelegate, UIViewControllerTransitioningDelegate>
+@interface DyyinNavigationController : UINavigationController <UINavigationControllerDelegate, UIGestureRecognizerDelegate, UIViewControllerTransitioningDelegate>
 @property(nonatomic) BOOL changingPage;
 @property(nonatomic) BOOL embeddedQuickSettings;
 @property(nonatomic, weak) UIViewController *quickSwipePage;
@@ -486,7 +483,7 @@ UIColor *DyyinCardBackground(void) {
 void DyyinStyleController(UIViewController *controller) {
     controller.overrideUserInterfaceStyle = DyyinInterfaceStyle();
     UINavigationController *navigation=controller.navigationController;
-    BOOL embedded=[navigation isKindOfClass:DyyinNavigationControllerV103.class] && ((DyyinNavigationControllerV103 *)navigation).embeddedQuickSettings;
+    BOOL embedded=[navigation isKindOfClass:DyyinNavigationController.class] && ((DyyinNavigationController *)navigation).embeddedQuickSettings;
     controller.edgesForExtendedLayout = embedded ? UIRectEdgeBottom : UIRectEdgeNone;
     controller.extendedLayoutIncludesOpaqueBars = embedded;
     if (embedded && [controller.view isKindOfClass:UITableView.class]) {
@@ -517,12 +514,12 @@ void DyyinStyleController(UIViewController *controller) {
     controller.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
     [controller setNeedsStatusBarAppearanceUpdate];
 }
-@interface DyyinReturnTransitionV103 : NSObject <UIViewControllerAnimatedTransitioning>
+@interface DyyinReturnTransition : NSObject <UIViewControllerAnimatedTransitioning>
 @property(nonatomic, copy) dispatch_block_t onCompletion;
 @property(nonatomic) BOOL quick;
 @property(nonatomic,strong) UIViewPropertyAnimator *animation;
 @end
-@implementation DyyinReturnTransitionV103
+@implementation DyyinReturnTransition
 - (NSTimeInterval)transitionDuration:(id<UIViewControllerContextTransitioning>)context {
     return UIAccessibilityIsReduceMotionEnabled() ? .18 : self.quick ? .40 : .35;
 }
@@ -570,7 +567,7 @@ void DyyinStyleController(UIViewController *controller) {
 }
 @end
 
-@implementation DyyinNavigationControllerV103
+@implementation DyyinNavigationController
 
 - (UITabBarController *)tabBarController {
     return self.embeddedQuickSettings ? nil : [super tabBarController];
@@ -735,13 +732,13 @@ void DyyinStyleController(UIViewController *controller) {
 }
 - (id<UIViewControllerAnimatedTransitioning>)navigationController:(UINavigationController *)navigationController animationControllerForOperation:(UINavigationControllerOperation)operation fromViewController:(UIViewController *)from toViewController:(UIViewController *)to {
     if (operation!=UINavigationControllerOperationPop) return nil;
-    DyyinReturnTransitionV103 *animator=[DyyinReturnTransitionV103 new];
+    DyyinReturnTransition *animator=[DyyinReturnTransition new];
     animator.quick=self.embeddedQuickSettings;
     if (self.quickReturning) {
         __weak typeof(self) weakSelf=self;
         animator.onCompletion=^{
 
-            DyyinNavigationControllerV103 *nav=weakSelf;
+            DyyinNavigationController *nav=weakSelf;
             nav.quickReturning=NO;
             [nav.view setNeedsLayout]; [nav.parentViewController.view setNeedsLayout];
         };
@@ -752,7 +749,7 @@ void DyyinStyleController(UIViewController *controller) {
     return self.returnInteraction;
 }
 - (id<UIViewControllerAnimatedTransitioning>)animationControllerForDismissedController:(UIViewController *)dismissed {
-    return [DyyinReturnTransitionV103 new];
+    return [DyyinReturnTransition new];
 }
 - (id<UIViewControllerInteractiveTransitioning>)interactionControllerForDismissal:(id<UIViewControllerAnimatedTransitioning>)animator {
     return self.returnInteraction;
@@ -783,7 +780,7 @@ void DyyinAfterAlertDismissal(UIAlertController *alert, dispatch_block_t action)
 }
 UIViewController *DyyinQuickNavigationController(void) {
     UIViewController *settings=DyyinSettingsController();
-    DyyinNavigationControllerV103 *navigation=[[DyyinNavigationControllerV103 alloc] initWithRootViewController:settings];
+    DyyinNavigationController *navigation=[[DyyinNavigationController alloc] initWithRootViewController:settings];
     navigation.overrideUserInterfaceStyle=DyyinInterfaceStyle();
     navigation.embeddedQuickSettings=YES;
     navigation.edgesForExtendedLayout=UIRectEdgeBottom;
@@ -800,15 +797,15 @@ static void DyyinPresentControllerForRoom(UIViewController *source, UIViewContro
     UIViewController *top = DyyinFrontController(source ?: DyyinTopController());
     if (!top || !controller || top.isBeingDismissed || top.isBeingPresented) return;
     controller.overrideUserInterfaceStyle = DyyinInterfaceStyle();
-    if ([top.navigationController isKindOfClass:DyyinNavigationControllerV103.class] && ![top isKindOfClass:UIAlertController.class]) {
-        DyyinNavigationControllerV103 *navigation = (DyyinNavigationControllerV103 *)top.navigationController;
+    if ([top.navigationController isKindOfClass:DyyinNavigationController.class] && ![top isKindOfClass:UIAlertController.class]) {
+        DyyinNavigationController *navigation = (DyyinNavigationController *)top.navigationController;
         if (navigation.quickReturning || navigation.topViewController != top || (!navigation.embeddedQuickSettings &&
             (navigation.changingPage || navigation.transitionCoordinator))) return;
         [top.view endEditing:YES];
         [navigation dyyin_prepareController:controller];
         [navigation pushViewController:controller animated:!navigation.embeddedQuickSettings && !UIAccessibilityIsReduceMotionEnabled()];
     } else {
-        DyyinNavigationControllerV103 *navigation = [[DyyinNavigationControllerV103 alloc] initWithRootViewController:controller];
+        DyyinNavigationController *navigation = [[DyyinNavigationController alloc] initWithRootViewController:controller];
         navigation.overrideUserInterfaceStyle = DyyinInterfaceStyle();
         navigation.modalPresentationStyle = liveHost ? UIModalPresentationOverFullScreen : UIModalPresentationFullScreen;
         if (liveHost) DyyinLiveAssistantPanelRegister(navigation,liveHost);
@@ -845,7 +842,7 @@ NSAttributedString *DyyinWarningText(NSString *text, UIFont *font, UIColor *colo
     return result;
 }
 
-@interface DyyinNoticeControllerV103 : UIViewController
+@interface DyyinNoticeController : UIViewController
 @property(nonatomic, copy) NSString *noticeTitle;
 @property(nonatomic, copy) NSString *noticeMessage;
 @property(nonatomic, copy) NSArray<NSString *> *warningPhrases;
@@ -862,7 +859,7 @@ NSAttributedString *DyyinWarningText(NSString *text, UIFont *font, UIColor *colo
 @property(nonatomic) BOOL compact;
 @property(nonatomic) BOOL centered;
 @end
-@implementation DyyinNoticeControllerV103
+@implementation DyyinNoticeController
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.overrideUserInterfaceStyle = DyyinInterfaceStyle();
@@ -981,8 +978,8 @@ void DyyinConfirmDelayedEmphasized(UIViewController *source, NSString *title, NS
                                  NSArray<NSString *> *warnings, NSTimeInterval delay, dispatch_block_t action) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIViewController *top = DyyinFrontController(source ?: DyyinTopController());
-        if (!top || [top isKindOfClass:DyyinNoticeControllerV103.class]) return;
-        DyyinNoticeControllerV103 *notice = [DyyinNoticeControllerV103 new];
+        if (!top || [top isKindOfClass:DyyinNoticeController.class]) return;
+        DyyinNoticeController *notice = [DyyinNoticeController new];
         notice.noticeTitle = title; notice.noticeMessage = message; notice.confirmTitle = @"确定";
         notice.warningPhrases = warnings;
         notice.confirmAction = action; notice.confirmDelay = MAX(0, delay); notice.compact = YES;
@@ -995,8 +992,8 @@ void DyyinConfirmDelayedEmphasized(UIViewController *source, NSString *title, NS
 void DyyinConfirm(UIViewController *source, NSString *title, NSString *message, NSString *confirmTitle, BOOL destructive, dispatch_block_t action) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIViewController *top = DyyinFrontController(source ?: DyyinTopController());
-        if (!top || [top isKindOfClass:DyyinNoticeControllerV103.class]) return;
-        DyyinNoticeControllerV103 *notice = [DyyinNoticeControllerV103 new];
+        if (!top || [top isKindOfClass:DyyinNoticeController.class]) return;
+        DyyinNoticeController *notice = [DyyinNoticeController new];
         notice.noticeTitle = title; notice.noticeMessage = message; notice.confirmTitle = confirmTitle;
         notice.destructive = destructive; notice.confirmAction = action;
         notice.modalPresentationStyle = UIModalPresentationOverFullScreen;
@@ -1008,8 +1005,8 @@ void DyyinConfirm(UIViewController *source, NSString *title, NSString *message, 
 void DyyinConfirmEmphasized(UIViewController *source, NSString *title, NSString *message, NSString *confirmTitle, NSArray<NSString *> *warnings, dispatch_block_t action) {
     dispatch_async(dispatch_get_main_queue(), ^{
         UIViewController *top = DyyinFrontController(source ?: DyyinTopController());
-        if (!top || [top isKindOfClass:DyyinNoticeControllerV103.class]) return;
-        DyyinNoticeControllerV103 *notice = [DyyinNoticeControllerV103 new];
+        if (!top || [top isKindOfClass:DyyinNoticeController.class]) return;
+        DyyinNoticeController *notice = [DyyinNoticeController new];
         notice.noticeTitle = title; notice.noticeMessage = message; notice.confirmTitle = confirmTitle;
         notice.warningPhrases = warnings; notice.confirmAction = action; notice.centered = YES;
         notice.modalPresentationStyle = UIModalPresentationOverFullScreen;

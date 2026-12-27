@@ -523,14 +523,14 @@ static id DyyinStatsRelationTitle(id self, SEL selector, unsigned long long type
     return [formatted isKindOfClass:NSString.class] ? [prefix stringByAppendingString:formatted] : raw;
 }
 
-@interface DyyinStatsCommentLabelStateV103 : NSObject
+@interface DyyinStatsCommentLabelState : NSObject
 @property(nonatomic, copy) NSString *owner;
 @property(nonatomic, copy) NSString *videoID;
 @property(nonatomic, copy) NSString *rawText;
 @property(nonatomic, copy) NSAttributedString *rawAttributed;
 @property(nonatomic, copy) NSString *appliedText;
 @end
-@implementation DyyinStatsCommentLabelStateV103
+@implementation DyyinStatsCommentLabelState
 @end
 static char DyyinStatsCommentLabelKey;
 static char DyyinStatsCommentUpdatingKey;
@@ -572,7 +572,7 @@ static void DyyinStatsRefreshCommentHeader(UIView *header) {
             UIView *view = views[index];
             if (![view isKindOfClass:UILabel.class]) { if (views.count < 32) [views addObjectsFromArray:view.subviews]; continue; }
             UILabel *label = (UILabel *)view;
-            DyyinStatsCommentLabelStateV103 *state = objc_getAssociatedObject(label, &DyyinStatsCommentLabelKey);
+            DyyinStatsCommentLabelState *state = objc_getAssociatedObject(label, &DyyinStatsCommentLabelKey);
             BOOL isApplied = state && [label.text isEqualToString:state.appliedText];
             BOOL sameVideo = state && [state.owner isEqualToString:owner] && [state.videoID isEqualToString:videoID];
             if (!number || (isApplied && !sameVideo)) {
@@ -605,7 +605,7 @@ static void DyyinStatsRefreshCommentHeader(UIView *header) {
             if (range.location == NSNotFound) continue;
             NSString *updated = [raw stringByReplacingCharactersInRange:range withString:number.stringValue];
             if (!state || !isApplied || !sameVideo) {
-                state = [DyyinStatsCommentLabelStateV103 new]; state.owner = owner; state.videoID = videoID;
+                state = [DyyinStatsCommentLabelState new]; state.owner = owner; state.videoID = videoID;
                 state.rawText = raw; state.rawAttributed = attributed;
             }
             state.appliedText = updated;
@@ -760,7 +760,7 @@ static BOOL DyyinStatsSaveVideoEntry(NSString *account, NSString *videoID, NSDic
     return DyyinStatsSaveConfig(account, config);
 }
 
-@interface DyyinStatsVideoControllerV103 : DyyinRadarTableControllerV103
+@interface DyyinStatsVideoController : DyyinRadarTableController
 @property(nonatomic, copy) NSString *accountID;
 @property(nonatomic, copy) NSString *videoID;
 @property(nonatomic, copy) BOOL (^sourceGuard)(void);
@@ -775,7 +775,7 @@ static BOOL DyyinStatsCheckEditor(UIViewController *presenter, NSString *account
 }
 static void DyyinStatsOpenVideoEditor(UIViewController *presenter, NSString *account, NSString *videoID, BOOL (^guard)(void)) {
     if (!DyyinStatsCheckEditor(presenter, account, guard)) return;
-    DyyinStatsVideoControllerV103 *controller = [DyyinStatsVideoControllerV103 new];
+    DyyinStatsVideoController *controller = [DyyinStatsVideoController new];
     controller.accountID = account; controller.videoID = videoID; controller.sourceGuard = guard;
     DyyinPresentController(presenter, controller);
 }
@@ -820,7 +820,7 @@ static void DyyinStatsEditField(UIViewController *presenter, NSString *account, 
         if (changed) changed();
         DyyinSuccessToast(result == DyyinDisplayStatsCustom ? @"显示数字已更新" : videoID.length ? @"此项已跟随通用设置" : @"此项已恢复原值");
     }]];
-    if (videoID.length && ![presenter isKindOfClass:DyyinStatsVideoControllerV103.class]) [alert addAction:[UIAlertAction actionWithTitle:@"编辑此作品全部数字" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
+    if (videoID.length && ![presenter isKindOfClass:DyyinStatsVideoController.class]) [alert addAction:[UIAlertAction actionWithTitle:@"编辑此作品全部数字" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
         dispatch_async(dispatch_get_main_queue(), ^{
             dispatch_block_t open = ^{ DyyinStatsOpenVideoEditor(presenter, account, videoID, guard); };
             if (presenter.presentedViewController == weakAlert) [presenter dismissViewControllerAnimated:YES completion:open];
@@ -830,7 +830,7 @@ static void DyyinStatsEditField(UIViewController *presenter, NSString *account, 
     [presenter presentViewController:alert animated:YES completion:nil];
 }
 
-@interface DyyinStatsEditGestureTargetV103 : NSObject <UIGestureRecognizerDelegate>
+@interface DyyinStatsEditGestureTarget : NSObject <UIGestureRecognizerDelegate>
 @property(nonatomic, weak) id source;
 @property(nonatomic, weak) UIView *view;
 @property(nonatomic, weak) UIView *numberView;
@@ -861,7 +861,7 @@ static NSString *DyyinStatsGestureOwner(id source, UIView *view, NSString *field
     return DyyinStatsContextOwner(DyyinRead(component, @"context"));
 }
 
-@implementation DyyinStatsEditGestureTargetV103
+@implementation DyyinStatsEditGestureTarget
 - (NSString *)owner { return DyyinStatsGestureOwner(self.source, self.view, self.field, self.itemID, self.legacy); }
 - (BOOL)isEligible {
     return self.view.window && !self.view.hidden && self.view.alpha > .01 && DyyinStatsEnabledForOwner(self.owner);
@@ -896,9 +896,9 @@ static NSString *DyyinStatsGestureOwner(id source, UIView *view, NSString *field
 
 static void DyyinStatsBindGesture(UIView *view, UIView *numberView, UIView *titleView, id source, NSString *field, NSNumber *itemID, BOOL legacy) {
     if (!NSThread.isMainThread || ![view isKindOfClass:UIView.class] || !view.userInteractionEnabled || !field.length) return;
-    DyyinStatsEditGestureTargetV103 *target = objc_getAssociatedObject(view, &DyyinStatsGestureKey);
+    DyyinStatsEditGestureTarget *target = objc_getAssociatedObject(view, &DyyinStatsGestureKey);
     if (!target) {
-        target = [DyyinStatsEditGestureTargetV103 new];
+        target = [DyyinStatsEditGestureTarget new];
         UILongPressGestureRecognizer *gesture = [[UILongPressGestureRecognizer alloc] initWithTarget:target action:@selector(longPress:)];
         gesture.minimumPressDuration = .55; gesture.allowableMovement = 9; gesture.numberOfTouchesRequired = 1;
         gesture.cancelsTouchesInView = YES; gesture.delaysTouchesBegan = NO; gesture.delaysTouchesEnded = NO; gesture.delegate = target;
@@ -933,7 +933,7 @@ static void DyyinStatsBindLegacyProfile(id view) {
     }
 }
 
-@implementation DyyinStatsVideoControllerV103
+@implementation DyyinStatsVideoController
 - (void)viewDidLoad { [super viewDidLoad]; self.title = @"此作品的显示数字"; }
 - (BOOL)accountIsCurrent {
     if (!DyyinDisplayStatsEditorSessionValid(self.sessionInvalidated, DyyinCurrentAccountID().UTF8String, self.accountID.UTF8String)) self.sessionInvalidated = YES;
@@ -997,7 +997,7 @@ static void DyyinStatsBindLegacyProfile(id view) {
         NSString *field = DyyinStatsVideoFields()[path.row];
         __weak typeof(self) weakSelf = self;
         BOOL (^guard)(void) = ^BOOL {
-            DyyinStatsVideoControllerV103 *editor = weakSelf;
+            DyyinStatsVideoController *editor = weakSelf;
             return [editor accountIsCurrent] && (!editor.sourceGuard || editor.sourceGuard());
         };
         DyyinStatsEditField(self, self.accountID, @"video", self.videoID, field, DyyinStatsTitle(field), guard, ^{ [weakSelf refresh]; });
@@ -1015,11 +1015,11 @@ static void DyyinStatsBindLegacyProfile(id view) {
 }
 @end
 
-@interface DyyinStatsVideoListControllerV103 : DyyinRadarTableControllerV103
+@interface DyyinStatsVideoListController : DyyinRadarTableController
 @property(nonatomic, copy) NSString *accountID;
 @property(nonatomic, copy) NSArray<NSString *> *videoIDs;
 @end
-@implementation DyyinStatsVideoListControllerV103
+@implementation DyyinStatsVideoListController
 - (void)viewDidLoad { [super viewDidLoad]; self.title = @"按作品单独设置"; }
 - (BOOL)accountIsCurrent { return DyyinDisplayStatsSameAccount(YES, self.accountID.UTF8String, DyyinCurrentAccountID().UTF8String); }
 - (void)updateTheme { [super updateTheme]; if (self.isViewLoaded && ![self accountIsCurrent]) [self refresh]; }
@@ -1066,15 +1066,15 @@ static void DyyinStatsBindLegacyProfile(id view) {
 }
 @end
 static UIViewController *DyyinStatsVideosController(void) {
-    DyyinStatsVideoListControllerV103 *controller = [DyyinStatsVideoListControllerV103 new];
+    DyyinStatsVideoListController *controller = [DyyinStatsVideoListController new];
     controller.accountID = DyyinCurrentAccountID(); return controller;
 }
 
-@interface DyyinDisplayStatsSettingsControllerV103 : DyyinRadarTableControllerV103
+@interface DyyinDisplayStatsSettingsController : DyyinRadarTableController
 @property(nonatomic, copy) NSString *accountID;
 @end
 
-@implementation DyyinDisplayStatsSettingsControllerV103
+@implementation DyyinDisplayStatsSettingsController
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.title = @"数字自定义";
@@ -1162,4 +1162,4 @@ static UIViewController *DyyinStatsVideosController(void) {
 }
 @end
 
-UIViewController *DyyinDisplayStatsController(void) { return [DyyinDisplayStatsSettingsControllerV103 new]; }
+UIViewController *DyyinDisplayStatsController(void) { return [DyyinDisplayStatsSettingsController new]; }

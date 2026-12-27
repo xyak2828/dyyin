@@ -1,13 +1,13 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
-@class DyyinFansResultV103;
+@class DyyinFansResult;
 FOUNDATION_EXPORT NSNotificationName const DyyinFansQuerySessionChanged;
 NSString *DyyinFansBeijingTime(NSDate *date);
-@interface DyyinFansQuerySessionV103 : NSObject
+@interface DyyinFansQuerySession : NSObject
 @property(nonatomic,copy) NSString *identifier,*account,*status;
 @property(nonatomic,copy) NSDictionary *person,*anchor;
 @property(nonatomic,copy) NSArray<NSDictionary *> *entries;
-@property(nonatomic,strong) DyyinFansResultV103 *result;
+@property(nonatomic,strong) DyyinFansResult *result;
 @property(nonatomic,strong) NSDate *startedAt,*updatedAt;
 @property(nonatomic) BOOL busy,complete;
 + (instancetype)sessionForPerson:(NSDictionary *)person anchor:(NSDictionary *)anchor;
