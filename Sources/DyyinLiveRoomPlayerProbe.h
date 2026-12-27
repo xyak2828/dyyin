@@ -1,7 +1,7 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import <Foundation/Foundation.h>
 
-@interface DyyinLiveRoomPlayerProbeV103 : NSObject
+@interface DyyinLiveRoomPlayerProbe : NSObject
 @property(nonatomic,readonly,copy) NSString *roomID,*streamData;
 @property(nonatomic,readonly) BOOL stopped;
 @property(nonatomic,readonly,strong) NSNumber *rendered;

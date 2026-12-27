@@ -185,7 +185,7 @@ static BOOL DyyinLikeVisible(UIView *view) {
     return YES;
 }
 
-@interface DyyinLikeRunV103 : NSObject {
+@interface DyyinLikeRun : NSObject {
 @public DyyinLiveLikeProgress progress;
 }
 @property(nonatomic, weak) id store;
@@ -203,10 +203,10 @@ static BOOL DyyinLikeVisible(UIView *view) {
 @property(nonatomic) BOOL start;
 @property(nonatomic) double nativeGap;
 @end
-@implementation DyyinLikeRunV103
+@implementation DyyinLikeRun
 @end
 
-@interface DyyinLikeCaptureV103 : NSObject
+@interface DyyinLikeCapture : NSObject
 @property(nonatomic, strong) id store;
 @property(nonatomic, strong) id fragment;
 @property(nonatomic) CGPoint point;
@@ -226,10 +226,10 @@ static BOOL DyyinLikeVisible(UIView *view) {
 @property(nonatomic) DyyinLikeCallForm form;
 @property(nonatomic, strong) id normalizedPosition;
 @end
-@implementation DyyinLikeCaptureV103
+@implementation DyyinLikeCapture
 @end
 // 仅在主线程使用，对应同步的原生调用栈。
-static DyyinLikeCaptureV103 *DyyinLikeCurrentCapture;
+static DyyinLikeCapture *DyyinLikeCurrentCapture;
 static _Thread_local NSUInteger DyyinLikeOwnedCallDepth;
 static IMP DyyinLikeOriginalPreference;
 static BOOL DyyinLikeReceiptReady;
@@ -241,30 +241,30 @@ static BOOL DyyinLikeHelperPreference(id preferences, SEL cmd, NSString *key) {
     return ((BOOL (*)(id, SEL, id))DyyinLikeOriginalPreference)(preferences, cmd, key);
 }
 
-@interface DyyinLikeReceiptV103 : NSObject
+@interface DyyinLikeReceipt : NSObject
 @property(nonatomic) unsigned credit;
 @property(nonatomic) BOOL handled;
 @end
-@implementation DyyinLikeReceiptV103
+@implementation DyyinLikeReceipt
 @end
 
-@interface DyyinLikeCoordinatorV103 : NSObject
-@property(atomic, strong) DyyinLikeRunV103 *run;
+@interface DyyinLikeCoordinator : NSObject
+@property(atomic, strong) DyyinLikeRun *run;
 @property(nonatomic, strong) NSTimer *timer;
 + (instancetype)shared;
 - (void)stop:(NSString *)message;
-- (void)start:(DyyinLikeCaptureV103 *)capture gesture:(UITapGestureRecognizer *)gesture;
+- (void)start:(DyyinLikeCapture *)capture gesture:(UITapGestureRecognizer *)gesture;
 - (void)tick;
 - (void)showProgress;
-- (void)received:(DyyinLikeReceiptV103 *)receipt run:(DyyinLikeRunV103 *)run success:(BOOL)success;
+- (void)received:(DyyinLikeReceipt *)receipt run:(DyyinLikeRun *)run success:(BOOL)success;
 @end
 
-@implementation DyyinLikeCoordinatorV103
+@implementation DyyinLikeCoordinator
 + (instancetype)shared {
-    static DyyinLikeCoordinatorV103 *value; static dispatch_once_t once;
+    static DyyinLikeCoordinator *value; static dispatch_once_t once;
     dispatch_once(&once, ^{ value = [self new]; }); return value;
 }
-- (BOOL)valid:(DyyinLikeRunV103 *)run {
+- (BOOL)valid:(DyyinLikeRun *)run {
     return run && run.store && DyyinBool(@"liveLike.enabled") && UIApplication.sharedApplication.applicationState == UIApplicationStateActive &&
         DyyinLikeVisible(run.surface) && DyyinLikeVisible(run.host.viewIfLoaded) && !run.host.isBeingDismissed &&
         !run.host.isMovingFromParentViewController && !run.host.presentedViewController &&
@@ -278,7 +278,7 @@ static BOOL DyyinLikeHelperPreference(id preferences, SEL cmd, NSString *key) {
     DyyinDismissToast(DyyinLikeChannel);
     if (hadRun && message.length) DyyinShowToast(DyyinLikeChannel, message, NO, NO);
 }
-- (void)start:(DyyinLikeCaptureV103 *)capture gesture:(UITapGestureRecognizer *)gesture {
+- (void)start:(DyyinLikeCapture *)capture gesture:(UITapGestureRecognizer *)gesture {
     if (DyyinLiveToolsGuardAuthenticatedAction(@"点赞")) return;
     if (self.run) return;
     if (!capture.accepted || !capture.store) {
@@ -297,7 +297,7 @@ static BOOL DyyinLikeHelperPreference(id preferences, SEL cmd, NSString *key) {
     if (!DyyinLikeResolveCall(capture.store, capture.form, &form)) {
         DyyinShowToast(DyyinLikeChannel, @"当前版本的点赞接口暂不可用", NO, NO); return;
     }
-    DyyinLikeRunV103 *run = [DyyinLikeRunV103 new];
+    DyyinLikeRun *run = [DyyinLikeRun new];
     run.store = capture.store; run.fragment = capture.fragment; run.host = host;
     run.surface = gesture.view; run.roomID = room; run.accountID = account; run.point = capture.point;
     run.form = form; run.normalized = capture.normalized; run.normalizedPosition = capture.normalizedPosition;
@@ -319,19 +319,19 @@ static BOOL DyyinLikeHelperPreference(id preferences, SEL cmd, NSString *key) {
     [self showProgress];
 }
 - (void)showProgress {
-    DyyinLikeRunV103 *run = self.run; if (!run) return;
+    DyyinLikeRun *run = self.run; if (!run) return;
     NSString *format = @"自动点赞中 %u/%u";
     DyyinShowToast(DyyinLikeChannel, [NSString stringWithFormat:format, run->progress.emitted, run->progress.target], YES, NO);
 }
 - (void)tick {
     if (DyyinLikeCurrentCapture) return;
-    DyyinLikeRunV103 *run = self.run; if (!run) return;
+    DyyinLikeRun *run = self.run; if (!run) return;
     if (![self valid:run]) { [self stop:nil]; return; }
     double now = CACurrentMediaTime();
     if (DyyinLikeTimedOut(&run->progress, run.nativeReplay, now)) { [self stop:@"点赞提交暂未完成，已停止本轮"]; return; }
     if (!DyyinLikeCanEmit(&run->progress, run.nativeReplay, now)) return;
-    DyyinLikeCaptureV103 *capture = [DyyinLikeCaptureV103 new]; capture.generated = YES;
-    DyyinLikeCaptureV103 *previous = DyyinLikeCurrentCapture; DyyinLikeCurrentCapture = capture;
+    DyyinLikeCapture *capture = [DyyinLikeCapture new]; capture.generated = YES;
+    DyyinLikeCapture *previous = DyyinLikeCurrentCapture; DyyinLikeCurrentCapture = capture;
     DyyinLikeOwnedCallDepth++;
     @try {
         if (!DyyinLikeSend(run.store, run.form, run.start, run.point,
@@ -353,7 +353,7 @@ static BOOL DyyinLikeHelperPreference(id preferences, SEL cmd, NSString *key) {
     }
     [self showProgress];
 }
-- (void)received:(DyyinLikeReceiptV103 *)receipt run:(DyyinLikeRunV103 *)run success:(BOOL)success {
+- (void)received:(DyyinLikeReceipt *)receipt run:(DyyinLikeRun *)run success:(BOOL)success {
     if (self.run != run || run.nativeReplay || receipt.handled || !receipt.credit) return;
     receipt.handled = YES;
     if (![self valid:run]) { [self stop:nil]; return; }
@@ -463,10 +463,10 @@ static void DyyinLikeGesture(id service, SEL cmd, id argument) {
         ((void (*)(id, SEL, id))DyyinLikeOriginalGesture)(service, cmd, argument);
         DyyinShowToast(DyyinLikeChannel, @"当前版本暂不支持直播自动点赞", NO, NO); return;
     }
-    DyyinLikeCoordinatorV103 *coordinator = DyyinLikeCoordinatorV103.shared;
+    DyyinLikeCoordinator *coordinator = DyyinLikeCoordinator.shared;
     BOOL stopping = coordinator.run != nil;
     if (stopping) [coordinator stop:@"已停止自动点赞"];
-    DyyinLikeCaptureV103 *capture = [DyyinLikeCaptureV103 new], *previous = DyyinLikeCurrentCapture;
+    DyyinLikeCapture *capture = [DyyinLikeCapture new], *previous = DyyinLikeCurrentCapture;
     DyyinLikeCurrentCapture = capture;
     DyyinLikeOwnedCallDepth++;
     @try { ((void (*)(id, SEL, id))DyyinLikeOriginalGesture)(service, cmd, argument); }
@@ -496,20 +496,20 @@ static BOOL DyyinLikeNativeCount(id store, long long *count) {
     } @catch (__unused NSException *exception) {}
     return NO;
 }
-static void DyyinLikeCaptureAccept(DyyinLikeCaptureV103 *capture) {
+static void DyyinLikeCaptureAccept(DyyinLikeCapture *capture) {
     if (!capture || capture.accepted) return;
     if (!capture.generated) { capture.accepted = YES; return; }
-    DyyinLikeRunV103 *run = DyyinLikeCoordinatorV103.shared.run;
+    DyyinLikeRun *run = DyyinLikeCoordinator.shared.run;
     if (run && run.store == capture.store && run.nativeReplay == capture.nativeReplay &&
         (!capture.fragment || !run.fragment || run.fragment == capture.fragment))
         capture.accepted = DyyinLikeRecordEmission(&run->progress, run.nativeReplay, CACurrentMediaTime());
 }
 static void DyyinLikeCountCall(id store, SEL cmd, BOOL start, CGPoint point, double gap, BOOL count,
                               id position, IMP original, DyyinLikeCallForm form) {
-    DyyinLikeCaptureV103 *capture = NSThread.isMainThread ? DyyinLikeCurrentCapture : nil;
+    DyyinLikeCapture *capture = NSThread.isMainThread ? DyyinLikeCurrentCapture : nil;
     if (DyyinLikeIdentityBlockedForObject(store)) return;
     BOOL previousCounting = capture.counting, outer = capture && capture.callDepth == 0;
-    DyyinLikeCaptureV103 *savedCapture = capture;
+    DyyinLikeCapture *savedCapture = capture;
     BOOL suppressCapture = outer && (capture.accepted || !count);
     if (suppressCapture) { DyyinLikeCurrentCapture=nil; capture=nil; outer=NO; }
     long long before = 0;
@@ -559,7 +559,7 @@ static void DyyinLikeCountCall(id store, SEL cmd, BOOL start, CGPoint point, dou
     }
 }
 static void DyyinLikeReactionCall(id fragment, SEL cmd, CGPoint point, IMP original) {
-    DyyinLikeCaptureV103 *capture = NSThread.isMainThread ? DyyinLikeCurrentCapture : nil;
+    DyyinLikeCapture *capture = NSThread.isMainThread ? DyyinLikeCurrentCapture : nil;
     if (DyyinLikeIdentityBlockedForObject(fragment)) return;
     if (capture.callDepth && capture.counting && !capture.accepted) {
         capture.fragment = fragment;
@@ -569,13 +569,13 @@ static void DyyinLikeReactionCall(id fragment, SEL cmd, CGPoint point, IMP origi
 }
 static void DyyinLikeFragmentLeaving(id fragment) {
     if (!NSThread.isMainThread) return;
-    if (DyyinLikeCoordinatorV103.shared.run.fragment == fragment) [DyyinLikeCoordinatorV103.shared stop:nil];
+    if (DyyinLikeCoordinator.shared.run.fragment == fragment) [DyyinLikeCoordinator.shared stop:nil];
 }
 static void DyyinLikeFragmentSetRoom(id fragment, id room) {
     if (!NSThread.isMainThread) return;
-    DyyinLikeRunV103 *run = DyyinLikeCoordinatorV103.shared.run;
+    DyyinLikeRun *run = DyyinLikeCoordinator.shared.run;
     if (run.fragment == fragment && ![DyyinLikeRoomID(room) isEqualToString:run.roomID])
-        [DyyinLikeCoordinatorV103.shared stop:nil];
+        [DyyinLikeCoordinator.shared stop:nil];
 }
 #define DYYIN_LIKE_VARIANT(N) \
 static void DyyinLikePlain##N(id s, SEL c) { DyyinLikeCountCall(s,c,NO,CGPointZero,0,YES,nil,DyyinLikeOriginalPlain[N],DyyinLikeCallPlain); } \
@@ -653,7 +653,7 @@ static id DyyinLikePost(id api, SEL cmd, id request) {
         }
     }
     if (!DyyinBool(@"liveLike.enabled")) return ((id (*)(id, SEL, id))DyyinLikeOriginalPost)(api, cmd, request);
-    DyyinLikeRunV103 *run = DyyinLikeCoordinatorV103.shared.run;
+    DyyinLikeRun *run = DyyinLikeCoordinator.shared.run;
     if (!run || run.nativeReplay) return ((id (*)(id, SEL, id))DyyinLikeOriginalPost)(api, cmd, request);
     if (run && !objc_getAssociatedObject(request, &DyyinLikeReceiptKey) && [path isKindOfClass:NSString.class] &&
         ([path isEqual:@"/room/like/"] || [path isEqual:@"/room/digg/"])) {
@@ -664,19 +664,19 @@ static id DyyinLikePost(id api, SEL cmd, id request) {
         if ([room isEqual:run.roomID] && [count respondsToSelector:@selector(longLongValue)] &&
             [count longLongValue] > 0 && DyyinLikeCallbackCompatible(callback)) {
             unsigned batch = (unsigned)MIN([count longLongValue], DyyinLiveLikeMaximumTarget);
-            DyyinLikeReceiptV103 *receipt = [DyyinLikeReceiptV103 new];
+            DyyinLikeReceipt *receipt = [DyyinLikeReceipt new];
             void (^original)(id, id) = [callback copy];
             void (^wrapped)(id, id) = ^(id model, id error) {
                 @try { original(model, error); }
                 @finally {
                     BOOL success = model != nil && error == nil;
-                    DyyinLikeOnMain(^{ [DyyinLikeCoordinatorV103.shared received:receipt run:run success:success]; });
+                    DyyinLikeOnMain(^{ [DyyinLikeCoordinator.shared received:receipt run:run success:success]; });
                 }
             };
             if (DyyinWrite(request, @"callback", [wrapped copy])) {
                 objc_setAssociatedObject(request, &DyyinLikeReceiptKey, receipt, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 DyyinLikeOnMain(^{
-                    if (DyyinLikeCoordinatorV103.shared.run == run)
+                    if (DyyinLikeCoordinator.shared.run == run)
                         receipt.credit = DyyinLiveLikeAssign(&run->progress, batch);
                 });
             }
@@ -685,7 +685,7 @@ static id DyyinLikePost(id api, SEL cmd, id request) {
     return ((id (*)(id, SEL, id))DyyinLikeOriginalPost)(api, cmd, request);
 }
 static void DyyinLikeAudienceLeaving(id host) {
-    if (NSThread.isMainThread && DyyinLikeCoordinatorV103.shared.run.host == host) [DyyinLikeCoordinatorV103.shared stop:nil];
+    if (NSThread.isMainThread && DyyinLikeCoordinator.shared.run.host == host) [DyyinLikeCoordinator.shared stop:nil];
 }
 static void DyyinLikeAudienceDisappear(id host, SEL cmd, BOOL animated) {
     DyyinLikeAudienceLeaving(host);
@@ -808,12 +808,12 @@ void DyyinInstallLiveLikeHooks(void) {
                     }
             }];
         [center addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:NSOperationQueue.mainQueue
-                       usingBlock:^(__unused NSNotification *note) { [DyyinLikeCoordinatorV103.shared stop:nil]; }];
+                       usingBlock:^(__unused NSNotification *note) { [DyyinLikeCoordinator.shared stop:nil]; }];
         [center addObserverForName:DyyinPreferencesChangedNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
             NSString *key = note.userInfo[@"key"];
             if ([key isEqual:@"liveLike.hideEffects"]) { DyyinLikeRefreshEffects(); return; }
             if (!key.length || [key hasPrefix:@"liveLike."] || [key hasPrefix:@"liveTools."]) {
-                [DyyinLikeCoordinatorV103.shared stop:nil];
+                [DyyinLikeCoordinator.shared stop:nil];
                 DyyinLikeRefreshEffects();
             }
         }];

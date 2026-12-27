@@ -49,7 +49,7 @@ NSString *DyyinLiveElapsedText(double start) {
     NSString *digits = DyyinLiveElapsedDigits(start);
     return digits.length ? [@"开播 " stringByAppendingString:digits] : nil;
 }
-@implementation DyyinLiveCapsuleV103
+@implementation DyyinLiveCapsule
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         _appearanceScale=1;

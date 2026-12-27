@@ -2,7 +2,7 @@
 #import "DyyinLiveIdentityScope.h"
 static NSString * const DyyinIdentityRequestContextKey = @"dyyin.liveIdentity.requestContext";
 static const NSTimeInterval DyyinIdentityCardSelectionLifetime = 30.0;
-@implementation DyyinLiveIdentityScopeV103
+@implementation DyyinLiveIdentityScope
 - (id)retainPlaybackRoomID:(NSString *)roomID guest:(BOOL)guest {
     if (!roomID.length) return nil;
     @synchronized (self) {

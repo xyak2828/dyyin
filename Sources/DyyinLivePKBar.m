@@ -9,10 +9,10 @@
 #import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 
-@interface DyyinPKNodesV103 : NSObject
+@interface DyyinPKNodes : NSObject
 @property(nonatomic,weak) UIView *bar, *mine, *other, *left, *right;
 @end
-@implementation DyyinPKNodesV103
+@implementation DyyinPKNodes
 @end
 
 static BOOL PKVisible(UIView *view, UIView *host) {
@@ -36,7 +36,7 @@ static BOOL PKMatches(UIView *label,BOOL right,UIView *bar) {
     return label && !label.hidden && [label isDescendantOfView:bar] && PKSideLabel(label.accessibilityLabel,right);
 }
 
-static NSMapTable<UIViewController *,DyyinLivePKBarV103 *> *PKSessions;
+static NSMapTable<UIViewController *,DyyinLivePKBar *> *PKSessions;
 static id PKRoomModelWalk(id object,NSString *room,NSUInteger depth,NSHashTable *seen,NSUInteger *budget) {
     if (!object || depth>5 || !*budget || [seen containsObject:object]) return nil;
     (*budget)--; [seen addObject:object];
@@ -87,7 +87,7 @@ static double PKBoundary(CGRect bounds, CGRect l, CGRect r) {
     return DyyinPKSeam(CGRectGetWidth(bounds),CGRectGetMinX(l)-x,CGRectGetMaxX(l)-x,CGRectGetMinX(r)-x,CGRectGetMaxX(r)-x)+x;
 }
 
-static BOOL PKTrack(DyyinPKNodesV103 *nodes, UIView *track, Class lynx, unsigned depth) {
+static BOOL PKTrack(DyyinPKNodes *nodes, UIView *track, Class lynx, unsigned depth) {
     if (depth>5 || track.subviews.count>32) return NO;
     UIView *bar=nodes.bar, *left=nil, *right=nil;
     CGRect bounds=bar.bounds, frame=[track convertRect:track.bounds toView:bar];
@@ -111,17 +111,17 @@ static BOOL PKTrack(DyyinPKNodesV103 *nodes, UIView *track, Class lynx, unsigned
     }
     return NO;
 }
-static DyyinPKNodesV103 *PKPair(UIView *mine,UIView *other,UIView *card,Class lynx) {
+static DyyinPKNodes *PKPair(UIView *mine,UIView *other,UIView *card,Class lynx) {
     UIView *bar=mine.superview;
     while (bar && bar!=card && ![other isDescendantOfView:bar]) bar=bar.superview;
     if (!bar || bar==card || bar==other || ![bar isKindOfClass:lynx] || bar.bounds.size.height<10 ||
         bar.bounds.size.height>44 || bar.bounds.size.width<bar.bounds.size.height*5) return nil;
     CGRect l=[mine convertRect:mine.bounds toView:bar], r=[other convertRect:other.bounds toView:bar];
     if (CGRectGetMinX(l)>=CGRectGetMidX(bar.bounds) || CGRectGetMaxX(r)<=CGRectGetMidX(bar.bounds)) return nil;
-    DyyinPKNodesV103 *nodes=[DyyinPKNodesV103 new]; nodes.mine=mine; nodes.other=other; nodes.bar=bar;
+    DyyinPKNodes *nodes=[DyyinPKNodes new]; nodes.mine=mine; nodes.other=other; nodes.bar=bar;
     return PKTrack(nodes,bar,lynx,0) ? nodes : nil;
 }
-static DyyinPKNodesV103 *PKFindInCard(UIView *v,UIView *host,Class lynx,NSUInteger *budget,NSMutableDictionary *trace) {
+static DyyinPKNodes *PKFindInCard(UIView *v,UIView *host,Class lynx,NSUInteger *budget,NSMutableDictionary *trace) {
     NSMutableArray<UIView *> *parts=[NSMutableArray arrayWithObject:v], *a=[NSMutableArray new], *b=[NSMutableArray new];
     NSUInteger limit=400;
     while (parts.count && *budget && limit) {
@@ -136,14 +136,14 @@ static DyyinPKNodesV103 *PKFindInCard(UIView *v,UIView *host,Class lynx,NSUInteg
     }
     if (a.count && b.count) trace[@"labelPairFound"]=@YES;
     for (UIView *mine in a) for (UIView *other in b) {
-        DyyinPKNodesV103 *nodes=PKPair(mine,other,v.superview,lynx);
+        DyyinPKNodes *nodes=PKPair(mine,other,v.superview,lynx);
         if (nodes && PKVisible(nodes.bar,host)) { trace[@"colourTrackFound"]=@YES; return nodes; }
     }
 
     if (a.count+b.count==1 && ([(a.firstObject ?: b.firstObject).accessibilityLabel containsString:@"落后"] ||
                                [(a.firstObject ?: b.firstObject).accessibilityLabel containsString:@"领先"])) {
         UIView *label=a.firstObject ?: b.firstObject;
-        DyyinPKNodesV103 *best=nil;
+        DyyinPKNodes *best=nil;
         for (UIView *bar=label.superview; bar && bar!=v.superview; bar=bar.superview) {
             if (best && (fabs(bar.bounds.size.width-best.bar.bounds.size.width)>2 || fabs(bar.bounds.size.height-best.bar.bounds.size.height)>2)) break;
             if (![bar isKindOfClass:lynx] || bar.bounds.size.height<10 || bar.bounds.size.height>44 ||
@@ -151,14 +151,14 @@ static DyyinPKNodesV103 *PKFindInCard(UIView *v,UIView *host,Class lynx,NSUInteg
             CGRect f=[label convertRect:label.bounds toView:bar];
             CGFloat inset=a.count ? CGRectGetMinX(f)-CGRectGetMinX(bar.bounds) : CGRectGetMaxX(bar.bounds)-CGRectGetMaxX(f);
             if (inset < -2 || inset>bar.bounds.size.width*.15 || !PKVisible(bar,host)) continue;
-            DyyinPKNodesV103 *nodes=[DyyinPKNodesV103 new]; nodes.mine=a.firstObject; nodes.other=b.firstObject; nodes.bar=bar;
+            DyyinPKNodes *nodes=[DyyinPKNodes new]; nodes.mine=a.firstObject; nodes.other=b.firstObject; nodes.bar=bar;
             if (PKTrack(nodes,bar,lynx,0)) { best=nodes; trace[@"colourTrackFound"]=@YES; }
         }
         return best;
     }
     return nil;
 }
-static DyyinPKNodesV103 *PKFind(UIView *host,NSMutableDictionary *trace) {
+static DyyinPKNodes *PKFind(UIView *host,NSMutableDictionary *trace) {
     if (!host.window) return nil;
     Class card=NSClassFromString(@"AnnieLiveBizAnnieXCardView"), root=NSClassFromString(@"LynxView"), lynx=NSClassFromString(@"UILynxView");
     if (!lynx) return nil;
@@ -172,7 +172,7 @@ static DyyinPKNodesV103 *PKFind(UIView *host,NSMutableDictionary *trace) {
         }
         if (!PKVisible(v,host)) continue;
         trace[@"lynxRootsVisited"]=@([trace[@"lynxRootsVisited"] unsignedIntegerValue]+1);
-        DyyinPKNodesV103 *nodes=PKFindInCard(v,host,lynx,&budget,trace);
+        DyyinPKNodes *nodes=PKFindInCard(v,host,lynx,&budget,trace);
         if (nodes) return nodes;
     }
     return nil;
@@ -182,7 +182,7 @@ static BOOL PKLayerInBar(CALayer *layer,CALayer *bar) {
     for (CALayer *p=layer;p;p=p.superlayer) if (p==bar) return YES;
     return NO;
 }
-static double PKSeamNow(DyyinPKNodesV103 *nodes) {
+static double PKSeamNow(DyyinPKNodes *nodes) {
     UIView *bar=nodes.bar, *l=nodes.left, *r=nodes.right;
     if (!l || !r || l.hidden || r.hidden || l.alpha<.02 || r.alpha<.02 || l.superview!=r.superview ||
         ![l isDescendantOfView:bar]) return NAN;
@@ -208,14 +208,14 @@ static UIView *PKLeaf(UIView *label,UIView *bar,BOOL right,UIView *replaced) {
     }
     return best;
 }
-@interface DyyinPKNumberV103 : UILabel
+@interface DyyinPKNumber : UILabel
 @property(nonatomic,weak) UIView *replaced;
 @property(nonatomic) CGFloat measured;
 - (void)restore;
 - (void)display:(NSString *)digits;
 - (CGFloat)place:(UIView *)label bar:(UIView *)bar right:(BOOL)right;
 @end
-@implementation DyyinPKNumberV103
+@implementation DyyinPKNumber
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         self.userInteractionEnabled=NO; self.isAccessibilityElement=NO; self.adjustsFontSizeToFitWidth=YES;
@@ -248,20 +248,20 @@ static UIView *PKLeaf(UIView *label,UIView *bar,BOOL right,UIView *replaced) {
 }
 @end
 
-@interface DyyinPKOverlayV103 : UIView
-@property(nonatomic,strong) DyyinPKNodesV103 *nodes;
-@property(nonatomic,strong) DyyinPKNumberV103 *mine, *other, *gap;
+@interface DyyinPKOverlay : UIView
+@property(nonatomic,strong) DyyinPKNodes *nodes;
+@property(nonatomic,strong) DyyinPKNumber *mine, *other, *gap;
 @property(nonatomic) CGFloat leading, trailing, scale;
 - (void)style;
 - (void)update:(NSDictionary *)scores;
 - (void)tick:(CADisplayLink *)link;
 - (void)detach;
 @end
-@implementation DyyinPKOverlayV103
+@implementation DyyinPKOverlay
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self=[super initWithFrame:frame])) {
         self.userInteractionEnabled=NO; self.accessibilityElementsHidden=YES;
-        self.mine=[DyyinPKNumberV103 new]; self.other=[DyyinPKNumberV103 new]; self.gap=[DyyinPKNumberV103 new];
+        self.mine=[DyyinPKNumber new]; self.other=[DyyinPKNumber new]; self.gap=[DyyinPKNumber new];
         self.gap.clipsToBounds=YES;
         [self addSubview:self.mine]; [self addSubview:self.other]; [self addSubview:self.gap];
         [self style];
@@ -309,12 +309,12 @@ static UIView *PKLeaf(UIView *label,UIView *bar,BOOL right,UIView *replaced) {
 }
 @end
 
-@interface DyyinLivePKBarV103 ()
+@interface DyyinLivePKBar ()
 @property(nonatomic,weak) UIViewController *host;
 @property(nonatomic,copy) NSString *room, *anchor;
-@property(nonatomic,strong) DyyinLAPushV103 *push;
-@property(nonatomic,strong) DyyinPKNodesV103 *nodes;
-@property(nonatomic,strong) DyyinPKOverlayV103 *overlay;
+@property(nonatomic,strong) DyyinLAPush *push;
+@property(nonatomic,strong) DyyinPKNodes *nodes;
+@property(nonatomic,strong) DyyinPKOverlay *overlay;
 @property(nonatomic,strong) CADisplayLink *link;
 @property(nonatomic,copy) NSDictionary *scores;
 @property(nonatomic,copy) NSDictionary *search;
@@ -331,27 +331,27 @@ BOOL DyyinSeatIsSplitTrack(UIView *view, UIView *root) {
         rect.size.width<rect.size.height*5 || !PKVisible(view,root)) return NO;
     Class lynx=NSClassFromString(@"UILynxView");
     if (![view isKindOfClass:lynx]) return NO;
-    DyyinPKNodesV103 *nodes=[DyyinPKNodesV103 new]; nodes.bar=view;
+    DyyinPKNodes *nodes=[DyyinPKNodes new]; nodes.bar=view;
     return PKTrack(nodes,view,lynx,0);
 }
 UIView *DyyinSeatPKTrack(UIViewController *host, NSString *room) {
-    DyyinLivePKBarV103 *session=[PKSessions objectForKey:host];
+    DyyinLivePKBar *session=[PKSessions objectForKey:host];
     UIView *root=host.viewIfLoaded;
     if ([session.room isEqual:room] && PKVisible(session.nodes.bar,root)) return session.nodes.bar;
     return PKFind(root,nil).bar;
 }
 NSDictionary *DyyinLivePKBarDiagnosticSnapshot(NSString *room) {
     if (!NSThread.isMainThread || !room.length) return nil;
-    for (DyyinLivePKBarV103 *session in PKSessions.objectEnumerator) if ([session.room isEqual:room]) return [session diagnosticSnapshot];
+    for (DyyinLivePKBar *session in PKSessions.objectEnumerator) if ([session.room isEqual:room]) return [session diagnosticSnapshot];
     return nil;
 }
 NSDictionary *DyyinLivePKRoomHint(UIViewController *host, NSString *room, NSDictionary *row) {
     if (!NSThread.isMainThread || !host || !room.length || ![row[@"room"] isEqual:room] ||
         (row[@"live"] && ![row[@"live"] boolValue])) return nil;
     NSTimeInterval now=NSDate.date.timeIntervalSince1970;
-    DyyinLivePKBarV103 *session=[PKSessions objectForKey:host];
+    DyyinLivePKBar *session=[PKSessions objectForKey:host];
     if (![session.room isEqual:room]) session=nil;
-    DyyinLAPushV103 *push=session.push;
+    DyyinLAPush *push=session.push;
 
     if (push.pkActive && push.pkUpdated && push.pkUpdated.timeIntervalSinceNow>=-15)
         return @{@"pkActive":push.pkActive,@"pkChecked":@(push.pkUpdated.timeIntervalSince1970)};
@@ -366,7 +366,7 @@ NSDictionary *DyyinLivePKRoomHint(UIViewController *host, NSString *room, NSDict
     }
     return nil;
 }
-@implementation DyyinLivePKBarV103
+@implementation DyyinLivePKBar
 - (instancetype)initWithHost:(UIViewController *)host room:(NSString *)room anchor:(NSString *)anchor {
     if ((self=[super init])) {
         self.host=host; self.room=room; self.anchor=anchor;
@@ -394,7 +394,7 @@ NSDictionary *DyyinLivePKRoomHint(UIViewController *host, NSString *room, NSDict
     [self.overlay detach]; self.overlay=nil; self.scores=nil; self.lastSeats=nil; self.lastTeams=nil;
 }
 - (NSDictionary *)diagnosticSnapshot {
-    DyyinLAPushV103 *push=self.push;
+    DyyinLAPush *push=self.push;
     NSMutableDictionary *state=[NSMutableDictionary dictionaryWithDictionary:self.nativeSignals ?: @{@"roomModelFound":@NO,@"nativePKState":@"unknown"}];
     [state addEntriesFromDictionary:self.search ?: @{}];
     NSNumber *active=push.pkActive;
@@ -442,12 +442,12 @@ NSDictionary *DyyinLivePKRoomHint(UIViewController *host, NSString *room, NSDict
     if (PKMatches(self.nodes.mine,NO,bar) && PKMatches(self.nodes.other,YES,bar)) return YES;
 
     NSUInteger budget=96;
-    DyyinPKNodesV103 *next=PKFindInCard(bar,self.host.viewIfLoaded,NSClassFromString(@"UILynxView"),&budget,nil);
+    DyyinPKNodes *next=PKFindInCard(bar,self.host.viewIfLoaded,NSClassFromString(@"UILynxView"),&budget,nil);
     if (next.bar!=bar) return NO;
     self.nodes=next; self.overlay.nodes=next; return YES;
 }
 - (void)render {
-    DyyinLAPushV103 *push=self.push;
+    DyyinLAPush *push=self.push;
     if (!push) { self.phase=@"transport_not_started"; return; }
     BOOL live=push.receiving && !push.battleFinished && !push.battleSettled && push.updated && push.updated.timeIntervalSinceNow>=-30;
     if (live && push.pkActive && !push.pkActive.boolValue && push.pkUpdated && [push.pkUpdated compare:push.updated]!=NSOrderedAscending) live=NO;
@@ -466,7 +466,7 @@ NSDictionary *DyyinLivePKRoomHint(UIViewController *host, NSString *room, NSDict
     }
     self.scores=scores; self.lastSeats=seats; self.lastTeams=teams;
     if (!self.overlay) {
-        DyyinPKOverlayV103 *overlay=[[DyyinPKOverlayV103 alloc] initWithFrame:self.nodes.bar.bounds]; overlay.nodes=self.nodes;
+        DyyinPKOverlay *overlay=[[DyyinPKOverlay alloc] initWithFrame:self.nodes.bar.bounds]; overlay.nodes=self.nodes;
         [self.nodes.bar addSubview:overlay]; self.overlay=overlay;
         self.link=[CADisplayLink displayLinkWithTarget:overlay selector:@selector(tick:)];
         [self.link addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
@@ -503,9 +503,9 @@ NSDictionary *DyyinLivePKRoomHint(UIViewController *host, NSString *room, NSDict
 
     if (!self.nodes && !nativeActive && !self.push) { self.phase=@"no_native_pk_or_score_bar"; return; }
     if (!self.push) {
-        self.push=[DyyinLAPushV103 new]; __weak typeof(self) weak=self;
+        self.push=[DyyinLAPush new]; __weak typeof(self) weak=self;
         self.push.changed=^{
-            DyyinLivePKBarV103 *bar=weak;
+            DyyinLivePKBar *bar=weak;
             if (bar.nodes && ![bar bound]) { [bar clearDisplay]; bar.nodes=nil; }
             [bar render];
         };

@@ -116,18 +116,18 @@ static BOOL DyyinRouteCanRetire(UIViewController *owner) {
         DyyinRouteCanCall(process,@"prepareForClose:reuseFlag:","v","QB") && DyyinRouteCanCall(process,@"closed","Bc","");
 }
 static NSError *DyyinRouteError(NSInteger code) {
-    return [NSError errorWithDomain:@"DyyinLiveRoomRouteV103" code:code userInfo:nil];
+    return [NSError errorWithDomain:@"DyyinLiveRoomRoute" code:code userInfo:nil];
 }
 
-@interface DyyinRoomRetirementV103 : NSObject
+@interface DyyinRoomRetirement : NSObject
 @property(nonatomic,weak) id process;
-@property(nonatomic,strong) DyyinLiveRoomPlayerProbeV103 *player;
+@property(nonatomic,strong) DyyinLiveRoomPlayerProbe *player;
 @property(nonatomic) BOOL requested;
 @property(nonatomic,readonly) BOOL complete;
 @end
-@implementation DyyinRoomRetirementV103
+@implementation DyyinRoomRetirement
 - (BOOL)complete {
-    id process=self.process; DyyinLiveRoomPlayerProbeV103 *player=self.player;
+    id process=self.process; DyyinLiveRoomPlayerProbe *player=self.player;
     return self.requested && (!process || [DyyinLiveRoomValue(process,@"closed") boolValue]) &&
         (!player || player.stopped);
 }
@@ -156,17 +156,17 @@ static NSDictionary *DyyinRouteCloseOptions(id process) {
 static NSArray *DyyinRouteRetire(UIViewController *owner,UIViewController *member) {
     NSArray *audiences=DyyinRouteAudiences(owner,member);
     id process=nil,aisle=nil,entryContext=nil;
-    DyyinRoomRetirementV103 *probe=nil;
+    DyyinRoomRetirement *probe=nil;
     NSMutableArray *retired=[NSMutableArray array];
     for (UIViewController *audience in audiences) {
         if (!DyyinRouteCanRetire(audience)) {
              return nil;
         }
         process=DyyinRouteObject(audience,@"exitProcess");
-        probe=[DyyinRoomRetirementV103 new]; probe.process=process;
+        probe=[DyyinRoomRetirement new]; probe.process=process;
 
         NSString *sourceRoom=DyyinRouteVisibleRoom(audience) ?: DyyinLiveContextRoomID(audience);
-        probe.player=[DyyinLiveRoomPlayerProbeV103 captureForRetirementFromOwner:audience room:sourceRoom];
+        probe.player=[DyyinLiveRoomPlayerProbe captureForRetirementFromOwner:audience room:sourceRoom];
         if (!probe.player) return nil;
         [retired addObject:probe];
     }
@@ -206,10 +206,10 @@ static NSArray *DyyinRouteRetire(UIViewController *owner,UIViewController *membe
     return retired;
 }
 
-@class DyyinRoomHistoryV103;
-@interface DyyinLiveRoomRouteV103 ()
+@class DyyinRoomHistory;
+@interface DyyinLiveRoomRoute ()
 @property(nonatomic,strong) id aisle,result;
-@property(nonatomic,weak) DyyinRoomHistoryV103 *history;
+@property(nonatomic,weak) DyyinRoomHistory *history;
 @property(nonatomic,copy) NSDictionary *target;
 @property(nonatomic,strong) NSError *failure;
 @property(nonatomic) BOOL stopped,didArrive,userClosed,sourceExited,started;
@@ -218,44 +218,44 @@ static NSArray *DyyinRouteRetire(UIViewController *owner,UIViewController *membe
 - (void)check;
 - (void)fail:(NSError *)error;
 @end
-@interface DyyinRoomHistoryV103 : DyyinLiveRoomHistoryViewV103
+@interface DyyinRoomHistory : DyyinLiveRoomHistoryView
 @property(nonatomic,weak) UINavigationController *navigation;
 @property(nonatomic,weak) UIWindow *window;
 @property(nonatomic,weak) UIViewController *currentOwner,*currentMember;
 @property(nonatomic,copy) NSString *account;
 @property(nonatomic) NSUInteger credentialRevision;
 @property(nonatomic,strong) NSMutableArray<NSDictionary *> *rooms;
-@property(nonatomic,strong) NSArray<DyyinRoomRetirementV103 *> *retired;
+@property(nonatomic,strong) NSArray<DyyinRoomRetirement *> *retired;
 @property(nonatomic,copy) NSDictionary *currentTarget,*retryTarget;
-@property(nonatomic,strong) DyyinLiveRoomRouteV103 *pending;
+@property(nonatomic,strong) DyyinLiveRoomRoute *pending;
 @property(nonatomic) BOOL changing,invalidated;
 @property(nonatomic,readonly) BOOL valid;
-- (DyyinLiveRoomRouteV103 *)prepareTarget:(NSDictionary *)target;
+- (DyyinLiveRoomRoute *)prepareTarget:(NSDictionary *)target;
 - (BOOL)closeOwner:(UIViewController *)owner;
 - (void)returnPrevious;
 - (void)removeLiveMember;
 @end
-static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
+static DyyinRoomHistory *DyyinRouteHistory(UIViewController *owner) {
     if (!owner) return nil;
     id aisle=DyyinRouteObject(owner,@"roomAisle");
     id link=aisle ? objc_getAssociatedObject(aisle,&DyyinRoomReturnKey) : nil;
-    if ([link isKindOfClass:DyyinRoomHistoryV103.class]) return link;
-    DyyinRoomHistoryV103 *attached=objc_getAssociatedObject(owner,&DyyinRoomReturnKey);
-    if ([attached isKindOfClass:DyyinRoomHistoryV103.class] && (attached.changing || attached.currentOwner==owner ||
+    if ([link isKindOfClass:DyyinRoomHistory.class]) return link;
+    DyyinRoomHistory *attached=objc_getAssociatedObject(owner,&DyyinRoomReturnKey);
+    if ([attached isKindOfClass:DyyinRoomHistory.class] && (attached.changing || attached.currentOwner==owner ||
         [owner.navigationController.viewControllers containsObject:attached])) return attached;
     for (UIViewController *controller in owner.navigationController.viewControllers)
-        if ([controller isKindOfClass:DyyinRoomHistoryV103.class]) return (id)controller;
+        if ([controller isKindOfClass:DyyinRoomHistory.class]) return (id)controller;
     return nil;
 }
-@implementation DyyinRoomHistoryV103
+@implementation DyyinRoomHistory
 - (instancetype)init {
     if ((self=[super init])) {
         self.hidesBottomBarWhenPushed=YES;
         _rooms=[NSMutableArray array]; _account=DyyinCurrentAccountID() ?: @""; _credentialRevision=DyyinLACredentialRevision();
         __weak typeof(self) weak=self;
-        self.retryAction=^{ DyyinRoomHistoryV103 *history=weak; if (history.valid && !history.pending && history.retryTarget) {
+        self.retryAction=^{ DyyinRoomHistory *history=weak; if (history.valid && !history.pending && history.retryTarget) {
 
-            DyyinLiveRoomRouteV103 *route=[history prepareTarget:history.retryTarget];
+            DyyinLiveRoomRoute *route=[history prepareTarget:history.retryTarget];
             if (route) [route check]; else [history showStatus:@"暂时无法准备直播间，请重试或返回上一房间" loading:NO canRetry:YES];
         } };
         self.backAction=^{ [weak returnPrevious]; };
@@ -277,9 +277,9 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
     if (index!=NSNotFound) [nav setViewControllers:[nav.viewControllers subarrayWithRange:NSMakeRange(0,index+1)] animated:NO];
     self.currentOwner=nil; self.currentMember=nil;
 }
-- (DyyinLiveRoomRouteV103 *)prepareTarget:(NSDictionary *)target {
+- (DyyinLiveRoomRoute *)prepareTarget:(NSDictionary *)target {
     if (self.pending || !DyyinRouteTarget(target)) return nil;
-    DyyinLiveRoomRouteV103 *route=[DyyinLiveRoomRouteV103 new]; route.history=self; route.target=DyyinRouteTarget(target);
+    DyyinLiveRoomRoute *route=[DyyinLiveRoomRoute new]; route.history=self; route.target=DyyinRouteTarget(target);
     route.sourceExited=YES; route.deadline=NSProcessInfo.processInfo.systemUptime+12; route.visibleSince=-1;
     @try {
         route.aisle=[NSClassFromString(@"IESLiveEnterRoomAisle") new];
@@ -302,7 +302,7 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
     UINavigationController *nav=self.navigation; UIViewController *member=DyyinRouteStackMember(owner,nav);
     if (!member || member==self || nav.topViewController!=member || ![nav.viewControllers containsObject:self]) return NO;
     self.changing=YES;
-    DyyinLiveRoomRouteV103 *route=self.pending;
+    DyyinLiveRoomRoute *route=self.pending;
     route.userClosed=YES; [route cancel];
     [self captureTransitionFromView:owner.viewIfLoaded];
     self.retired=DyyinRouteRetire(owner,member);
@@ -313,7 +313,7 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
 - (void)returnPrevious {
     if (self.changing) return;
     if (self.currentOwner && self.navigation.topViewController!=self) { [self closeOwner:self.currentOwner]; return; }
-    DyyinLiveRoomRouteV103 *route=self.pending; route.userClosed=YES; [route cancel];
+    DyyinLiveRoomRoute *route=self.pending; route.userClosed=YES; [route cancel];
     if (!self.valid || !self.rooms.count) {
         [self finishTransitionAnimated:NO];
         [self.rooms removeAllObjects]; self.retryTarget=nil;
@@ -323,7 +323,7 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
         return;
     }
     NSDictionary *target=self.rooms.lastObject; [self.rooms removeLastObject];
-    DyyinLiveRoomRouteV103 *next=[self prepareTarget:target];
+    DyyinLiveRoomRoute *next=[self prepareTarget:target];
     if (next) [next check]; else {
         self.retryTarget=target;
         [self showStatus:@"暂时无法重新进入直播间，可重试或返回上一房间" loading:NO canRetry:YES];
@@ -342,11 +342,11 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
 }
 @end
 
-@implementation DyyinLiveRoomRouteV103
+@implementation DyyinLiveRoomRoute
 + (NSString *)startIssueFrom:(UIViewController *)source {
     UINavigationController *navigation=source.navigationController;
     UIViewController *member=DyyinRouteStackMember(source,navigation);
-    DyyinRoomHistoryV103 *history=DyyinRouteHistory(source);
+    DyyinRoomHistory *history=DyyinRouteHistory(source);
     if (!NSThread.isMainThread || !member || navigation.topViewController!=member || !source.viewIfLoaded.window ||
         source.isBeingDismissed || source.isMovingFromParentViewController) return @"当前直播界面正在切换，请稍后重试";
     if (history && (!history.valid || history.pending || history.changing)) return @"上一次直播间切换尚未结束，请稍后重试";
@@ -370,11 +370,11 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
     NSDictionary *destination=DyyinRouteTarget(target),*origin=DyyinRouteTarget(DyyinRouteMetadata(source));
     if (!destination || !origin || [origin[@"room"] isEqual:destination[@"room"]] || ![self canStartFrom:source]) return nil;
     UINavigationController *nav=source.navigationController; UIViewController *member=DyyinRouteStackMember(source,nav);
-    DyyinRoomHistoryV103 *history=DyyinRouteHistory(source);
+    DyyinRoomHistory *history=DyyinRouteHistory(source);
     BOOL initial=!history;
-    if (!history) { history=[DyyinRoomHistoryV103 new]; history.navigation=nav; history.window=source.viewIfLoaded.window; }
+    if (!history) { history=[DyyinRoomHistory new]; history.navigation=nav; history.window=source.viewIfLoaded.window; }
     NSDictionary *previousRetry=history.retryTarget;
-    DyyinLiveRoomRouteV103 *route=[history prepareTarget:destination]; if (!route) return nil;
+    DyyinLiveRoomRoute *route=[history prepareTarget:destination]; if (!route) return nil;
     route.sourceExited=NO; history.changing=YES;
     [history captureTransitionFromView:source.viewIfLoaded];
     id previousLink=objc_getAssociatedObject(source,&DyyinRoomReturnKey);
@@ -405,7 +405,7 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
 - (BOOL)arrived {
     if (self.didArrive) return YES;
     if (!NSThread.isMainThread || !self.aisle || !self.started) return NO;
-    DyyinRoomHistoryV103 *history=self.history; UINavigationController *nav=history.navigation;
+    DyyinRoomHistory *history=self.history; UINavigationController *nav=history.navigation;
     UIViewController *member=nav.topViewController;
     NSUInteger index=[nav.viewControllers indexOfObjectIdenticalTo:history];
     if (!member || member==history || index==NSNotFound || index+1>=nav.viewControllers.count || !member.viewIfLoaded.window) return NO;
@@ -420,7 +420,7 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
         if (!owns || (DyyinRouteCanCall(destination,@"hasReleaseAudience","Bc","") && [DyyinLiveRoomValue(destination,@"hasReleaseAudience") boolValue]) ||
             ![self.target[@"room"] isEqual:DyyinRouteVisibleRoom(destination)]) return NO;
 
-        NSNumber *rendered=[DyyinLiveRoomPlayerProbeV103 captureFromOwner:destination room:self.target[@"room"]].rendered;
+        NSNumber *rendered=[DyyinLiveRoomPlayerProbe captureFromOwner:destination room:self.target[@"room"]].rendered;
         id model=DyyinRouteUnwrapModel(DyyinRouteObject(DyyinRouteObject(destination,@"roomGuarder"),@"roomModel"),self.target[@"room"]) ?:
             DyyinRouteUnwrapModel(DyyinRouteObject(destination,@"roomModel"),self.target[@"room"]);
         BOOL audioRoom=[DyyinLiveRoomValue(model,@"liveTypeAudio") boolValue];
@@ -444,13 +444,13 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
 }
 - (void)check {
     if (self.stopped || self.finished) return;
-    DyyinRoomHistoryV103 *history=self.history;
+    DyyinRoomHistory *history=self.history;
     if (!history.valid || UIApplication.sharedApplication.applicationState!=UIApplicationStateActive) { [self cancel]; return; }
     if (self.arrived) return;
     if (self.error) { [self fail:self.error]; return; }
     if (NSProcessInfo.processInfo.systemUptime>=self.deadline) { [self fail:DyyinRouteError(2)]; return; }
     if (!self.started && !history.retired) { [self fail:DyyinRouteError(3)]; return; }
-    BOOL stopped=YES; for (DyyinRoomRetirementV103 *probe in history.retired) if (!probe.complete) stopped=NO;
+    BOOL stopped=YES; for (DyyinRoomRetirement *probe in history.retired) if (!probe.complete) stopped=NO;
     if (!self.started && stopped && history.navigation.topViewController==history && history.viewIfLoaded.window && !history.navigation.transitionCoordinator) {
         self.started=YES;
         @try {
@@ -474,7 +474,7 @@ static DyyinRoomHistoryV103 *DyyinRouteHistory(UIViewController *owner) {
 - (void)cancel {
     if (self.stopped) return;
     if ([self arrived]) { self.stopped=YES; self.aisle=nil; self.result=nil; return; }
-    self.stopped=YES; DyyinRoomHistoryV103 *history=self.history;
+    self.stopped=YES; DyyinRoomHistory *history=self.history;
 
     @try {
         id context=DyyinRouteObject(self.aisle,@"roomContext");
@@ -526,7 +526,7 @@ static BOOL DyyinRouteMemberSelectsOwner(UIViewController *member,UIViewControll
 BOOL DyyinLiveRoomRouteCanLeaveCurrentRoom(UIViewController *owner) {
     if (!NSThread.isMainThread || !owner.viewIfLoaded.window || owner.isBeingDismissed ||
         owner.isMovingFromParentViewController || owner.presentedViewController || owner.transitionCoordinator) return NO;
-    DyyinRoomHistoryV103 *history=DyyinRouteHistory(owner);
+    DyyinRoomHistory *history=DyyinRouteHistory(owner);
     if (history && (history.changing || history.pending || history.currentOwner!=owner)) return NO;
     UIViewController *member=DyyinRouteDismissableMember(owner);
     if (!member || !DyyinRouteMemberSelectsOwner(member,owner)) return NO;
@@ -548,7 +548,7 @@ static BOOL DyyinRouteDismissRetired(UIViewController *owner,UIViewController *m
 }
 BOOL DyyinLiveRoomRouteCloseCurrentRoom(UIViewController *owner) {
     if (!DyyinLiveRoomRouteCanLeaveCurrentRoom(owner)) return NO;
-    DyyinRoomHistoryV103 *history=DyyinRouteHistory(owner);
+    DyyinRoomHistory *history=DyyinRouteHistory(owner);
     if (history) {
         NSArray *previous=[history.rooms copy];
         [history.rooms removeAllObjects];
@@ -575,7 +575,7 @@ BOOL DyyinLiveRoomRouteDismissCancelledEntry(UIViewController *owner,id aisle) {
 
 BOOL DyyinLiveRoomRouteHandleClose(UIViewController *owner) {
     if (!NSThread.isMainThread) return NO;
-    DyyinRoomHistoryV103 *history=DyyinRouteHistory(owner);
+    DyyinRoomHistory *history=DyyinRouteHistory(owner);
     if (!history) return NO;
     if ([history closeOwner:owner]) return YES;
 
@@ -587,7 +587,7 @@ BOOL DyyinLiveRoomRouteHandleClose(UIViewController *owner) {
 }
 void DyyinLiveRoomRouteOwnerWillDisappear(UIViewController *owner) {
     if (!NSThread.isMainThread) return;
-    DyyinRoomHistoryV103 *history=DyyinRouteHistory(owner);
+    DyyinRoomHistory *history=DyyinRouteHistory(owner);
     if (!history || history.changing || history.pending || history.currentOwner!=owner) return;
     UIViewController *member=history.currentMember;
     if (owner.isMovingFromParentViewController || member.isMovingFromParentViewController)
@@ -595,7 +595,7 @@ void DyyinLiveRoomRouteOwnerWillDisappear(UIViewController *owner) {
 }
 void DyyinLiveRoomRouteOwnerDidDisappear(UIViewController *owner) {
     if (!NSThread.isMainThread) return;
-    DyyinRoomHistoryV103 *history=DyyinRouteHistory(owner);
+    DyyinRoomHistory *history=DyyinRouteHistory(owner);
     if (!history || history.changing || !history.currentOwner || history.currentOwner!=owner) return;
     if (![history.navigation.viewControllers containsObject:history.currentMember]) {
         [history showPreparedReturnTransition];
@@ -608,8 +608,8 @@ void DyyinLiveRoomRouteOwnerDidDisappear(UIViewController *owner) {
 void DyyinLiveRoomRouteOwnerDidAppear(UIViewController *owner) {
     if (!NSThread.isMainThread || !owner) return;
     id aisle=DyyinRouteObject(owner,@"roomAisle");
-    DyyinRoomHistoryV103 *history=aisle ? objc_getAssociatedObject(aisle,&DyyinRoomReturnKey) : nil;
-    if (![history isKindOfClass:DyyinRoomHistoryV103.class] || history.changing) return;
+    DyyinRoomHistory *history=aisle ? objc_getAssociatedObject(aisle,&DyyinRoomReturnKey) : nil;
+    if (![history isKindOfClass:DyyinRoomHistory.class] || history.changing) return;
     BOOL forbidden=[DyyinLiveRoomValue(DyyinRouteObject(aisle,@"roomContext"),@"forbidEnter") boolValue];
     if (!forbidden) {
         if (!history.pending && history.currentOwner==owner) [history finishTransitionAnimated:NO];

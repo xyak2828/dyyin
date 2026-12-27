@@ -3,9 +3,9 @@
 
 FOUNDATION_EXPORT BOOL DyyinPreviewVerificationFailure(id value);
 
-@protocol DyyinPreviewHostNodeV103 <NSObject>
-- (id<DyyinPreviewHostNodeV103>)dyyin_previewParent;
-- (id<DyyinPreviewHostNodeV103>)dyyin_previewContent;
+@protocol DyyinPreviewHostNode <NSObject>
+- (id<DyyinPreviewHostNode>)dyyin_previewParent;
+- (id<DyyinPreviewHostNode>)dyyin_previewContent;
 - (BOOL)dyyin_previewIsCard;
 - (BOOL)dyyin_previewIsCell;
 - (BOOL)dyyin_previewIsScroll;
@@ -13,23 +13,23 @@ FOUNDATION_EXPORT BOOL DyyinPreviewVerificationFailure(id value);
 - (id)dyyin_previewMount;
 - (void)dyyin_setPreviewMount:(id)mount;
 @end
-FOUNDATION_EXPORT id<DyyinPreviewHostNodeV103> DyyinPreviewCanonicalHost(id<DyyinPreviewHostNodeV103> node);
-FOUNDATION_EXPORT BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNodeV103> node, id<DyyinPreviewHostNodeV103> host);
+FOUNDATION_EXPORT id<DyyinPreviewHostNode> DyyinPreviewCanonicalHost(id<DyyinPreviewHostNode> node);
+FOUNDATION_EXPORT BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNode> node, id<DyyinPreviewHostNode> host);
 
-@protocol DyyinPreviewMountV103 <NSObject>
-- (id<DyyinPreviewHostNodeV103>)previewHost;
+@protocol DyyinPreviewMount <NSObject>
+- (id<DyyinPreviewHostNode>)previewHost;
 - (void)retirePreviewMount;
 @end
-@interface DyyinPreviewMountRegistryV103 : NSObject {
+@interface DyyinPreviewMountRegistry : NSObject {
     NSHashTable *_mounts;
 }
-- (id<DyyinPreviewMountV103>)mountForNode:(id<DyyinPreviewHostNodeV103>)node;
-- (void)attachMount:(id<DyyinPreviewMountV103>)mount;
-- (BOOL)ownsMount:(id<DyyinPreviewMountV103>)mount;
+- (id<DyyinPreviewMount>)mountForNode:(id<DyyinPreviewHostNode>)node;
+- (void)attachMount:(id<DyyinPreviewMount>)mount;
+- (BOOL)ownsMount:(id<DyyinPreviewMount>)mount;
 - (NSArray *)allMounts;
 @end
 
-@interface DyyinPreviewRoomSessionV103 : NSObject {
+@interface DyyinPreviewRoomSession : NSObject {
     NSString *_roomID;
     NSNumber *_viewerCount, *_lastModelCount;
     double _roomStart, _nextRequestAt;
