@@ -1,6 +1,5 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinFansUI.h"
-#import "DyyinCore.h"
 #import "DyyinAnchorClub.h"
 #import "DyyinFansLevelBadge.h"
 #import "DyyinRadarUI.h"
@@ -12,12 +11,12 @@
 #import "DyyinFansQuerySession.h"
 #import "DyyinLevelBadgeIcon.h"
 
-@interface DyyinFansQueryControllerV103 : UITableViewController
+@interface DyyinFansQueryController : UITableViewController
 @property(nonatomic,copy) NSDictionary *person,*anchor;
 @property(nonatomic,copy) NSString *account,*status;
-@property(nonatomic,strong) DyyinFansResultV103 *result;
-@property(nonatomic,strong) DyyinFansServiceV103 *service;
-@property(nonatomic,strong) DyyinFansQuerySessionV103 *session;
+@property(nonatomic,strong) DyyinFansResult *result;
+@property(nonatomic,strong) DyyinFansService *service;
+@property(nonatomic,strong) DyyinFansQuerySession *session;
 @property(nonatomic,strong) UITableViewDiffableDataSource<NSNumber *,NSString *> *rows;
 @property(nonatomic,copy) NSArray<NSDictionary *> *visibleRelations,*librarySnapshot;
 @property(nonatomic,strong) NSDictionary<NSString *,NSDictionary *> *relationByID;
@@ -26,7 +25,7 @@
 @property(nonatomic) NSUInteger generation,accountGeneration;
 @property(nonatomic,strong) UIBarButtonItem *refreshButton,*clubButton;
 @end
-@implementation DyyinFansQueryControllerV103
+@implementation DyyinFansQueryController
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title=@"星牌查询";
@@ -34,17 +33,17 @@
     self.clubButton=[[UIBarButtonItem alloc] initWithTitle:@"查粉丝团" style:UIBarButtonItemStylePlain target:self action:@selector(openAnchorClub)];
     self.refreshButton=[[UIBarButtonItem alloc] initWithTitle:@"继续" style:UIBarButtonItemStylePlain target:self action:@selector(refreshPressed)];
     self.navigationItem.rightBarButtonItems=@[self.refreshButton,self.clubButton];
-    self.accountGeneration=DyyinAccountScopeGeneration(); self.service=[DyyinFansServiceV103 new];
+    self.accountGeneration=DyyinAccountScopeGeneration(); self.service=[DyyinFansService new];
     self.tableView.rowHeight=UITableViewAutomaticDimension; self.tableView.estimatedRowHeight=94;
     self.tableView.sectionHeaderHeight=UITableViewAutomaticDimension; self.tableView.sectionFooterHeight=UITableViewAutomaticDimension;
     DyyinStyleController(self); self.tableView.backgroundColor=DyyinBackground(); self.tableView.separatorInset=UIEdgeInsetsMake(0,20,0,20);
-    [self.tableView registerClass:DyyinFansRowCellV103.class forCellReuseIdentifier:@"relation"];
+    [self.tableView registerClass:DyyinFansRowCell.class forCellReuseIdentifier:@"relation"];
     [self.tableView registerClass:UITableViewCell.class forCellReuseIdentifier:@"info"];
-    if (DyyinOSAtLeast(15)) self.tableView.sectionHeaderTopPadding=6;
+    if (@available(iOS 15.0,*)) self.tableView.sectionHeaderTopPadding=6;
     __weak typeof(self) weakSelf=self;
     self.rows=[[UITableViewDiffableDataSource alloc] initWithTableView:self.tableView cellProvider:^UITableViewCell *(UITableView *table,NSIndexPath *path,NSString *identity) {
         if ([identity hasPrefix:@"relation/"]) {
-            DyyinFansRowCellV103 *cell=[table dequeueReusableCellWithIdentifier:@"relation" forIndexPath:path];
+            DyyinFansRowCell *cell=[table dequeueReusableCellWithIdentifier:@"relation" forIndexPath:path];
             [cell configureRelation:weakSelf.relationByID[identity] ?: @{}]; return cell;
         }
         UITableViewCell *cell=[table dequeueReusableCellWithIdentifier:@"info" forIndexPath:path]; [weakSelf configureInfo:cell identity:identity]; return cell;
@@ -56,15 +55,15 @@
     [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(sessionChanged:) name:DyyinFansQuerySessionChanged object:nil];
     UILongPressGestureRecognizer *probePress=[[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(diagnosticLongPressed:)];
     probePress.minimumPressDuration=0.6; [self.tableView addGestureRecognizer:probePress];
-    [self attachSession:[DyyinFansQuerySessionV103 sessionForPerson:self.person anchor:self.anchor]];
+    [self attachSession:[DyyinFansQuerySession sessionForPerson:self.person anchor:self.anchor]];
     [self render];
 }
-- (void)openAnchorClub { UIViewController *c=DyyinAnchorClubControllerV102(); if(self.navigationController)[self.navigationController pushViewController:c animated:YES]; else [self presentViewController:[[UINavigationController alloc]initWithRootViewController:c] animated:YES completion:nil]; }
+- (void)openAnchorClub { UIViewController *c=DyyinAnchorClubController(); if(self.navigationController)[self.navigationController pushViewController:c animated:YES]; else [self presentViewController:[[UINavigationController alloc]initWithRootViewController:c] animated:YES completion:nil]; }
 - (void)dealloc { [self.service cancel]; [NSNotificationCenter.defaultCenter removeObserver:self]; }
 - (BOOL)current {
     return !self.invalidated && DyyinBool(@"fans.enabled") && [self.account isEqual:DyyinCurrentAccountID() ?: @""] && self.accountGeneration==DyyinAccountScopeGeneration();
 }
-- (void)attachSession:(DyyinFansQuerySessionV103 *)session {
+- (void)attachSession:(DyyinFansQuerySession *)session {
     self.session=session; self.anchor=session.anchor; self.librarySnapshot=session.entries;
     [self sessionChanged:nil];
 }
@@ -105,7 +104,7 @@
 - (void)query {
     if (self.busy || ![self current]) return;
     self.needsLibraryRefresh=NO;
-    [self attachSession:[DyyinFansQuerySessionV103 newSessionForPerson:self.person anchor:self.anchor]];
+    [self attachSession:[DyyinFansQuerySession newSessionForPerson:self.person anchor:self.anchor]];
     [self.session resume]; [self sessionChanged:nil]; [self render];
 }
 - (void)refreshPressed {
@@ -114,14 +113,14 @@
     else [self query];
 }
 - (void)showHistory {
-    NSArray *history=[DyyinFansQuerySessionV103 historyForPerson:self.person];
+    NSArray *history=[DyyinFansQuerySession historyForPerson:self.person];
     UIAlertController *sheet=[UIAlertController alertControllerWithTitle:@"查询记录" message:@"按查询开始时间保存，以下时间均为北京时间。" preferredStyle:UIAlertControllerStyleActionSheet];
     sheet.overrideUserInterfaceStyle=DyyinInterfaceStyle(); __weak typeof(self) weakSelf=self;
     for (NSDictionary *record in history) {
         NSString *title=[NSString stringWithFormat:@"%@ · %@",DyyinFansBeijingTime(record[@"started"]),[record[@"complete"] boolValue] ? @"完成" : @"未完成"];
         [sheet addAction:[UIAlertAction actionWithTitle:title style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
             if (![weakSelf current]) return;
-            DyyinFansQuerySessionV103 *session=[DyyinFansQuerySessionV103 sessionWithRecord:record];
+            DyyinFansQuerySession *session=[DyyinFansQuerySession sessionWithRecord:record];
             if (session) { [weakSelf attachSession:session]; [weakSelf render]; }
         }]];
         if (sheet.actions.count>=30) break;
@@ -214,7 +213,7 @@
         for (NSIndexPath *path in self.tableView.indexPathsForVisibleRows) {
             NSString *key=[self.rows itemIdentifierForIndexPath:path]; UITableViewCell *cell=[self.tableView cellForRowAtIndexPath:path];
             if (!key || !cell) continue;
-            if ([cell isKindOfClass:DyyinFansRowCellV103.class]) [(DyyinFansRowCellV103 *)cell configureRelation:self.relationByID[key] ?: @{}];
+            if ([cell isKindOfClass:DyyinFansRowCell.class]) [(DyyinFansRowCell *)cell configureRelation:self.relationByID[key] ?: @{}];
             else [self configureInfo:cell identity:key];
         }
 
@@ -292,7 +291,7 @@
     });
     @try {
     NSUInteger generation=self.generation; __weak typeof(self) weakSelf=self;
-    DyyinFansResultV103 *result=self.result;
+    DyyinFansResult *result=self.result;
     [self.service probeRelationForResult:result progress:^(NSString *text) {
         dispatch_async(dispatch_get_main_queue(),^{
         @try {
@@ -302,7 +301,7 @@
         });
     } completion:^(NSString *text, NSArray<NSDictionary *> *rows) {
       dispatch_async(dispatch_get_main_queue(),^{
-        DyyinFansQueryControllerV103 *self=weakSelf;
+        DyyinFansQueryController *self=weakSelf;
         if (!self) return;
         self.probing=NO;
         @try {
@@ -376,7 +375,7 @@
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     __weak typeof(self) weakSelf = self; __weak UIAlertController *weakAlert=alert;
     [alert addAction:[UIAlertAction actionWithTitle:@"查询主播" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction *action) {
-        DyyinFansQueryControllerV103 *self = weakSelf; if (![self current]) return;
+        DyyinFansQueryController *self = weakSelf; if (![self current]) return;
         self.busy = YES; NSUInteger generation = ++self.generation; DyyinShowToast(@"fans",@"正在查找主播",YES,NO);
         [self.service resolveInput:weakAlert.textFields.firstObject.text mode:DyyinFansInputHandle completion:^(id person,NSError *error) {
             if (![weakSelf current] || weakSelf.generation != generation) return;
@@ -403,9 +402,9 @@
 
 }
 @end
-void DyyinFansOpenQueryV102(NSDictionary *person) {
+void DyyinFansOpenQuery(NSDictionary *person) {
     if (!DyyinBool(@"fans.enabled") || !person) return;
     DyyinFansReuseDisplayedLevel(person);
-    DyyinFansQueryControllerV103 *controller=[DyyinFansQueryControllerV103 new]; controller.person=person;
+    DyyinFansQueryController *controller=[DyyinFansQueryController new]; controller.person=person;
     DyyinPresentController(DyyinTopController(),controller);
 }

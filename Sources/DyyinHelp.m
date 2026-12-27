@@ -2,10 +2,10 @@
 #import "DyyinHelp.h"
 #import <QuartzCore/QuartzCore.h>
 
-@interface DyyinHelpControllerV103 : UITableViewController
+@interface DyyinHelpController : UITableViewController
 @property(nonatomic, strong) NSArray<NSDictionary *> *topics;
 @end
-@implementation DyyinHelpControllerV103
+@implementation DyyinHelpController
 - (instancetype)init { return [super initWithStyle:UITableViewStyleInsetGrouped]; }
 - (void)viewDidLoad {
     [super viewDidLoad]; self.title = @"使用说明";
@@ -115,4 +115,4 @@
     return cell;
 }
 @end
-void DyyinPresentHelp(UIViewController *source) { DyyinPresentController(source, [DyyinHelpControllerV103 new]); }
+void DyyinPresentHelp(UIViewController *source) { DyyinPresentController(source, [DyyinHelpController new]); }

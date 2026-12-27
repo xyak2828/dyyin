@@ -8,10 +8,10 @@
 static BOOL DyyinFeedEnabled;
 static NSMutableSet *DyyinFeedHooks;
 static NSMutableOrderedSet *DyyinFeedSeen;
-@class DyyinFeedFilterStateV103;
+@class DyyinFeedFilterState;
 static NSString *DyyinFeedText(id value);
 static BOOL DyyinFeedContext(UIViewController *controller);
-static void DyyinSeenHistoryScheduleMark(UIViewController *owner, DyyinFeedFilterStateV103 *state,
+static void DyyinSeenHistoryScheduleMark(UIViewController *owner, DyyinFeedFilterState *state,
                                         NSUInteger generation, id model, NSString *identifier,
                                         NSString *account);
 static NSHashTable *DyyinFeedOwners;
@@ -29,12 +29,12 @@ static NSString *DyyinFeedAccountScope(void) {
     return DyyinCurrentAccountID() ?: @"";
 }
 
-@interface DyyinSeenRecordV103 : NSObject
+@interface DyyinSeenRecord : NSObject
 @property(nonatomic,strong) NSMutableOrderedSet *items;
 @property(nonatomic,copy) NSSet *snapshot;
 @property(nonatomic) BOOL ready,savePending;
 @end
-@implementation DyyinSeenRecordV103 @end
+@implementation DyyinSeenRecord @end
 static NSObject *DyyinSeenLock(void) {
     static NSObject *lock; static dispatch_once_t once; dispatch_once(&once,^{ lock=[NSObject new]; }); return lock;
 }
@@ -42,15 +42,15 @@ static dispatch_queue_t DyyinSeenQueue(void) {
     static dispatch_queue_t queue; static dispatch_once_t once;
     dispatch_once(&once,^{ queue=dispatch_queue_create("com.dyyin.seen-history",dispatch_queue_attr_make_with_qos_class(DISPATCH_QUEUE_SERIAL,QOS_CLASS_UTILITY,0)); }); return queue;
 }
-static DyyinSeenRecordV103 *DyyinSeenRecordForAccount(NSString *account) {
+static DyyinSeenRecord *DyyinSeenRecordForAccount(NSString *account) {
     if (!account.length) return nil;
     static NSMutableDictionary *records;
     @synchronized (DyyinSeenLock()) {
         if (!records) records=[NSMutableDictionary new];
-        DyyinSeenRecordV103 *record=records[account];
+        DyyinSeenRecord *record=records[account];
         if (record) return record;
         if (records.count>=8) [records removeObjectForKey:records.allKeys.firstObject];
-        record=[DyyinSeenRecordV103 new]; record.items=[NSMutableOrderedSet new]; record.snapshot=[NSSet set]; records[account]=record;
+        record=[DyyinSeenRecord new]; record.items=[NSMutableOrderedSet new]; record.snapshot=[NSSet set]; records[account]=record;
         dispatch_async(DyyinSeenQueue(),^{
             id saved=[DyyinPreferences() objectForKey:DyyinSeenHistoryKey(account)];
             NSMutableOrderedSet *loaded=[NSMutableOrderedSet new];
@@ -71,7 +71,7 @@ static DyyinSeenRecordV103 *DyyinSeenRecordForAccount(NSString *account) {
 }
 static void DyyinSeenHistoryMark(NSString *identifier,NSString *account) {
     if (!identifier.length || identifier.length>128 || !account.length) return;
-    DyyinSeenRecordV103 *record=DyyinSeenRecordForAccount(account);
+    DyyinSeenRecord *record=DyyinSeenRecordForAccount(account);
     dispatch_async(DyyinSeenQueue(),^{
         @synchronized (DyyinSeenLock()) {
             if ([record.items containsObject:identifier]) return;
@@ -90,7 +90,7 @@ static void DyyinSeenHistoryMark(NSString *identifier,NSString *account) {
 }
 static id DyyinSeenHistoryFilter(id value) {
     if (!DyyinBool(@"feed.seen.enabled") || ![value isKindOfClass:NSArray.class] || [value count]>512) return value;
-    DyyinSeenRecordV103 *record=DyyinSeenRecordForAccount(DyyinFeedAccountScope());
+    DyyinSeenRecord *record=DyyinSeenRecordForAccount(DyyinFeedAccountScope());
     if (!record) return value;
     NSSet *seen;
     @synchronized (DyyinSeenLock()) { if (!record.ready) return value; seen=record.snapshot; }
@@ -107,12 +107,12 @@ static id DyyinSeenHistoryFilter(id value) {
 
 }
 
-@interface DyyinFeedFilterStateV103 : NSObject
+@interface DyyinFeedFilterState : NSObject
 @property(nonatomic) NSUInteger generation;
 @end
-@implementation DyyinFeedFilterStateV103 @end
+@implementation DyyinFeedFilterState @end
 
-static void DyyinSeenHistoryScheduleMark(UIViewController *owner, DyyinFeedFilterStateV103 *state,
+static void DyyinSeenHistoryScheduleMark(UIViewController *owner, DyyinFeedFilterState *state,
                                         NSUInteger generation, id model, NSString *identifier,
                                         NSString *account) {
     if (!model || !identifier.length || !account.length) return;
@@ -282,7 +282,7 @@ static BOOL DyyinFeedContext(UIViewController *controller) {
         if (DyyinFeedBool(controller,key)) return NO;
     return YES;
 }
-static void DyyinFeedCheckLater(UIViewController *owner, DyyinFeedFilterStateV103 *state, NSUInteger generation,
+static void DyyinFeedCheckLater(UIViewController *owner, DyyinFeedFilterState *state, NSUInteger generation,
                                id model, NSString *account, NSString *identifier, unsigned attempt) {
     static const unsigned delays[] = {300,500,700};
     if (attempt >= sizeof(delays)/sizeof(*delays)) return;
@@ -322,8 +322,8 @@ static void DyyinFeedCheckLater(UIViewController *owner, DyyinFeedFilterStateV10
 static void DyyinFeedSchedule(id owner) {
     if (!NSThread.isMainThread || ![owner isKindOfClass:UIViewController.class]) return;
     [DyyinFeedOwners addObject:owner];
-    DyyinFeedFilterStateV103 *state = objc_getAssociatedObject(owner,&DyyinFeedStateKey);
-    if (!state) { state = [DyyinFeedFilterStateV103 new]; objc_setAssociatedObject(owner,&DyyinFeedStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+    DyyinFeedFilterState *state = objc_getAssociatedObject(owner,&DyyinFeedStateKey);
+    if (!state) { state = [DyyinFeedFilterState new]; objc_setAssociatedObject(owner,&DyyinFeedStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
     NSUInteger generation = ++state.generation;
     id model = DyyinRead(owner,@"currentAweme"); NSString *identifier = DyyinFeedText(DyyinRead(model,@"itemID"));
     if (DyyinBool(@"feed.seen.enabled") && identifier.length)
@@ -378,7 +378,7 @@ void DyyinInstallFeedFilterHooks(void) {
         DyyinFeedEnabled=DyyinBool(@"experimental.skipAds");
         [NSNotificationCenter.defaultCenter addObserverForName:DyyinAccountScopeChangedNotification object:nil queue:nil usingBlock:^(__unused NSNotification *note){
             for (id owner in DyyinFeedOwners.allObjects) {
-                DyyinFeedFilterStateV103 *state=objc_getAssociatedObject(owner,&DyyinFeedStateKey); state.generation++;
+                DyyinFeedFilterState *state=objc_getAssociatedObject(owner,&DyyinFeedStateKey); state.generation++;
             }
             DyyinFeedRecentSkips=0; DyyinFeedLastSkip=0;
         }];
