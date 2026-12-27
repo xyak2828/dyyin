@@ -1,6 +1,6 @@
 // 项目许可见 LICENSE，第三方声明见 NOTICE。
 #import "DyyinToastQueue.h"
-@implementation DyyinToastQueueV103
+@implementation DyyinToastQueue
 - (instancetype)init { if ((self=[super init])) _pending=[NSMutableArray new]; return self; }
 - (NSDictionary *)current { return _current; }
 - (BOOL)enqueue:(NSDictionary *)ticket {

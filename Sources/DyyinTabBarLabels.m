@@ -5,13 +5,13 @@
 #import <math.h>
 #import <string.h>
 
-@interface DyyinTabLabelStateV103 : NSObject
+@interface DyyinTabLabelState : NSObject
 @property(nonatomic,weak) UILabel *label,*strokeLabel;
 @property(nonatomic,strong) UILabel *overlay;
 @property(nonatomic,copy) NSString *key;
 @property(nonatomic) float originalOpacity,strokeOriginalOpacity;
 @end
-@implementation DyyinTabLabelStateV103
+@implementation DyyinTabLabelState
 @end
 static char DyyinTabLabelStateKey;
 static NSHashTable<UIView *> *DyyinTabLabelButtons;
@@ -119,7 +119,7 @@ static void DyyinTabLabelOpacity(UILabel *label,float opacity) {
     layer.opacity=opacity;
     [CATransaction commit];
 }
-static void DyyinTabLabelRestore(DyyinTabLabelStateV103 *state) {
+static void DyyinTabLabelRestore(DyyinTabLabelState *state) {
     if (!state) return;
 
     if (state.label.layer.opacity==0) DyyinTabLabelOpacity(state.label,state.originalOpacity);
@@ -128,7 +128,7 @@ static void DyyinTabLabelRestore(DyyinTabLabelStateV103 *state) {
 }
 static void DyyinTabLabelApply(UIView *button) {
     if (!NSThread.isMainThread || !button) return;
-    DyyinTabLabelStateV103 *state=objc_getAssociatedObject(button,&DyyinTabLabelStateKey);
+    DyyinTabLabelState *state=objc_getAssociatedObject(button,&DyyinTabLabelStateKey);
     if (!DyyinTabLabelEnabled || !DyyinTabLabelBar(button)) { DyyinTabLabelRestore(state); return; }
     UILabel *label=DyyinTabLabelOriginal(button);
     NSString *key=DyyinTabLabelKey(button);
@@ -138,7 +138,7 @@ static void DyyinTabLabelApply(UIView *button) {
     NSString *mode=rule[@"mode"] ?: (DyyinTabLabelHideAll ? @"hidden" : @"native");
     if ([mode isEqual:@"native"]) { DyyinTabLabelRestore(state); return; }
     if (!state) {
-        state=[DyyinTabLabelStateV103 new];
+        state=[DyyinTabLabelState new];
         objc_setAssociatedObject(button,&DyyinTabLabelStateKey,state,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
     if (state.label!=label || ![state.key isEqual:key]) {

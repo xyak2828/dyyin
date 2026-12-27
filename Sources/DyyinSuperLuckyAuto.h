@@ -2,7 +2,7 @@
 #import "DyyinLiveTaskTiming.h"
 #import <Foundation/Foundation.h>
 
-@interface DyyinSLAutoV103 : NSObject {
+@interface DyyinSLAuto : NSObject {
     NSMutableDictionary *_records;
     NSMutableArray *_order;
     NSString *_account, *_room, *_key, *_watchAccount, *_watchRoom;
