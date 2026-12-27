@@ -17,22 +17,22 @@ void DyyinRadarCopy(UIViewController *presenter, NSString *text);
 void DyyinRadarCopySignature(UIViewController *presenter, id signature);
 void DyyinRadarOpenVideo(UIViewController *presenter, NSString *videoID);
 void DyyinRadarOpenSettings(UIViewController *source);
-@interface DyyinRadarTableControllerV103 : UITableViewController
+@interface DyyinRadarTableController : UITableViewController
 - (void)refresh;
 - (void)updateTheme;
 - (BOOL)checkAccount:(NSString *)account;
 @end
-@interface DyyinRadarSettingsControllerV103 : DyyinRadarTableControllerV103
+@interface DyyinRadarSettingsController : DyyinRadarTableController
 @end
-@interface DyyinRadarPeoplePickerV103 : DyyinRadarTableControllerV103
+@interface DyyinRadarPeoplePicker : DyyinRadarTableController
 @end
-@interface DyyinRadarHistoryControllerV103 : DyyinRadarTableControllerV103
+@interface DyyinRadarHistoryController : DyyinRadarTableController
 @property(nonatomic, copy) NSString *personID;
 @end
-@interface DyyinRadarPersonControllerV103 : DyyinRadarTableControllerV103
+@interface DyyinRadarPersonController : DyyinRadarTableController
 @property(nonatomic, copy) NSString *personID;
 @end
-@interface DyyinRadarRecordControllerV103 : DyyinRadarTableControllerV103
+@interface DyyinRadarRecordController : DyyinRadarTableController
 @property(nonatomic, copy) NSDictionary *record;
 @end
 void DyyinRadarShowNotice(NSArray<NSDictionary *> *events);
