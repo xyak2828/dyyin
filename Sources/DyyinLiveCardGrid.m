@@ -3564,10 +3564,131 @@ static BOOL DyyinGridViewIsScrolling(UIView *view) {
     return NO;
 }
 
+// 1.0.46：连麦等待列表粉丝团徽章被拉长（真机截图：黄色长条只有左端
+// 等级数字、中间空，旁边还有一个正常宽度的同等级小徽章）。形态是
+// 同一行出现两个同数字徽章：一个宽>=72 且子树只有等级数字（团名已
+// 不在，宽度却保留），一个宽<60 的正常徽章。只收起拉长的重复件，
+// 正常徽章保留，宽度即恢复正常；带团名的宽徽章子树有多条文本，
+// 不命中。被收起的 view 若复用后出现团名/宽度恢复，自动放回。
+static char DyyinGridBadgeFixKey;
+static NSString *DyyinGridBadgeNumber(UIView *view, NSUInteger depth) {
+    if (!view || depth > 6) return nil;
+    NSMutableArray<NSString *> *texts = [NSMutableArray array];
+    NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:view];
+    NSUInteger budget = 60;
+    while (stack.count && budget--) {
+        UIView *node = stack.lastObject;
+        [stack removeLastObject];
+        if (node != view && (node.hidden || node.alpha <= .01)) continue;
+        if ([node isKindOfClass:UILabel.class]) {
+            NSString *text = [((UILabel *)node).text
+                stringByTrimmingCharactersInSet:
+                    NSCharacterSet.whitespaceAndNewlineCharacterSet];
+            if (text.length) [texts addObject:text];
+            if (texts.count > 1) return nil;
+        }
+        for (UIView *sub in [node.subviews copy]) [stack addObject:sub];
+    }
+    if (texts.count != 1) return nil;
+    NSString *text = texts.firstObject;
+    if (text.length > 3) return nil;
+    for (NSUInteger i = 0; i < text.length; i++) {
+        unichar c = [text characterAtIndex:i];
+        if (c < '0' || c > '9') return nil;
+    }
+    return text;
+}
+static void DyyinGridCollectBadges(UIView *view, NSUInteger depth,
+                                   NSMutableArray *out, NSUInteger *budget) {
+    if (!view || depth > 40 || !*budget) return;
+    (*budget)--;
+    if (view.hidden && !objc_getAssociatedObject(view, &DyyinGridBadgeFixKey))
+        return;
+    CGRect frame = view.frame;
+    if (view.window && frame.size.height >= 13 && frame.size.height <= 30 &&
+        frame.size.width >= 28 && frame.size.width <= 200 &&
+        view.tag != DyyinGridCapsuleViewTag &&
+        view.tag != DyyinGridCapsuleLabelTag) {
+        NSString *number = DyyinGridBadgeNumber(view, 0);
+        if (number) {
+            CGRect rect = [view convertRect:view.bounds toView:view.window];
+            if (!CGRectIsNull(rect) && rect.size.width >= 28)
+                [out addObject:@{@"view": view, @"number": number,
+                                 @"rect": [NSValue valueWithCGRect:rect]}];
+        }
+    }
+    for (UIView *sub in [view.subviews copy])
+        DyyinGridCollectBadges(sub, depth + 1, out, budget);
+}
+static void DyyinGridFixStretchedBadges(void) {
+    NSMutableArray *badges = [NSMutableArray array];
+    NSUInteger budget = 6000;
+    for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
+        if (![scene isKindOfClass:UIWindowScene.class]) continue;
+        for (UIWindow *window in ((UIWindowScene *)scene).windows)
+            if (!window.hidden)
+                DyyinGridCollectBadges(window, 0, badges, &budget);
+    }
+    if (!badges.count) return;
+    // 同一位置嵌套命中的只留面积最小的（徽章本体），避免祖先误判。
+    NSMutableArray *kept = [NSMutableArray array];
+    for (NSDictionary *item in badges) {
+        CGRect rect = [item[@"rect"] CGRectValue];
+        BOOL nested = NO;
+        for (NSDictionary *other in badges) {
+            if (other == item) continue;
+            CGRect o = [other[@"rect"] CGRectValue];
+            if ([other[@"number"] isEqual:item[@"number"]] &&
+                CGRectContainsRect(rect, o) &&
+                o.size.width * o.size.height < rect.size.width * rect.size.height) {
+                nested = YES;
+                break;
+            }
+        }
+        if (!nested) [kept addObject:item];
+    }
+    for (NSDictionary *item in kept) {
+        UIView *view = item[@"view"];
+        CGRect rect = [item[@"rect"] CGRectValue];
+        BOOL marked = objc_getAssociatedObject(view, &DyyinGridBadgeFixKey) != nil;
+        if (rect.size.width < 72) {
+            if (marked) { // 复用后宽度恢复，放回显示
+                view.hidden = NO;
+                objc_setAssociatedObject(view, &DyyinGridBadgeFixKey, nil,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            continue;
+        }
+        // 拉长件：同行须有同数字正常宽徽章才收起，防误伤唯一徽章。
+        BOOL hasNormal = NO;
+        for (NSDictionary *other in kept) {
+            if (other == item) continue;
+            if (![other[@"number"] isEqual:item[@"number"]]) continue;
+            CGRect o = [other[@"rect"] CGRectValue];
+            if (o.size.width >= 60) continue;
+            if (fabs(CGRectGetMidY(o) - CGRectGetMidY(rect)) > 6) continue;
+            if (CGRectGetMinX(o) < CGRectGetMinX(rect) - 12) continue;
+            if (CGRectGetMinX(o) > CGRectGetMaxX(rect) + 36) continue;
+            hasNormal = YES;
+            break;
+        }
+        if (hasNormal) {
+            objc_setAssociatedObject(view, &DyyinGridBadgeFixKey, @YES,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (!view.hidden) view.hidden = YES;
+        } else if (marked) {
+            view.hidden = NO;
+            objc_setAssociatedObject(view, &DyyinGridBadgeFixKey, nil,
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+}
+
 static void DyyinGridScanInner(void) {
     if (!NSThread.isMainThread) return;
     if (UIApplication.sharedApplication.applicationState != UIApplicationStateActive) return;
     DyyinGridScanCount++;
+    DyyinGridFixStretchedBadges(); // 1.0.46 粉丝团徽章拉长修复，不受卡片开关影响
     static double lastLynxInstallAt;
     double scanNow = CACurrentMediaTime();
     if (scanNow - lastLynxInstallAt > 5) {

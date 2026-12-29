@@ -17,7 +17,7 @@
 #import "DyyinListClear.h"
 #import <math.h>
 
-NSString *const DyyinVersion = @"1.0.45";
+NSString *const DyyinVersion = @"1.0.46";
 #ifndef DYYIN_BUILD_TIME
 #define DYYIN_BUILD_TIME "未记录"
 #endif
