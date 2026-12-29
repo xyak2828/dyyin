@@ -83,7 +83,12 @@ static BOOL DyyinPreviewSourceVisibleInHost(id owner, UIView *host) {
 }
 
 static DyyinPreviewDisplayMode DyyinPreviewCurrentDisplayMode(void) {
-    return !DyyinBool(@"liveInfo.viewers") ? DyyinPreviewDisplayModeDisabled : [DyyinString(@"liveInfo.countFormat") isEqual:@"exact"] ? DyyinPreviewDisplayModePrecise : DyyinPreviewDisplayModeFormatted;
+    // 完全独立：预览卡只认 liveInfo.viewers，卡片功能只认 liveInfo.everyCard，互不影响。
+    BOOL enabled = DyyinBool(@"liveInfo.viewers");
+    return !enabled ? DyyinPreviewDisplayModeDisabled : [DyyinString(@"liveInfo.countFormat") isEqual:@"exact"] ? DyyinPreviewDisplayModePrecise : DyyinPreviewDisplayModeFormatted;
+}
+static BOOL DyyinPreviewShowCardDuration(void) {
+    return DyyinBool(@"liveInfo.cardDuration");
 }
 
 #pragma mark - 预览徽章生命周期
@@ -204,7 +209,7 @@ static BOOL DyyinPreviewPreviewIsMostlyVisible(id owner, UIView *root) {
     }
     return DyyinPreviewUsableRect(visible) &&
         visible.size.width >= frame.size.width * 0.5 &&
-        visible.size.height >= frame.size.height * 0.5;
+        visible.size.height >= frame.size.height * 0.3;
 }
 
 static BOOL DyyinPreviewPlacementAnimating(UIView *root) {
@@ -277,6 +282,7 @@ static UIScrollView *DyyinPreviewPreviewScrollView(UIView *root) {
 @property (nonatomic, assign) CGSize badgeDragBounds;
 @property (nonatomic, assign) BOOL badgeDragging;
 @property (nonatomic, strong) id defaultsObserver;
+@property (nonatomic, strong) id gridRoomObserver;
 @property (nonatomic, strong) id backgroundObserver;
 @property (nonatomic, strong) id foregroundObserver;
 @property (nonatomic, strong) id roomAPI;
@@ -320,6 +326,18 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
                             [weakSelf scheduleRefresh];
                         });
                     }];
+        _gridRoomObserver = [[NSNotificationCenter defaultCenter]
+            addObserverForName:DyyinGridRoomUpdatedNotification
+                        object:nil queue:nil
+                    usingBlock:^(NSNotification *notification) {
+                        NSString *roomID = notification.userInfo[@"roomID"];
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            DyyinPreviewPreviewState *state = weakSelf;
+                            if (state.active && roomID.length &&
+                                [state.session.roomID isEqualToString:roomID])
+                                [state scheduleRefresh];
+                        });
+                    }];
         _backgroundObserver = [[NSNotificationCenter defaultCenter]
             addObserverForName:UIApplicationWillResignActiveNotification
                         object:nil
@@ -349,6 +367,9 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     [_requestTimeoutTimer invalidate];
     if (_defaultsObserver) {
         [[NSNotificationCenter defaultCenter] removeObserver:_defaultsObserver];
+    }
+    if (_gridRoomObserver) {
+        [[NSNotificationCenter defaultCenter] removeObserver:_gridRoomObserver];
     }
     if (_backgroundObserver) {
         [[NSNotificationCenter defaultCenter] removeObserver:_backgroundObserver];
@@ -578,7 +599,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     Class apiClass = NSClassFromString(@"HTSLiveRoomAPI");
     if (roomNumber.longLongValue <= 0 || !DyyinLiveRoomAPIAvailable(apiClass)) return;
     NSUInteger generation = [self.session beginRequestAt:CACurrentMediaTime()
-                                               interval:DyyinLiveRefreshInterval(DyyinNumber(@"liveInfo.refresh"))];
+                                               interval:DyyinGridAdaptiveIntervalShared()]; // 1.0.43 自适应实时
     if (!generation) return;
     id<DyyinNativeRoomAPI> api = [(id<DyyinNativeRoomAPI>)[apiClass alloc] initWithRoomID:roomNumber];
     if (!api) {
@@ -616,6 +637,18 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
                 state.requestTimeoutTimer = nil;
                 state.roomAPI = nil;
                 [state scheduleRefresh];
+                // 1.0.43 链式续发：不等1秒定时相位，到自适应间隔立刻
+                // 再请求，人数尽量实时（beginRequest 内部节流/退避）。
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW,
+                    (int64_t)(MAX(0.05, DyyinGridAdaptiveIntervalShared()) * NSEC_PER_SEC)),
+                    dispatch_get_main_queue(), ^{
+                        DyyinPreviewPreviewState *next = weakSelf;
+                        if (next.active && !next.retired &&
+                            [next.session.roomID isEqualToString:roomID] &&
+                            next.hostView.window &&
+                            DyyinPreviewPreviewIsMostlyVisible(next.controller, next.hostView))
+                            [next requestViewerCountForRoomID:roomID];
+                    });
             }
         });
     };
@@ -911,6 +944,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
     if (!quickHide) self.overlaysCollapsed=NO;
     self.badge.compact=compact; self.durationBadge.compact=compact;
     if (compact) appearance.scale=.75;
+    else if (root.bounds.size.width > 0 && root.bounds.size.width < 240) appearance.scale *= .8;
     BOOL hasBadges=self.badge || self.durationBadge;
     DyyinLiveAppearanceLayout layout={0};
     if (hasBadges) layout=DyyinMeasureLiveCapsules(appearance,self.badge,self.durationBadge,available.size);
@@ -979,7 +1013,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
                 BOOL light=[DyyinLiveEntryGlassStyle() isEqualToString:@"light"];
                 for (UIButton *b in @[self.guestIdentityButton,self.accountIdentityButton]) {
                     BOOL sel=(b.accessibilityTraits & UIAccessibilityTraitSelected)!=0;
-                    if (!sel) [b setTitleColor:light ? UIColor.labelColor : UIColor.whiteColor forState:UIControlStateNormal];
+                    if (!sel) [b setTitleColor:DyyinCapsuleTextColor() ?: (light ? UIColor.labelColor : UIColor.whiteColor) forState:UIControlStateNormal];
                 }
             }
             CGFloat segmentWidth=(choiceWidth-6)/2;
@@ -1035,9 +1069,14 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
         return;
     }
     DyyinPreviewDisplayMode mode = DyyinPreviewCurrentDisplayMode();
-    BOOL showCount = mode != DyyinPreviewDisplayModeDisabled, showDuration = DyyinBool(@"liveInfo.cardDuration");
+    BOOL showCount = mode != DyyinPreviewDisplayModeDisabled, showDuration = DyyinPreviewShowCardDuration();
     BOOL showIdentityChoice = DyyinBool(@"liveTools.cardIdentity");
     if (!showCount && !showDuration && !showIdentityChoice) { [self stopTimer]; [self clearContent]; return; }
+    // 1.0.2：双列小卡的人数/时长改走通用通道（DyyinLiveCardGrid），旧通道让路防双份胶囊；
+    // 身份入口（cardIdentity）仍由旧通道负责。
+    if (DyyinBool(@"liveInfo.everyCard") && !showIdentityChoice &&
+        root.bounds.size.width > 0 && root.bounds.size.width < 300 &&
+        root.bounds.size.height >= 140) { [self stopTimer]; [self hideBadges]; return; }
     if (showCount || showDuration) [self startTimer]; else [self stopTimer];
     NSArray *sources = [self currentSources];
     if (!DyyinPreviewSourceVisibleInHost(self.controller, root)) self.controller = sources.firstObject;
@@ -1067,8 +1106,37 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
         start = DyyinPreviewNetworkRoomStart(room, roomID, now);
         if (start) break;
     }
-    [self.session observeModelCount:DyyinPreviewViewerCount(rooms) start:start];
-    if (showCount || showDuration) [self requestViewerCountForRoomID:roomID];
+    NSNumber *modelCount = DyyinPreviewViewerCount(rooms);
+    [self.session observeModelCount:modelCount start:start];
+    // 1.0.43 天窗/紧凑头像：只有预览播放那格模型带开播/人数，其余格
+    // 模型只有昵称/直播中，旧逻辑宽<240 不补请求导致只有一个显示。
+    // 现每格走共享自适应队列逐格补数，缓存盖过旧模型值即时上屏。
+    BOOL compact = !CGRectIsNull(DyyinPreviewCompactBounds(root));
+    if (compact && (showCount || showDuration)) {
+        DyyinGridRequestRoomShared(roomID);
+        NSDictionary *cached = DyyinGridCachedRoomShared(roomID);
+        NSNumber *cachedCount = [cached[@"count"] isKindOfClass:NSNumber.class]
+            ? cached[@"count"] : nil;
+        double cachedStart = [cached[@"start"] doubleValue];
+        if (cachedCount || cachedStart > 0)
+            [self.session observeModelCount:cachedCount start:cachedStart];
+    }
+    // 双列小卡（宽<240、非紧凑）走广场通用通道；大预览卡走原生通道。
+    BOOL gridCard = root.bounds.size.width > 0 && root.bounds.size.width < 240 && !compact;
+    if ((showCount || showDuration) && !gridCard && !compact) [self requestViewerCountForRoomID:roomID];
+    if (gridCard && (!modelCount || !self.session.roomStart)) {
+        static NSMutableSet *logged;
+        if (!logged) logged = [NSMutableSet set];
+        NSString *tag = [NSString stringWithFormat:@"%@|%@", NSStringFromClass(self.controller ? [self.controller class] : [root class]),
+                         roomID.length > 4 ? [roomID substringFromIndex:roomID.length - 4] : roomID];
+        if (logged.count < 64 && ![logged containsObject:tag]) {
+            [logged addObject:tag];
+            NSLog(@"[dyyin livecard] host=%@ room=***%@ count=%@ start=%@",
+                  NSStringFromClass(self.controller ? [self.controller class] : [root class]),
+                  roomID.length > 4 ? [roomID substringFromIndex:roomID.length - 4] : roomID,
+                  modelCount ?: @"(none)", self.session.roomStart ? @"yes" : @"(none)");
+        }
+    }
     NSNumber *count = self.session.viewerCount;
     NSString *elapsed = showDuration ? DyyinLiveElapsedDigits(self.session.roomStart) : nil;
     if ((showCount || showDuration) && !DyyinLivePreviewDataReady(showCount, count != nil, showDuration, elapsed.length > 0)) {
@@ -1099,8 +1167,7 @@ static DyyinPreviewPreviewState *DyyinPreviewStateForController(id controller, B
         if (!self.badge) { self.badge = [[DyyinLiveCapsule alloc] initWithFrame:CGRectZero]; self.badge.hidden = YES; }
         [self ensureBadgeContainerInView:root];
         if (self.badge.superview != self.badgeContainer) [self.badgeContainer addSubview:self.badge];
-        BOOL compact=!CGRectIsNull(DyyinPreviewCompactBounds(root));
-        NSString *text = mode == DyyinPreviewDisplayModePrecise && !compact ? [DyyinPreviewFormatter preciseViewerCount:count.longLongValue] : [DyyinPreviewFormatter formatViewerCount:count.longLongValue];
+        NSString *text = mode == DyyinPreviewDisplayModePrecise ? [DyyinPreviewFormatter preciseViewerCount:count.longLongValue] : [DyyinPreviewFormatter formatViewerCount:count.longLongValue];
         [self.badge setViewerCountString:text];
     } else { [self.badge removeFromSuperview]; self.badge = nil; }
     if (showDuration && elapsed.length) {
@@ -1171,7 +1238,7 @@ static void DyyinPreviewActivateCard(UIView *view) {
         return;
     }
     BOOL showIdentityChoice=DyyinBool(@"liveTools.cardIdentity");
-    if (DyyinPreviewCurrentDisplayMode() == DyyinPreviewDisplayModeDisabled && !DyyinBool(@"liveInfo.cardDuration") && !showIdentityChoice) {
+    if (DyyinPreviewCurrentDisplayMode() == DyyinPreviewDisplayModeDisabled && !DyyinPreviewShowCardDuration() && !showIdentityChoice) {
         [existing deactivate]; return;
     }
     DyyinPreviewActivatePreview(view);
@@ -1242,6 +1309,33 @@ static NSArray<NSString *> *DyyinPreviewCardClassNames(void) {
         @"AWETheaterBannerLiveContentCell", @"IESLiveNewFinishAudienceRecommendCell"
     ];
 }
+// 1.0.1：双列推荐等页面的直播卡类名不在旧名单里时，按类名规律自动发现：
+// 含 Live 且含 Cell/Card 的 UIView 子类，排除礼物/评论/榜单/商品等非房间卡。
+static BOOL DyyinPreviewIsLiveCardClassName(NSString *name) {
+    if (![name containsString:@"Live"]) return NO;
+    if (![name containsString:@"Cell"] && ![name containsString:@"Card"]) return NO;
+    for (NSString *bad in @[@"Gift", @"Comment", @"Rank", @"Audience", @"Goods", @"Product",
+                            @"Shop", @"Coupon", @"Order", @"Cart", @"Battle", @"Lucky",
+                            @"RedEnvelope", @"Message", @"Chat", @"Dyyin"])
+        if ([name containsString:bad]) return NO;
+    return YES;
+}
+static NSArray<NSString *> *DyyinPreviewAllCardClassNames(void) {
+    NSMutableArray<NSString *> *names = [DyyinPreviewCardClassNames() mutableCopy];
+    int total = objc_getClassList(NULL, 0);
+    if (total > 0) {
+        Class *buffer = (__unsafe_unretained Class *)malloc(sizeof(Class) * (size_t)total);
+        int count = objc_getClassList(buffer, total);
+        for (int i = 0; i < count && names.count < 96; i++) {
+            NSString *name = NSStringFromClass(buffer[i]);
+            if (!DyyinPreviewIsLiveCardClassName(name) || [names containsObject:name]) continue;
+            if (!DyyinPreviewViewClass(buffer[i])) continue;
+            [names addObject:name];
+        }
+        free(buffer);
+    }
+    return names;
+}
 static void DyyinPreviewBuildInstallPlan(void) {
     if (!DyyinPreviewInstalled) DyyinPreviewInstalled = [NSMutableSet set];
     NSString *name = @"AWELiveNewPreStreamViewController";
@@ -1254,7 +1348,7 @@ static void DyyinPreviewBuildInstallPlan(void) {
     for (NSString *method in @[@"prepareForReuse",@"reset"]) DyyinPreviewEnqueueHook(name,method,0,4);
     DyyinPreviewEnqueueHook(@"AWELiveFeedStatusLabel",@"setViewModel:",'@',0);
     for (NSString *method in @[@"layoutSubviews",@"didMoveToWindow",@"didMoveToSuperview"]) DyyinPreviewEnqueueHook(@"AWELiveFeedStatusLabel",method,0,0);
-    NSArray<NSString *> *cardNames=DyyinPreviewCardClassNames();
+    NSArray<NSString *> *cardNames=DyyinPreviewAllCardClassNames();
     NSMutableArray<Class> *cardClasses = [NSMutableArray array];
     for (NSString *cardName in cardNames) {
         Class cls = NSClassFromString(cardName);
@@ -1290,6 +1384,7 @@ static void DyyinPreviewStartInstallPass(void) {
     DyyinPreviewBuildInstallPlan(); DyyinPreviewInstallNext();
 }
 void DyyinInstallPreviewHooks(void) {
+    DyyinInstallLiveCardGrid();
     static dispatch_once_t once;
     dispatch_once(&once,^{
         DyyinPreviewInstallQueue=dispatch_queue_create("com.dyyin.preview-install",
@@ -1297,7 +1392,8 @@ void DyyinInstallPreviewHooks(void) {
         [NSNotificationCenter.defaultCenter addObserverForName:NSBundleDidLoadNotification object:nil queue:nil usingBlock:^(NSNotification *note) {
             for (NSString *name in note.userInfo[NSLoadedClasses]) {
                 if ([name isEqual:@"AWELiveNewPreStreamViewController"] || [name isEqual:@"AWELiveFeedStatusLabel"] ||
-                    [DyyinPreviewCardClassNames() containsObject:name]) { DyyinInstallPreviewHooks(); break; }
+                    [DyyinPreviewCardClassNames() containsObject:name] ||
+                    DyyinPreviewIsLiveCardClassName(name)) { DyyinInstallPreviewHooks(); break; }
             }
         }];
     });

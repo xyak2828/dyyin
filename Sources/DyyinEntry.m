@@ -199,7 +199,7 @@ static BOOL DyyinModuleShouldInstall(DyyinModuleIndex module) {
         case DyyinModuleCacheCleaner:
             return DyyinAnyPreferenceEnabled(@[@"cache.enabled", @"cache.onLaunch", @"cache.onReturn"]);
         case DyyinModuleLiveInfo:
-            return DyyinAnyPreferenceEnabled(@[@"liveInfo.viewers", @"liveInfo.duration", @"liveInfo.cardDuration", @"liveTools.cardIdentity"]);
+            return DyyinAnyPreferenceEnabled(@[@"liveInfo.everyCard", @"liveInfo.viewers", @"liveInfo.duration", @"liveInfo.cardDuration", @"liveTools.cardIdentity"]);
         case DyyinModuleLiveTools:
             return YES;
         case DyyinModuleLiveIdentity:

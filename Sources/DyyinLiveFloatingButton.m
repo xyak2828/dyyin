@@ -14,6 +14,42 @@ NSString *DyyinLiveEntryGlassStyle(void) {
     return [@[@"original",@"liquid",@"clear",@"dark",@"light"] containsObject:style] ? style : @"liquid";
 }
 
+UIColor *DyyinCapsuleTextColor(void) {
+    NSString *value=DyyinString(@"liveEntries.capsuleTextColor");
+    if (!value.length || [value isEqualToString:@"follow"] ||
+        [value isEqualToString:@"custom"]) return nil;
+    return DyyinColorFromHex(value, nil);
+}
+
+static char DyyinCapsuleOriginalTextColorKey;
+// 全部胶囊统一字体颜色：递归 label/按钮标题；跟随风格时恢复原色。
+static void DyyinApplyCapsuleTextColor(UIView *view, NSUInteger depth) {
+    if (!view || depth>12) return;
+    UIColor *color=DyyinCapsuleTextColor();
+    UILabel *label=nil;
+    if ([view isKindOfClass:UILabel.class]) label=(UILabel *)view;
+    else if ([view isKindOfClass:UIButton.class]) label=((UIButton *)view).titleLabel;
+    if (label) {
+        UIColor *original=objc_getAssociatedObject(label,&DyyinCapsuleOriginalTextColorKey);
+        if (color) {
+            if (!original && label.textColor)
+                objc_setAssociatedObject(label,&DyyinCapsuleOriginalTextColorKey,
+                    label.textColor,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if ([view isKindOfClass:UIButton.class])
+                [(UIButton *)view setTitleColor:color forState:UIControlStateNormal];
+            label.textColor=color;
+        } else if (original) {
+            if ([view isKindOfClass:UIButton.class])
+                [(UIButton *)view setTitleColor:original forState:UIControlStateNormal];
+            label.textColor=original;
+            objc_setAssociatedObject(label,&DyyinCapsuleOriginalTextColorKey,nil,
+                OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    for (UIView *sub in [view.subviews copy])
+        DyyinApplyCapsuleTextColor(sub,depth+1);
+}
+
 static BOOL DyyinGlassNative;
 static UIVisualEffect *DyyinGlassEffect(NSString *style) {
     // 照 DYKiller：+[UIGlassEffect effectWithStyle:]，Clear 透底 + tintColor 染色 + interactive
@@ -64,6 +100,7 @@ BOOL DyyinApplyLiveEntryGlass(UIView *view, CGFloat cornerRadius) {
                 objc_setAssociatedObject(view,&DyyinGlassStateKey,nil,OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
         }
+        DyyinApplyCapsuleTextColor(view,0);
         return NO;
     }
     if (!state) {
@@ -139,6 +176,7 @@ BOOL DyyinApplyLiveEntryGlass(UIView *view, CGFloat cornerRadius) {
     rim.frame=view.bounds;
     rim.path=[UIBezierPath bezierPathWithRoundedRect:CGRectInset(view.bounds,.6,.6) cornerRadius:MAX(0,cornerRadius-.6)].CGPath;
     rim.opacity=[state[@"native"] boolValue] ? 0 : ([style isEqualToString:@"light"] ? .7 : 1);
+    DyyinApplyCapsuleTextColor(view,0);
     return YES;
 }
 
@@ -260,7 +298,7 @@ BOOL DyyinApplyLiveEntryGlass(UIView *view, CGFloat cornerRadius) {
     }
     if (glass) {
         BOOL light=[DyyinLiveEntryGlassStyle() isEqualToString:@"light"];
-        UIColor *foreground=light ? [UIColor colorWithWhite:.12 alpha:1] : UIColor.whiteColor;
+        UIColor *foreground=DyyinCapsuleTextColor() ?: (light ? [UIColor colorWithWhite:.12 alpha:1] : UIColor.whiteColor);
         if (!custom) self.symbol.tintColor=foreground;
         self.detail.textColor=foreground; self.spinner.color=foreground;
     }

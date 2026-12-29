@@ -86,7 +86,7 @@ NSDictionary *DyyinCurrentLiveClockStyle(void) {
     // 1.1-58 房内开播时长胶囊液态玻璃（照悬浮入口风格档位，原版恢复样式背景）
     if (DyyinApplyLiveEntryGlass(self,self.bounds.size.height/2)) {
         BOOL light=[DyyinLiveEntryGlassStyle() isEqualToString:@"light"];
-        self.label.textColor=light ? UIColor.labelColor : UIColor.whiteColor;
+        self.label.textColor=DyyinCapsuleTextColor() ?: (light ? UIColor.labelColor : UIColor.whiteColor);
         self.symbol.tintColor=self.label.textColor;
     }
 }

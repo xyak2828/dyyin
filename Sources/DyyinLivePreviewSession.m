@@ -126,7 +126,7 @@ BOOL DyyinPreviewNodeVisibleInHost(id<DyyinPreviewHostNode> node, id<DyyinPrevie
     if (!_roomID.length || _requestInFlight || _requestsSuspended || !isfinite(now) || now < _nextRequestAt) return 0;
     @synchronized(DyyinPreviewRoomSession.class) { if (now < DyyinPreviewVerificationCooldown) return 0; }
     _requestInFlight = YES;
-    _nextRequestAt = now + (isfinite(interval) ? fmax(2, fmin(10, interval)) : 3);
+    _nextRequestAt = now + (isfinite(interval) ? fmax(0.7, fmin(10, interval)) : 1); // 1.0.43 自适应下限0.7
     return ++_generation;
 }
 - (void)suspendRequestsForVerificationAt:(double)now {

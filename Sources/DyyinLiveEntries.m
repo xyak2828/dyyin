@@ -51,8 +51,8 @@ static NSHashTable<UIView *> *DyyinEntryViews;
     DyyinLiveEntryApplyAppearance(self,self.record.identifier);
     if (!DyyinLiveEntryTransparent(self.record.identifier) && DyyinApplyLiveEntryGlass(self,14)) {
         BOOL light=[DyyinLiveEntryGlassStyle() isEqualToString:@"light"];
-        self.nameLabel.textColor=light ? UIColor.labelColor : UIColor.whiteColor;
-        self.statusLabel.textColor=light ? UIColor.secondaryLabelColor : [UIColor colorWithWhite:1 alpha:.75];
+        self.nameLabel.textColor=DyyinCapsuleTextColor() ?: (light ? UIColor.labelColor : UIColor.whiteColor);
+        self.statusLabel.textColor=DyyinCapsuleTextColor() ?: (light ? UIColor.secondaryLabelColor : [UIColor colorWithWhite:1 alpha:.75]);
     }
     self.symbol.image=self.record.icon;
     self.nameLabel.text=self.record.title; self.statusLabel.text=self.record.detail;
@@ -385,7 +385,7 @@ void DyyinLiveEntryRefresh(UIControl *entry) {
     BOOL panelGlass=DyyinApplyLiveEntryGlass(panel,20);
     UILabel *title=[[UILabel alloc] initWithFrame:CGRectMake(16,12,width-64,24)]; title.text=@"直播工具";
     title.font=[UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-    title.textColor=panelGlass && ![DyyinLiveEntryGlassStyle() isEqualToString:@"light"] ? UIColor.whiteColor : UIColor.labelColor;
+    title.textColor=DyyinCapsuleTextColor() ?: (panelGlass && ![DyyinLiveEntryGlassStyle() isEqualToString:@"light"] ? UIColor.whiteColor : UIColor.labelColor);
     [panel addSubview:title];
     UIButton *close=[UIButton buttonWithType:UIButtonTypeSystem]; close.frame=CGRectMake(width-46,2,44,44);
     [close setImage:[UIImage systemImageNamed:@"xmark"] forState:UIControlStateNormal];

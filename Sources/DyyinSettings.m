@@ -57,6 +57,7 @@
 #import "DyyinRedEnvelope.h"
 #import "DyyinSuperLucky.h"
 #import "DyyinUsageNotice.h"
+#import "DyyinCrashDiary.h"
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
 
@@ -464,7 +465,17 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 }
 - (void)viewWillAppear:(BOOL)animated {
     [super viewWillAppear:animated];
-    if (self.needsRefresh) [self refresh];
+    if (self.needsRefresh) {
+        id<UIViewControllerTransitionCoordinator> coordinator=self.transitionCoordinator;
+        if (coordinator) {
+            // 转场中 reload 会让旧页内容叠到新页：等转场结束再刷新
+            __weak typeof(self) weakSelf=self;
+            [coordinator animateAlongsideTransition:nil completion:^(__unused id<UIViewControllerTransitionCoordinatorContext> context) {
+                DyyinSettingsViewController *page=weakSelf;
+                dispatch_async(dispatch_get_main_queue(), ^{ if (page && page.needsRefresh && [page isCurrentPage]) [page refresh]; });
+            }];
+        } else [self refresh];
+    }
     if ([self.page isEqualToString:@"home"]) self.tableView.userInteractionEnabled = DyyinUsageNoticeAccepted();
 }
 - (void)presentRequiredUsageNotice {
@@ -581,6 +592,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
 }
 - (void)refresh {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ [self refresh]; }); return; }
+    if (self.sections && self.transitionCoordinator) { self.needsRefresh=YES; return; }
     if (self.fansRosterTransition) { self.needsRefresh=YES; return; }
     CGPoint offset = self.tableView.contentOffset;
     BOOL first = self.sections == nil;
@@ -938,7 +950,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
             DyyinSection(@"在线人数", @"进入 PK 或多人跨房连线后，各位主播的在线人数显示在对应画面内。", @[
                 DyyinRow(@"显示各房在线人数", @"在每位远端主播画面中显示其房间人数，支持双人及多人 PK", @"switch", @"seatAudience.enabled", @"person.2.fill"),
                 DyyinRange(@"人数刷新间隔", @"seatAudience.refresh", 2, 10, @"秒"),
-                DyyinOptions(@"人数格式", @"seatAudience.countFormat", @[@"精准（11,111）", @"模糊（1万+）"], @[@"exact", @"compact"]),
+                DyyinOptions(@"人数格式", @"liveInfo.countFormat", @[@"简洁 · 1.2万", @"完整 · 12345"], @[@"compact", @"exact"]),
                 DyyinRow(@"纯数字显示", @"隐藏人数前的“在线”", @"switch", @"seatAudience.digitsOnly", @"number"),
                 DyyinRow(@"人数口径", @"当前主播、普通观众连麦和空席不显示。沿用各房间在线数或官方约数，无数据或直播已结束时隐藏。", @"warning", @"seatAudience.scope", @"info.circle")]),
             DyyinSection(@"胶囊外观", @"首选位置放不下时，自动尝试席位内的其他位置。", @[
@@ -952,9 +964,10 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         self.title = @"直播信息";
         self.sections = @[
             DyyinSection(@"各页面直播卡片", @"人数与时长为一组，与游客／账号身份入口独立拖动、长按固定或解除。两组各自记住位置和固定状态，横竖屏分别保存。成功后打钩并轻震动，固定时上下滑动交给原列表。卡片停稳且数据齐全后显示；卡片不可见或进入后台暂停刷新。", @[
+                DyyinRow(@"每个卡片显示人数和时长", @"独立功能：开启后每张直播卡片显示实时在线人数与开播时长，与下面开关互不影响", @"switch", @"liveInfo.everyCard", @"rectangle.grid.2x2.fill"),
+                DyyinRow(@"卡片诊断（最近一次）", DyyinString(@"liveInfo.everyCardDiag").length ? DyyinString(@"liveInfo.everyCardDiag") : @"暂无：模块未运行（每次扫描必写，停留几秒后回来刷新本页）", @"info", @"liveInfo.everyCardDiag", @"stethoscope"),
                 DyyinRow(@"显示在线人数", @"无需进入直播间，查看当前可读取的人数", @"switch", @"liveInfo.viewers", @"person.2.fill"),
                 DyyinOptions(@"人数格式", @"liveInfo.countFormat", @[@"简洁 · 1.2万", @"完整 · 12345"], @[@"compact", @"exact"]),
-                DyyinRange(@"人数刷新间隔", @"liveInfo.refresh", 2, 10, @"秒"),
                 DyyinRow(@"显示开播时长", @"独立于在线人数开关", @"switch", @"liveInfo.cardDuration", @"clock"),
                 DyyinRow(@"卡片胶囊样式", @"对齐、上下顺序、大小 · 预览后保存", @"action", @"liveCardAppearance", @"slider.horizontal.3"),
                 DyyinRow(@"恢复直播卡片位置", @"重置卡片与小头像在横竖屏的位置及固定状态", @"action", @"resetLivePreviewPosition", @"arrow.uturn.backward")]),
@@ -984,7 +997,6 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         self.sections=@[
             DyyinSection(@"入口管理", @"点“工具”展开已开启的入口。开播时长默认保留独立胶囊。请先在“直播信息 → 直播间浮层”开启显示，再选择是否收纳。收纳后即使隐藏文字，仍可点按查看时长。", @[
                 DyyinRow(@"自动贴边", @"停稳后滑入最近的左右边缘，隐藏一半", @"switch", @"liveEntries.snapToEdge", @"rectangle.leadinghalf.inset.filled"),
-                DyyinOptions(@"浮窗风格", @"liveEntries.glassStyle", @[@"原版",@"液态玻璃",@"清透玻璃",@"深色玻璃",@"浅色玻璃"], @[@"original",@"liquid",@"clear",@"dark",@"light"]),
                 DyyinRow(@"合并悬浮入口", @"开启后显示一个工具入口，关闭后恢复各入口", @"switch", @"liveEntries.collect", @"square.grid.2x2.fill"),
                 DyyinRow(@"收纳开播时长", @"默认关闭，开启后将时长移入“直播工具”", @"switch", @"liveEntries.collectDuration", @"clock.fill"),
                 DyyinRange(@"收纳入口闲置不透明度", @"liveEntries.opacity", .25, 1, @"%"),
@@ -1436,7 +1448,10 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         self.sections = @[
             DyyinSection(@"主题", @"跟随抖音时，插件页面会同步抖音的深浅色设置。独立主题仅作用于 抖音功能优化 界面。", @[
                 DyyinOptions(@"背景主题", @"appearance", @[@"跟随抖音", @"浅色", @"深色"], @[@"system", @"light", @"dark"]),
-                DyyinRow(@"点缀色", @"按钮、图标与卡片的统一色彩", @"color", @"accent", @"paintpalette")])
+                DyyinRow(@"点缀色", @"按钮、图标与卡片的统一色彩", @"color", @"accent", @"paintpalette"),
+                DyyinOptions(@"胶囊风格", @"liveEntries.glassStyle", @[@"原版",@"液态玻璃",@"清透玻璃",@"深色玻璃",@"浅色玻璃"], @[@"original",@"liquid",@"clear",@"dark",@"light"]),
+                DyyinRow(@"胶囊字体颜色", @"全部胶囊文字统一颜色", @"color", @"liveEntries.capsuleTextColor", @"textformat"),
+                DyyinRow(@"字体颜色跟随风格", @"恢复默认，文字颜色随胶囊风格", @"action", @"capsuleTextColorFollow", @"arrow.uturn.backward")])
         ];
     } else if ([self.page isEqualToString:@"liveAnalysisDisplay"]) {
         self.title = @"自定义显示数据";
@@ -1495,7 +1510,10 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
                 DyyinRow(@"使用须知", @"个人学习使用、免费获取与版本说明", @"action", @"usageNotice", @"doc.text"),
                 DyyinRow(@"更新日志", @"查看更新日志", @"nav", @"changelog", @"clock.arrow.circlepath"),
                 DyyinRow(@"使用说明", @"消息留存、编辑历史与常用设置", @"action", @"help", @"book.closed"),
-                DyyinRow(@"兼容性自检 · 复制报告", @"复制抖音版本、Hook 成败与关键类缺失清单", @"action", @"compatCheck", @"stethoscope")]),
+                DyyinRow(@"兼容性自检 · 复制报告", @"复制抖音版本、Hook 成败与关键类缺失清单", @"action", @"compatCheck", @"stethoscope"),
+                DyyinRow(@"闪退日记", DyyinCrashDiarySummary(), @"action", @"crashDiaryView", @"book.closed"),
+                DyyinRow(@"复制闪退日记", @"复制全部记录，可发给开发者定位", @"action", @"crashDiaryCopy", @"doc.on.doc"),
+                DyyinRow(@"清空闪退日记", @"删除本机全部闪退记录", @"danger", @"crashDiaryClear", @"trash")]),
             DyyinSection(@"偏好管理", @"重置仅恢复 抖音功能优化 设置，不删除已保存的消息。", @[
                 DyyinRow(@"恢复默认设置", @"保留消息记录，关闭福袋自动参与", @"danger", @"reset", @"arrow.counterclockwise")])
         ];
@@ -2009,9 +2027,12 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         if ([key hasSuffix:@".drawReminderSeconds"]) { value=DyyinDrawReminderSeconds([DyyinPreferences() objectForKey:key]); unit=@"秒"; }
         cell.detailTextLabel.text = value == 0 ? @"不限制 · 点击自定义" : [NSString stringWithFormat:@"%lld %@ · 点击修改", value, unit];
     } else if ([kind isEqualToString:@"color"]) {
-        cell.detailTextLabel.text = [DyyinString(key) uppercaseString];
+        BOOL capsuleFollow = [key isEqualToString:@"liveEntries.capsuleTextColor"] &&
+            ![DyyinString(key) hasPrefix:@"#"];
+        cell.detailTextLabel.text = capsuleFollow ? @"跟随风格" : [DyyinString(key) uppercaseString];
         UIView *swatch = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 28, 28)];
-        swatch.backgroundColor = DyyinColorFromHex(DyyinString(key), DyyinAccent()); swatch.layer.cornerRadius = 14;
+        swatch.backgroundColor = capsuleFollow ? UIColor.whiteColor :
+            DyyinColorFromHex(DyyinString(key), DyyinAccent()); swatch.layer.cornerRadius = 14;
         swatch.layer.borderWidth = 1; swatch.layer.borderColor = [UIColor.separatorColor resolvedColorWithTraitCollection:self.traitCollection].CGColor;
         cell.accessoryView = swatch;
     } else if ([kind isEqualToString:@"danger"]) { cell.textLabel.textColor = UIColor.systemRedColor; cell.imageView.image = DyyinUITiledIcon(iconName, UIColor.systemRedColor) ?: cell.imageView.image; }
@@ -2637,6 +2658,19 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         }
         return;
     }
+    if ([key isEqualToString:@"capsuleTextColorFollow"]) { DyyinSet(@"liveEntries.capsuleTextColor", @"follow"); [self refresh]; return; }
+    if ([key isEqualToString:@"crashDiaryView"]) { DyyinShowNotice(self, @"闪退日记", DyyinCrashDiaryText()); return; }
+    if ([key isEqualToString:@"crashDiaryCopy"]) {
+        UIPasteboard.generalPasteboard.string = DyyinCrashDiaryText();
+        DyyinSuccessToast(@"闪退日记已复制");
+        return;
+    }
+    if ([key isEqualToString:@"crashDiaryClear"]) {
+        DyyinConfirm(self, @"清空闪退日记？", @"本机全部闪退记录将被删除，无法恢复。", @"清空", YES, ^{
+            DyyinCrashDiaryClear(); [self refresh];
+        });
+        return;
+    }
     if ([key isEqualToString:@"resetLivePreviewPosition"]) { DyyinResetLivePreviewPosition(); DyyinSuccessToast(@"已恢复各页面直播卡片的默认位置"); return; }
     if ([kind isEqualToString:@"nav"]) { DyyinPresentController(self, DyyinSettingsPageController(key)); return; }
     if ([kind isEqualToString:@"number"]) { [self editNumber:row]; return; }
@@ -2667,7 +2701,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     }
     if ([kind isEqualToString:@"color"]) {
         self.colorKey = key; UIColorPickerViewController *picker = [UIColorPickerViewController new];
-        picker.supportsAlpha = NO; picker.selectedColor = DyyinColorFromHex(DyyinString(key), DyyinAccent()); picker.delegate = self;
+        picker.supportsAlpha = NO; picker.selectedColor = DyyinColorFromHex(DyyinString(key), [key isEqualToString:@"liveEntries.capsuleTextColor"] ? UIColor.whiteColor : DyyinAccent()); picker.delegate = self;
         picker.title = row[@"title"]; picker.overrideUserInterfaceStyle = DyyinInterfaceStyle();
         [self presentViewController:picker animated:YES completion:nil]; return;
     }

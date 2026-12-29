@@ -17,7 +17,7 @@
 #import "DyyinListClear.h"
 #import <math.h>
 
-NSString *const DyyinVersion = @"1.0";
+NSString *const DyyinVersion = @"1.0.45";
 #ifndef DYYIN_BUILD_TIME
 #define DYYIN_BUILD_TIME "未记录"
 #endif
@@ -70,7 +70,7 @@ NSDictionary *DyyinDefaultValues(void) {
         @"seatAudience.refresh": @5, @"seatAudience.countFormat": @"exact", @"seatAudience.digitsOnly": @NO,
         @"seatAudience.fontSize": @10, @"seatAudience.backgroundColor": @"#171923",
         @"seatAudience.textColor": @"#FFFFFF", @"seatAudience.opacity": @.72,
-        @"liveInfo.viewers": @NO, @"liveInfo.countFormat": @"compact", @"liveInfo.refresh": @3,
+        @"liveInfo.everyCard": @YES, @"liveInfo.viewers": @NO, @"liveInfo.countFormat": @"compact", @"liveInfo.refresh": @1,
         @"liveInfo.duration": @NO, @"liveInfo.cardDuration": @NO, @"liveInfo.textColor": @"#FFFFFF",
         @"liveInfo.backgroundColor": @"#000000", @"liveInfo.opacity": @0.64, @"liveInfo.fontSize": @13,
         @"liveInfo.cardAppearance": @{@"alignment": @"center", @"order": @"viewersFirst", @"scale": @1.0},
@@ -78,7 +78,7 @@ NSDictionary *DyyinDefaultValues(void) {
         @"livePK.enabled": @NO, @"livePK.scale": @1, @"livePK.opacity": @.58,
         @"livePK.backgroundColor": @"#141620", @"livePK.textColor": @"#FFFFFF", @"livePK.fontSize": @10,
         @"livePK.scoreColor": @"#FFFFFF", @"livePK.scoreSize": @11,
-        @"liveEntries.collect": @NO, @"liveEntries.collectDuration": @NO, @"liveEntries.snapToEdge": @YES, @"liveEntries.opacity": @.55, @"liveEntries.glassStyle": @"liquid",
+        @"liveEntries.collect": @NO, @"liveEntries.collectDuration": @NO, @"liveEntries.snapToEdge": @YES, @"liveEntries.opacity": @.55, @"liveEntries.glassStyle": @"liquid", @"liveEntries.capsuleTextColor": @"follow",
         @"shareParser.hideEnabled": @NO, @"shareParser.hiddenTitles": @"", @"shareParser.customTitles": @"", @"shareParser.showParserButton": @NO, @"shareParser.endpoint": @"", @"shareParser.style": @0, @"shareParser.width": @.90, @"shareParser.height": @.84, @"shareParser.opacity": @.96,
         @"shareParser.showAuthor": @YES, @"shareParser.showAvatar": @YES, @"shareParser.showBio": @YES, @"shareParser.showVideo": @YES, @"shareParser.showCaption": @YES, @"shareParser.showViews": @YES, @"shareParser.showDate": @YES, @"shareParser.showIP": @YES, @"shareParser.showMusic": @YES,
         @"shareParser.showLikes": @YES, @"shareParser.showComments": @YES, @"shareParser.showFavorites": @YES, @"shareParser.showShares": @YES, @"shareParser.showDownloads": @YES, @"shareParser.showRecommendations": @YES,
@@ -225,7 +225,7 @@ void DyyinSet(NSString *key, id value) {
         if (![value respondsToSelector:@selector(doubleValue)]) return;
         value = @(DyyinLiveLikePause([value doubleValue]));
     }
-    NSDictionary *ranges = @{@"liveTools.cardIdentity.backgroundOpacity": @[@0,@1], @"liveEntries.opacity": @[@0.25, @1], @"liveInfo.refresh": @[@2, @10], @"liveInfo.fontSize": @[@11,@19], @"liveInfo.opacity": @[@0.15,@1], @"time.fontSize": @[@9, @17], @"time.opacity": @[@0.35, @1],
+    NSDictionary *ranges = @{@"liveTools.cardIdentity.backgroundOpacity": @[@0,@1], @"liveEntries.opacity": @[@0.25, @1], @"liveInfo.refresh": @[@1, @10], @"liveInfo.fontSize": @[@11,@19], @"liveInfo.opacity": @[@0.15,@1], @"time.fontSize": @[@9, @17], @"time.opacity": @[@0.35, @1],
         @"liveTools.identityOpacity": @[@.25,@1], @"liveTools.schedulerOpacity": @[@.25,@1],
         @"liveAnalysis.entryOpacity": @[@.25,@1], @"redEnvelope.entryOpacity": @[@.25,@1],
         @"lucky.entryOpacity": @[@.25,@1], @"superLucky.entryOpacity": @[@.25,@1],
@@ -488,8 +488,14 @@ void DyyinStyleController(UIViewController *controller) {
     controller.extendedLayoutIncludesOpaqueBars = embedded;
     if (embedded && [controller.view isKindOfClass:UITableView.class]) {
         UITableView *table=(UITableView *)controller.view;
-        table.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
-        table.automaticallyAdjustsScrollIndicatorInsets=NO;
+        if (table.contentInsetAdjustmentBehavior!=UIScrollViewContentInsetAdjustmentNever) {
+            // 转场中途改 inset 行为会让内容钻到导航栏下残影：保持顶部位置不变
+            CGFloat top=table.adjustedContentInset.top;
+            table.contentInsetAdjustmentBehavior=UIScrollViewContentInsetAdjustmentNever;
+            table.automaticallyAdjustsScrollIndicatorInsets=NO;
+            if (!controller.transitionCoordinator && table.contentOffset.y < -top)
+                table.contentOffset=CGPointMake(table.contentOffset.x,-top);
+        }
     }
     controller.navigationItem.backButtonTitle = @"返回";
     controller.view.backgroundColor = DyyinBackground();
@@ -609,6 +615,9 @@ void DyyinStyleController(UIViewController *controller) {
 - (void)dyyin_prepareController:(UIViewController *)controller {
     controller.overrideUserInterfaceStyle = DyyinInterfaceStyle();
     [controller loadViewIfNeeded]; DyyinStyleController(controller);
+    // 已备好的页面不要在 willShow 转场中重建返回按钮，避免导航栏残影重叠
+    UIView *existing=controller.navigationItem.leftBarButtonItem.customView;
+    if ([existing isKindOfClass:UIButton.class] && [(UIButton *)existing actionsForTarget:self forControlEvent:UIControlEventTouchUpInside].count) return;
     UIButton *back = [UIButton buttonWithType:UIButtonTypeSystem];
     [back setTitle:@"返回" forState:UIControlStateNormal];
     [back setImage:[UIImage systemImageNamed:@"chevron.backward" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:17 weight:UIImageSymbolWeightSemibold]] forState:UIControlStateNormal];
@@ -760,6 +769,10 @@ void DyyinStyleController(UIViewController *controller) {
 }
 - (void)navigationController:(UINavigationController *)navigationController didShowViewController:(UIViewController *)controller animated:(BOOL)animated {
     self.changingPage = NO;
+    // 转场结束清理残留变换并强制布局，防止旧页叠在新页上
+    controller.view.transform=CGAffineTransformIdentity;
+    controller.view.alpha=1;
+    [controller.view setNeedsLayout]; [controller.view layoutIfNeeded];
     if (self.quickReturning) {
         self.quickReturning=NO;
         [self.view setNeedsLayout];

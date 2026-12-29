@@ -5,6 +5,7 @@
 #import "DyyinSeatAudiencePK.h"
 #import "DyyinLivePKBar.h"
 #import "DyyinLiveInfo.h"
+#import "DyyinLiveFloatingButton.h"
 #import "DyyinLiveRoomContext.h"
 #import "DyyinLiveTools.h"
 #import <QuartzCore/QuartzCore.h>
@@ -29,7 +30,7 @@
 @property(nonatomic, copy) NSString *roomID;
 @property(nonatomic, copy) NSString *accountID;
 @property(nonatomic, strong) NSMutableDictionary<NSString *, DyyinSeatAudienceReading *> *readings;
-@property(nonatomic, strong) NSMutableDictionary<NSString *, UILabel *> *badges;
+@property(nonatomic, strong) NSMutableDictionary<NSString *, UIView *> *badges;
 @property(nonatomic) NSTimeInterval layoutAt, nextTrackSearch;
 @property(nonatomic, weak) UIView *pkTrack;
 @property(nonatomic, strong) NSHashTable<UIView *> *tickets;
@@ -227,7 +228,7 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
     CGFloat scale = DyyinNumber(@"seatAudience.scale");
     UIFont *font = [UIFont monospacedDigitSystemFontOfSize:DyyinNumber(@"seatAudience.fontSize") weight:UIFontWeightSemibold];
     CGFloat height = ceil(font.lineHeight + 4 * scale);
-    value = DyyinSeatFormatCount(value, [DyyinString(@"seatAudience.countFormat") isEqual:@"compact"]);
+    value = DyyinSeatFormatCount(value, [DyyinString(@"liveInfo.countFormat") isEqual:@"compact"]);
     NSString *full = [@"在线 " stringByAppendingString:value];
     NSString *line = DyyinBool(@"seatAudience.digitsOnly") ? value : full;
     CGFloat width = ceil([line sizeWithAttributes:@{NSFontAttributeName:font}].width + 8 * scale);
@@ -238,13 +239,22 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
         frame = DyyinSeatClearFrame(available, CGSizeMake(width, height), preferred, occupied, count);
     }
     if (CGRectIsNull(frame)) return @"badge_does_not_fit";
-    UILabel *badge = state.badges[binding.uid];
-    if (!badge) {
-        badge = [UILabel new];
+    // 1.0.44 连线在线人数胶囊统一液态玻璃：容器+内层 label，
+    // 玻璃层由 DyyinApplyLiveEntryGlass 插入容器底层，文字在上层不被模糊盖住。
+    UIView *badge = state.badges[binding.uid];
+    UILabel *label = (UILabel *)[badge viewWithTag:7341];
+    if (!badge || !label) {
+        [badge removeFromSuperview];
+        badge = [UIView new];
         badge.userInteractionEnabled = NO;
-        badge.textAlignment = NSTextAlignmentCenter;
         badge.isAccessibilityElement = YES;
-        badge.clipsToBounds = YES;
+        label = [UILabel new];
+        label.tag = 7341;
+        label.userInteractionEnabled = NO;
+        label.isAccessibilityElement = NO;
+        label.textAlignment = NSTextAlignmentCenter;
+        label.backgroundColor = UIColor.clearColor;
+        [badge addSubview:label];
         state.badges[binding.uid]=badge;
     }
 
@@ -254,13 +264,26 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
     badge.hidden = NO;
     badge.alpha = 1;
     if (!CGRectEqualToRect(badge.frame, frame)) badge.frame = frame;
-    UIColor *back = DyyinColorFromHex(DyyinString(@"seatAudience.backgroundColor"), [UIColor colorWithWhite:.10 alpha:1]);
-    badge.backgroundColor = [back colorWithAlphaComponent:DyyinNumber(@"seatAudience.opacity")];
-    badge.textColor = DyyinColorFromHex(DyyinString(@"seatAudience.textColor"), UIColor.whiteColor);
-    badge.font = font;
-    if (![badge.text isEqual:line]) badge.text = line;
+    label.frame = badge.bounds;
+    // 跟随外观设置「胶囊风格」liveEntries.glassStyle +「胶囊字体颜色」，
+    // 与广场卡/悬浮入口/Toast 等全部胶囊同一套；原版档恢复连线自有底色。
+    BOOL glass = DyyinApplyLiveEntryGlass(badge, height / 2);
+    [badge bringSubviewToFront:label];
+    label.frame = badge.bounds;
+    if (glass) {
+        BOOL light = [DyyinLiveEntryGlassStyle() isEqualToString:@"light"];
+        label.textColor = DyyinCapsuleTextColor() ?: (light ? UIColor.labelColor : UIColor.whiteColor);
+    } else {
+        UIColor *back = DyyinColorFromHex(DyyinString(@"seatAudience.backgroundColor"), [UIColor colorWithWhite:.10 alpha:1]);
+        badge.backgroundColor = [back colorWithAlphaComponent:DyyinNumber(@"seatAudience.opacity")];
+        badge.clipsToBounds = YES;
+        badge.layer.cornerRadius = height / 2;
+        badge.layer.shadowOpacity = 0;
+        label.textColor = DyyinCapsuleTextColor() ?: DyyinColorFromHex(DyyinString(@"seatAudience.textColor"), UIColor.whiteColor);
+    }
+    label.font = font;
+    if (![label.text isEqual:line]) label.text = line;
     badge.accessibilityLabel = full;
-    badge.layer.cornerRadius = height / 2;
     [rendered addObject:binding.uid];
     return nil;
 }
@@ -268,11 +291,11 @@ static NSString *SeatDraw(DyyinSeatAudienceState *state, DyyinSeatAudienceBindin
 @implementation DyyinSeatAudienceState
 
 - (void)dealloc {
-    for (UILabel *badge in self.badges.allValues) [badge removeFromSuperview];
+    for (UIView *badge in self.badges.allValues) [badge removeFromSuperview];
 }
 
 - (void)clear {
-    for (UILabel *badge in self.badges.allValues) [badge removeFromSuperview];
+    for (UIView *badge in self.badges.allValues) [badge removeFromSuperview];
     [self.badges removeAllObjects];
     [self.readings removeAllObjects];
     self.provider = nil; self.pkTrack=nil; self.tickets=nil; self.nextTrackSearch=0;
@@ -492,7 +515,10 @@ void DyyinSeatAudienceInvalidateLayout(void) {
 }
 
 static void SeatPreferencesChanged(NSString *key) {
-    if (key.length && ![key hasPrefix:@"seatAudience."]) return;
+    // 胶囊风格/字体颜色变化也要即时刷新连线胶囊，不等下一轮布局
+    if (key.length && ![key hasPrefix:@"seatAudience."] &&
+        ![key isEqualToString:@"liveEntries.glassStyle"] &&
+        ![key isEqualToString:@"liveEntries.capsuleTextColor"]) return;
     if (!DyyinBool(@"seatAudience.enabled")) {
         for (DyyinSeatAudienceState *state in SeatStates.allObjects) DyyinSeatAudienceStop(state.owner);
     } else if (!SeatStates.allObjects.count && SeatLastOwner && DyyinLiveToolsOwnerIsCurrent(SeatLastOwner,SeatLastRoom)) {

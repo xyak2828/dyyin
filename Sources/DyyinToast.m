@@ -89,7 +89,7 @@
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    if (DyyinApplyLiveEntryGlass(self,18)) self.label.textColor=[DyyinLiveEntryGlassStyle() isEqualToString:@"light"] ? UIColor.labelColor : UIColor.whiteColor;
+    if (DyyinApplyLiveEntryGlass(self,18)) self.label.textColor=DyyinCapsuleTextColor() ?: ([DyyinLiveEntryGlassStyle() isEqualToString:@"light"] ? UIColor.labelColor : UIColor.whiteColor);
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
