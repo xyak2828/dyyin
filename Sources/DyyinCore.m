@@ -17,7 +17,7 @@
 #import "DyyinListClear.h"
 #import <math.h>
 
-NSString *const DyyinVersion = @"1.0.46";
+NSString *const DyyinVersion = @"1.0.81";
 #ifndef DYYIN_BUILD_TIME
 #define DYYIN_BUILD_TIME "未记录"
 #endif
@@ -69,7 +69,7 @@ NSDictionary *DyyinDefaultValues(void) {
         @"seatAudience.enabled": @NO, @"seatAudience.position": @"topRight", @"seatAudience.scale": @1,
         @"seatAudience.refresh": @5, @"seatAudience.countFormat": @"exact", @"seatAudience.digitsOnly": @NO,
         @"seatAudience.fontSize": @10, @"seatAudience.backgroundColor": @"#171923",
-        @"seatAudience.textColor": @"#FFFFFF", @"seatAudience.opacity": @.72,
+        @"seatAudience.textColor": @"#FFFFFF", @"seatAudience.opacity": @.72, @"seatAudience.diag": @"",
         @"liveInfo.everyCard": @YES, @"liveInfo.viewers": @NO, @"liveInfo.countFormat": @"compact", @"liveInfo.refresh": @1,
         @"liveInfo.duration": @NO, @"liveInfo.cardDuration": @NO, @"liveInfo.textColor": @"#FFFFFF",
         @"liveInfo.backgroundColor": @"#000000", @"liveInfo.opacity": @0.64, @"liveInfo.fontSize": @13,
@@ -79,7 +79,7 @@ NSDictionary *DyyinDefaultValues(void) {
         @"livePK.backgroundColor": @"#141620", @"livePK.textColor": @"#FFFFFF", @"livePK.fontSize": @10,
         @"livePK.scoreColor": @"#FFFFFF", @"livePK.scoreSize": @11,
         @"liveEntries.collect": @NO, @"liveEntries.collectDuration": @NO, @"liveEntries.snapToEdge": @YES, @"liveEntries.opacity": @.55, @"liveEntries.glassStyle": @"liquid", @"liveEntries.capsuleTextColor": @"follow",
-        @"shareParser.hideEnabled": @NO, @"shareParser.hiddenTitles": @"", @"shareParser.customTitles": @"", @"shareParser.showParserButton": @NO, @"shareParser.endpoint": @"", @"shareParser.style": @0, @"shareParser.width": @.90, @"shareParser.height": @.84, @"shareParser.opacity": @.96,
+        @"shareParser.hideEnabled": @NO, @"shareParser.hiddenTitles": @"", @"shareParser.customTitles": @"", @"shareParser.showParserButton": @NO, @"shareParser.showOriginalButton": @YES, @"shareParser.originalPlayback": @NO, @"shareParser.originalDiag": @"", @"shareParser.endpoint": @"", @"shareParser.style": @0, @"shareParser.width": @.90, @"shareParser.height": @.84, @"shareParser.opacity": @.96,
         @"shareParser.showAuthor": @YES, @"shareParser.showAvatar": @YES, @"shareParser.showBio": @YES, @"shareParser.showVideo": @YES, @"shareParser.showCaption": @YES, @"shareParser.showViews": @YES, @"shareParser.showDate": @YES, @"shareParser.showIP": @YES, @"shareParser.showMusic": @YES,
         @"shareParser.showLikes": @YES, @"shareParser.showComments": @YES, @"shareParser.showFavorites": @YES, @"shareParser.showShares": @YES, @"shareParser.showDownloads": @YES, @"shareParser.showRecommendations": @YES,
         @"liveTools.identityOpacity": @.55, @"liveTools.schedulerOpacity": @.55,
@@ -188,6 +188,14 @@ double DyyinNumber(NSString *key) { return [DyyinPreferences() doubleForKey:key]
 NSString *DyyinString(NSString *key) {
     id value = [DyyinPreferences() objectForKey:key];
     return [value isKindOfClass:NSString.class] ? value : @"";
+}
+
+// 1.0.63 任意自定义解析接口通用适配；公开源码默认接口为空，填了用填的。
+static NSString *const DyyinDefaultShareParserEndpoint = @""; // 公开源码不含默认解析接口（含 key），请在设置里填写自定义接口
+NSString *DyyinShareParserEndpoint(void) {
+    NSString *custom = [DyyinString(@"shareParser.endpoint")
+        stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return custom.length ? custom : DyyinDefaultShareParserEndpoint;
 }
 static NSString *DyyinNormalizeMarker(NSString *value, NSString *fallback) {
     if (![value isKindOfClass:NSString.class]) return fallback;

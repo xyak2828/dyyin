@@ -247,6 +247,7 @@ static BOOL DyyinToastStoredEnabled(id value) {
     return [value isKindOfClass:NSNumber.class] ? [value boolValue] : YES;
 }
 BOOL DyyinToastAllowedByPreferences(NSDictionary *preferences, NSString *channel, NSString *message) {
+    if ([channel isEqual:@"originalPlayback"]) return YES;
     if (![preferences isKindOfClass:NSDictionary.class]) return YES;
     return DyyinToastStoredEnabled(preferences[DyyinToastEnabledKey]) &&
         DyyinToastStoredEnabled(preferences[DyyinToastPreferenceKeyForChannel(channel, message)]);
@@ -256,6 +257,8 @@ BOOL DyyinToastAllowedByPreferences(NSDictionary *preferences, NSString *channel
 #import "DyyinCore.h"
 
 BOOL DyyinToastEnabledForChannel(NSString *channel, NSString *message) {
+    // 原画成功/失败提示必弹：不受作品解析提示开关/Toast 总开关拦截
+    if ([channel isEqual:@"originalPlayback"]) return YES;
     NSUserDefaults *preferences = DyyinPreferences();
     return DyyinToastStoredEnabled([preferences objectForKey:DyyinToastEnabledKey]) &&
         DyyinToastStoredEnabled([preferences objectForKey:DyyinToastPreferenceKeyForChannel(channel, message)]);

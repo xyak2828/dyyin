@@ -46,7 +46,7 @@ static BOOL DyyinShareMenuBounded(NSArray *rows) {
     for (id row in rows) if ([row isKindOfClass:NSArray.class]) { total+=[row count]; if (total>512) return NO; }
     return YES;
 }
-NSArray *DyyinShareFilterMenuRows(NSArray *rows,NSArray<NSString *> *hiddenTitles,BOOL parserEnabled) {
+NSArray *DyyinShareFilterMenuRows(NSArray *rows,NSArray<NSString *> *hiddenTitles,BOOL customEnabled) {
     if (!DyyinShareMenuBounded(rows) || hiddenTitles.count>128) return rows;
     NSMutableSet *titles=[NSMutableSet new];
     for (id raw in hiddenTitles) { NSString *title=DyyinShareMenuText(raw); if (title.length) [titles addObject:title]; }
@@ -57,11 +57,15 @@ NSArray *DyyinShareFilterMenuRows(NSArray *rows,NSArray<NSString *> *hiddenTitle
         for (id item in row) if (!titles.count || !DyyinShareMenuHidden(item,titles)) [items addObject:item];
         if (items.count) [filtered addObject:[items copy]];
     }
-    return parserEnabled && !filtered.count ? @[@[]] : [filtered copy];
+    return customEnabled && !filtered.count ? @[@[]] : [filtered copy];
 }
 
-static NSUInteger DyyinShareMenuRank(id model,NSArray *order,id parser) {
-    if (model==parser) { NSUInteger rank=[order indexOfObject:@"解析作品"]; return rank; }
+static NSUInteger DyyinShareMenuRank(id model,NSArray *order,NSArray *customItems) {
+    if ([customItems containsObject:model]) {
+        NSString *title=DyyinShareMenuRead(model,@"title");
+        if ([title isKindOfClass:NSString.class]) return [order indexOfObject:title];
+        return NSNotFound;
+    }
     NSArray *names=DyyinShareMenuNames(model);
     for (NSUInteger i=0;i<order.count;i++) {
         NSString *title=DyyinShareMenuText(order[i]);
@@ -69,23 +73,23 @@ static NSUInteger DyyinShareMenuRank(id model,NSArray *order,id parser) {
     }
     return NSNotFound;
 }
-NSArray *DyyinShareArrangeMenuRows(NSArray *rows,NSArray<NSString *> *order,id parserItem) {
+NSArray *DyyinShareArrangeMenuRows(NSArray *rows,NSArray<NSString *> *order,NSArray *customItems) {
     if (!DyyinShareMenuBounded(rows) || order.count>128) return rows;
     NSMutableArray *items=[NSMutableArray new],*sizes=[NSMutableArray new];
     for (id row in rows) if ([row isKindOfClass:NSArray.class]) {
         NSMutableArray *clean=[NSMutableArray new];
-        for (id item in row) if (item!=parserItem) [clean addObject:item];
+        for (id item in row) if (![customItems containsObject:item]) [clean addObject:item];
         if (clean.count) { [items addObjectsFromArray:clean]; [sizes addObject:@(clean.count)]; }
     }
-    if (parserItem) {
-        [items addObject:parserItem];
-        if (sizes.count) sizes[sizes.count-1]=@([sizes.lastObject unsignedIntegerValue]+1);
-        else [sizes addObject:@1];
+    if (customItems.count) {
+        [items addObjectsFromArray:customItems];
+        if (sizes.count) sizes[sizes.count-1]=@([sizes.lastObject unsignedIntegerValue]+customItems.count);
+        else [sizes addObject:@(customItems.count)];
     }
     if (order.count) {
 
         NSMutableArray *ranked=[NSMutableArray new];
-        for (NSUInteger i=0;i<items.count;i++) [ranked addObject:@{@"item":items[i],@"rank":@(DyyinShareMenuRank(items[i],order,parserItem)),@"position":@(i)}];
+        for (NSUInteger i=0;i<items.count;i++) [ranked addObject:@{@"item":items[i],@"rank":@(DyyinShareMenuRank(items[i],order,customItems)),@"position":@(i)}];
         [ranked sortUsingComparator:^NSComparisonResult(NSDictionary *a,NSDictionary *b) {
             NSComparisonResult rank=[a[@"rank"] compare:b[@"rank"]];
             return rank==NSOrderedSame ? [a[@"position"] compare:b[@"position"]] : rank;
@@ -107,19 +111,19 @@ BOOL DyyinShareSameRows(NSArray *left,NSArray *right) {
     for (NSUInteger i=0;i<left.count;i++) if (!DyyinShareSameItems(left[i],right[i])) return NO;
     return YES;
 }
-NSArray *DyyinShareBaseMenuRows(NSArray *incoming,NSArray *previous,NSArray *original,id parserItem) {
+NSArray *DyyinShareBaseMenuRows(NSArray *incoming,NSArray *previous,NSArray *original,NSArray *customItems) {
     NSArray *source=[incoming isKindOfClass:NSArray.class] ? incoming : @[];
     if ([original isKindOfClass:NSArray.class] && [previous isKindOfClass:NSArray.class] && DyyinShareSameRows(source,previous)) source=original;
     NSMutableArray *rows=[NSMutableArray new];
     for (id row in source) {
         if (![row isKindOfClass:NSArray.class]) continue;
         NSMutableArray *clean=[NSMutableArray new];
-        for (id item in row) if (item!=parserItem) [clean addObject:item];
+        for (id item in row) if (![customItems containsObject:item]) [clean addObject:item];
         [rows addObject:[clean copy]];
     }
     return [rows copy];
 }
-NSArray *DyyinShareLegacyMenuRows(NSArray *rows,NSArray<NSString *> *hidden,NSArray<NSString *> *order,id parserItem) {
+NSArray *DyyinShareLegacyMenuRows(NSArray *rows,NSArray<NSString *> *hidden,NSArray<NSString *> *order,NSArray *customItems) {
     NSArray *first=rows.count && [rows[0] isKindOfClass:NSArray.class] ? rows[0] : @[];
     NSArray *second=rows.count>1 && [rows[1] isKindOfClass:NSArray.class] ? rows[1] : @[];
 
@@ -127,7 +131,7 @@ NSArray *DyyinShareLegacyMenuRows(NSArray *rows,NSArray<NSString *> *hidden,NSAr
     NSMutableArray *result=[NSMutableArray new];
     for (NSUInteger i=0;i<2;i++) {
         NSArray *filtered=DyyinShareFilterMenuRows(@[i ? second : first],hidden,NO);
-        NSArray *arranged=DyyinShareArrangeMenuRows(filtered,order,i==parserRow ? parserItem : nil);
+        NSArray *arranged=DyyinShareArrangeMenuRows(filtered,order,i==parserRow ? customItems : @[]);
         [result addObject:arranged.firstObject ?: @[]];
     }
     return result;

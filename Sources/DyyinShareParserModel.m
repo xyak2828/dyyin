@@ -3,21 +3,7 @@
 #import "DyyinShareCityCodes.h"
 #import <math.h>
 
-static NSDictionary *DyyinShareModelUnwrap(id json) {
-    id current=json;
-    for (NSUInteger depth=0;depth<6;depth++) {
-        if ([current isKindOfClass:NSArray.class]) current=[current firstObject];
-        if (![current isKindOfClass:NSDictionary.class]) return nil;
-        id nested=nil;
-        for (NSString *key in @[@"data",@"result",@"aweme_detail",@"video_info",@"item"]) {
-            id candidate=[(NSDictionary *)current objectForKey:key];
-            if ([candidate isKindOfClass:NSDictionary.class] || [candidate isKindOfClass:NSArray.class]) { nested=candidate; break; }
-        }
-        if (!nested) return current;
-        current=nested;
-    }
-    return [current isKindOfClass:NSDictionary.class] ? current : nil;
-}
+static NSDictionary *DyyinShareModelUnwrap(id json);
 
 static id DyyinShareModelValue(id object, NSString *path) {
     if (!object || ![path isKindOfClass:NSString.class]) return nil;
@@ -37,9 +23,43 @@ static id DyyinShareModelValue(id object, NSString *path) {
     } @catch (NSException *exception) { (void)exception; return nil; }
 }
 
+static NSString *DyyinShareNormKey(NSString *key) {
+    NSMutableString *norm=[NSMutableString new];
+    NSString *lower=[key lowercaseString];
+    for (NSUInteger i=0;i<lower.length;i++) {
+        unichar c=[lower characterAtIndex:i];
+        if (c=='_' || c=='-' || c==' ' || c=='.') continue;
+        [norm appendFormat:@"%C",c];
+    }
+    return norm;
+}
+static id DyyinShareModelValueCI(id object, NSString *path) {
+    if (!object || ![path isKindOfClass:NSString.class]) return nil;
+    @try {
+        id value=object;
+        for (NSString *component in [path componentsSeparatedByString:@"."]) {
+            if ([value isKindOfClass:NSDictionary.class]) {
+                id exact=[(NSDictionary *)value objectForKey:component];
+                if (exact && exact!=NSNull.null) { value=exact; continue; }
+                NSString *want=DyyinShareNormKey(component); id found=nil;
+                for (id key in (NSDictionary *)value) {
+                    if (![key isKindOfClass:NSString.class]) continue;
+                    if ([DyyinShareNormKey(key) isEqual:want]) { found=[(NSDictionary *)value objectForKey:key]; break; }
+                }
+                value=found;
+            } else if ([value isKindOfClass:NSArray.class]) {
+                NSUInteger index=component.integerValue;
+                if (!component.length || index >= [(NSArray *)value count]) return nil;
+                value=[(NSArray *)value objectAtIndex:index];
+            } else return nil;
+            if (!value || value==NSNull.null) return nil;
+        }
+        return value;
+    } @catch (NSException *exception) { (void)exception; return nil; }
+}
 static id DyyinShareModelPick(id object, NSArray<NSString *> *paths) {
     for (NSString *path in paths) {
-        id value=DyyinShareModelValue(object,path);
+        id value=DyyinShareModelValue(object,path) ?: DyyinShareModelValueCI(object,path);
         if (!value || value==NSNull.null) continue;
         if ([value isKindOfClass:NSString.class] && ![value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet].length) continue;
         if (([value isKindOfClass:NSDictionary.class] || [value isKindOfClass:NSArray.class]) && ![value count]) continue;
@@ -64,16 +84,199 @@ static NSString *DyyinShareModelURL(id value) {
         return @"";
     }
     if ([value isKindOfClass:NSDictionary.class])
-        return DyyinShareModelURL(DyyinShareModelPick(value,@[@"url_list.0",@"url_list",@"urlList.0",@"urlList",@"url",@"uri"]));
+        return DyyinShareModelURL(DyyinShareModelPick(value,@[@"url_list.0",@"url_list",@"urlList.0",@"urlList",@"image_url",@"imageUrl",@"url",@"uri",@"src",@"href",@"link",@"origin_url",@"originUrl",@"download_url",@"downloadUrl",@"play_url",@"playUrl",@"video_url",@"videoUrl",@"file_url",@"media_url",@"direct_url"]));
     return @"";
 }
 
 static NSString *DyyinShareModelFirstURL(id object, NSArray<NSString *> *paths) {
     for (NSString *path in paths) {
-        NSString *url=DyyinShareModelURL(DyyinShareModelValue(object,path));
+        NSString *url=DyyinShareModelURL(DyyinShareModelValue(object,path) ?: DyyinShareModelValueCI(object,path));
         if (url.length) return url;
     }
     return @"";
+}
+
+
+#pragma mark - Generic custom parser adaptation (any API shape)
+
+// Extract http(s) links embedded in plain text / HTML / escaped JSON strings.
+static NSArray<NSString *> *DyyinShareExtractURLs(NSString *text) {
+    NSMutableArray<NSString *> *urls=[NSMutableArray new];
+    if (![text isKindOfClass:NSString.class] || !text.length) return urls;
+    NSString *clean=[[text stringByReplacingOccurrencesOfString:@"\\/" withString:@"/"]
+        stringByReplacingOccurrencesOfString:@"&amp;" withString:@"&"];
+    NSRegularExpression *regex=[NSRegularExpression regularExpressionWithPattern:@"https?://[^\\s\"'<>\\\\]+"
+        options:NSRegularExpressionCaseInsensitive error:nil];
+    for (NSTextCheckingResult *match in [regex matchesInString:clean options:0 range:NSMakeRange(0,clean.length)]) {
+        NSString *url=[clean substringWithRange:match.range];
+        while (url.length && [@[@".",@",",@";",@")",@"]",@"}",@">"] containsObject:[url substringFromIndex:url.length-1]])
+            url=[url substringToIndex:url.length-1];
+        url=DyyinShareModelURL(url);
+        if (url.length && ![urls containsObject:url]) [urls addObject:url];
+        if (urls.count>=100) break;
+    }
+    return urls;
+}
+// Douyin work/profile page links are not downloadable media.
+static BOOL DyyinShareIsPageURL(NSString *value) {
+    NSURLComponents *parts=[NSURLComponents componentsWithString:value ?: @""];
+    NSString *host=parts.host.lowercaseString ?: @"", *path=parts.path.lowercaseString ?: @"";
+    BOOL douyin=[host containsString:@"douyin.com"] || [host containsString:@"iesdouyin.com"];
+    if (douyin && ([path hasPrefix:@"/video/"] || [path hasPrefix:@"/note/"] ||
+                   [path hasPrefix:@"/user/"] || [path hasPrefix:@"/share/"])) return YES;
+    return NO;
+}
+// 0 unknown, 1 video, 2 image, 3 audio
+static NSInteger DyyinShareURLKind(NSString *value) {
+    NSURLComponents *parts=[NSURLComponents componentsWithString:value ?: @""];
+    NSString *ext=parts.URL.pathExtension.lowercaseString ?: @"";
+    if ([@[@"mp4",@"mov",@"m4v",@"webm",@"mkv"] containsObject:ext]) return 1;
+    if ([@[@"jpg",@"jpeg",@"png",@"webp",@"heic",@"heif",@"gif",@"avif",@"bmp"] containsObject:ext]) return 2;
+    if ([@[@"mp3",@"m4a",@"aac",@"wav",@"ogg",@"flac"] containsObject:ext]) return 3;
+    for (NSURLQueryItem *item in parts.queryItems) {
+        if (![item.name.lowercaseString isEqual:@"mime_type"]) continue;
+        NSString *mime=item.value.lowercaseString ?: @"";
+        if ([mime containsString:@"video"]) return 1;
+        if ([mime containsString:@"image"]) return 2;
+        if ([mime containsString:@"audio"]) return 3;
+    }
+    return 0;
+}
+// Parse JSON text, JSONP callback(...), or JSON embedded in surrounding text.
+static id DyyinShareParseTextJSON(NSString *text) {
+    if (![text isKindOfClass:NSString.class]) return nil;
+    NSString *trimmed=[text stringByTrimmingCharactersInSet:
+        [NSCharacterSet characterSetWithCharactersInString:@" \t\r\n\uFEFF"]];
+    if (!trimmed.length) return nil;
+    NSMutableArray<NSString *> *candidates=[NSMutableArray arrayWithObject:trimmed];
+    NSRange open=[trimmed rangeOfString:@"("], close=[trimmed rangeOfString:@")" options:NSBackwardsSearch];
+    if (open.location!=NSNotFound && close.location!=NSNotFound && close.location>open.location+1 &&
+        open.location<64 && ![trimmed hasPrefix:@"{"] && ![trimmed hasPrefix:@"["])
+        [candidates addObject:[trimmed substringWithRange:NSMakeRange(open.location+1,close.location-open.location-1)]];
+    NSRange brace=[trimmed rangeOfString:@"{"], bracket=[trimmed rangeOfString:@"["];
+    NSUInteger first=MIN(brace.location==NSNotFound ? trimmed.length : brace.location,
+                         bracket.location==NSNotFound ? trimmed.length : bracket.location);
+    NSRange lastBrace=[trimmed rangeOfString:@"}" options:NSBackwardsSearch];
+    NSRange lastBracket=[trimmed rangeOfString:@"]" options:NSBackwardsSearch];
+    NSUInteger last=MAX(lastBrace.location==NSNotFound ? 0 : lastBrace.location+1,
+                        lastBracket.location==NSNotFound ? 0 : lastBracket.location+1);
+    if (first<trimmed.length && last>first)
+        [candidates addObject:[trimmed substringWithRange:NSMakeRange(first,last-first)]];
+    for (NSString *candidate in candidates) {
+        NSData *data=[candidate dataUsingEncoding:NSUTF8StringEncoding];
+        if (!data.length || data.length>4*1024*1024) continue;
+        id parsed=[NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingFragmentsAllowed error:nil];
+        if ([parsed isKindOfClass:NSDictionary.class] || [parsed isKindOfClass:NSArray.class]) return parsed;
+        if ([parsed isKindOfClass:NSString.class] && ![parsed isEqual:trimmed]) {
+            id nested=DyyinShareParseTextJSON(parsed);
+            if (nested) return nested;
+        }
+    }
+    return nil;
+}
+// Plain link list -> synthetic work data.
+static NSDictionary *DyyinShareSyntheticData(NSArray<NSString *> *urls) {
+    NSMutableArray<NSString *> *videos=[NSMutableArray new], *images=[NSMutableArray new], *audios=[NSMutableArray new];
+    for (NSString *url in urls) {
+        if (DyyinShareIsPageURL(url)) continue;
+        NSInteger kind=DyyinShareURLKind(url);
+        if (kind==1) [videos addObject:url];
+        else if (kind==2) [images addObject:url];
+        else if (kind==3) [audios addObject:url];
+        else if (!videos.count) [videos addObject:url]; // bare direct link: assume video
+    }
+    if (!videos.count && !images.count && !audios.count) return nil;
+    NSMutableDictionary *data=[NSMutableDictionary new];
+    if (videos.count) data[@"url"]=videos.firstObject;
+    if (images.count && !videos.count) data[@"images"]=[images copy];
+    else if (images.count) data[@"cover"]=images.firstObject;
+    if (audios.count) data[@"music_url"]=audios.firstObject;
+    return data;
+}
+// Deep scan unknown nesting for media links, classified by extension + key hints.
+static void DyyinShareDeepCollect(id value, NSString *keyHint, NSMutableArray *found,
+                                  NSUInteger depth, NSUInteger *budget) {
+    if (!value || value==NSNull.null || depth>12 || *budget==0 || found.count>=200) return;
+    (*budget)--;
+    NSString *hint=DyyinShareNormKey(keyHint ?: @"");
+    if ([value isKindOfClass:NSString.class]) {
+        id parsed=DyyinShareParseTextJSON(value);
+        if (parsed && parsed!=value) { DyyinShareDeepCollect(parsed,keyHint,found,depth+1,budget); return; }
+        for (NSString *url in DyyinShareExtractURLs(value)) {
+            if (DyyinShareIsPageURL(url)) continue;
+            [found addObject:@{@"url":url,@"hint":hint}];
+            if (found.count>=200) break;
+        }
+        return;
+    }
+    if ([value isKindOfClass:NSArray.class]) {
+        for (id item in (NSArray *)value) {
+            DyyinShareDeepCollect(item,keyHint,found,depth+1,budget);
+            if (*budget==0 || found.count>=200) break;
+        }
+        return;
+    }
+    if (![value isKindOfClass:NSDictionary.class]) return;
+    for (id key in (NSDictionary *)value) {
+        if (![key isKindOfClass:NSString.class]) continue;
+        NSString *norm=DyyinShareNormKey(key);
+        // Never treat avatars / profile / share pages as work media.
+        if ([norm containsString:@"avatar"] || [norm containsString:@"profile"] ||
+            [norm containsString:@"share"] || [norm containsString:@"icon"] ||
+            [norm containsString:@"logo"] || [norm containsString:@"emoji"]) continue;
+        DyyinShareDeepCollect([(NSDictionary *)value objectForKey:key],
+                              [hint stringByAppendingString:norm],found,depth+1,budget);
+        if (*budget==0 || found.count>=200) break;
+    }
+}
+static NSDictionary *DyyinShareDeepMedia(id json) {
+    NSMutableArray *found=[NSMutableArray new];
+    NSUInteger budget=6000;
+    DyyinShareDeepCollect(json,@"",found,0,&budget);
+    NSString *bestVideo=@"", *music=@"", *cover=@"";
+    NSInteger bestScore=NSIntegerMin;
+    NSMutableArray<NSString *> *images=[NSMutableArray new];
+    for (NSDictionary *entry in found) {
+        NSString *url=entry[@"url"], *hint=entry[@"hint"];
+        NSInteger kind=DyyinShareURLKind(url);
+        BOOL audioHint=[hint containsString:@"music"] || [hint containsString:@"audio"] ||
+                       [hint containsString:@"bgm"] || [hint containsString:@"sound"] || [hint containsString:@"song"];
+        BOOL imageHint=[hint containsString:@"image"] || [hint containsString:@"pic"] ||
+                       [hint containsString:@"photo"] || [hint containsString:@"album"] || [hint containsString:@"gallery"];
+        BOOL coverHint=[hint containsString:@"cover"] || [hint containsString:@"thumb"] || [hint containsString:@"poster"];
+        BOOL videoHint=[hint containsString:@"video"] || [hint containsString:@"play"] ||
+                       [hint containsString:@"download"] || [hint containsString:@"stream"] ||
+                       [hint containsString:@"media"] || [hint containsString:@"file"] ||
+                       [hint containsString:@"direct"] || [hint containsString:@"original"] ||
+                       [hint containsString:@"nwm"] || [hint containsString:@"nowatermark"];
+        if (kind==3 || (kind==0 && audioHint)) { if (!music.length) music=url; continue; }
+        if (kind==2 || (kind==0 && (imageHint || coverHint) && !videoHint)) {
+            if (coverHint) { if (!cover.length) cover=url; }
+            else if (![images containsObject:url] && images.count<100) [images addObject:url];
+            continue;
+        }
+        if (kind==1 || (kind==0 && videoHint) ||
+            (kind==0 && ([hint hasSuffix:@"url"] || [hint hasSuffix:@"link"] ||
+                         [hint hasSuffix:@"src"] || [hint hasSuffix:@"href"]))) {
+            if (coverHint || audioHint) continue;
+            NSInteger score=0;
+            if ([hint containsString:@"nwm"] || [hint containsString:@"nowatermark"] ||
+                [hint containsString:@"original"] || [hint containsString:@"origin"]) score+=50;
+            if ([hint containsString:@"hd"] || [hint containsString:@"1080"] || [hint containsString:@"4k"]) score+=20;
+            if ([hint containsString:@"download"]) score+=10;
+            if ([hint containsString:@"play"]) score+=10;
+            if ([hint containsString:@"watermark"] && ![hint containsString:@"nowatermark"]) score-=30;
+            if ([hint containsString:@"backup"]) score-=5;
+            if (score>bestScore) { bestScore=score; bestVideo=url; }
+        }
+    }
+    NSMutableDictionary *media=[NSMutableDictionary new];
+    if (bestVideo.length) media[@"video"]=bestVideo;
+    if (images.count) media[@"images"]=[images copy];
+    if (music.length) media[@"music"]=music;
+    if (cover.length) media[@"cover"]=cover;
+    else if (images.count && bestVideo.length) media[@"cover"]=images.firstObject;
+    return media;
 }
 
 BOOL DyyinShareParserIsDailyWork(id aweme) {
@@ -85,7 +288,7 @@ BOOL DyyinShareParserIsDailyWork(id aweme) {
     return NO;
 }
 static NSString *DyyinShareModelLiveURL(id object) {
-    return DyyinShareModelFirstURL(object,@[@"live_videourl",@"videoURL",@"live_url",@"livePhotoUrl",@"live_photo_url",
+    return DyyinShareModelFirstURL(object,@[@"live_videourl",@"liveVideoUrl",@"live_video",@"motion_url",@"motionUrl",@"live_url",@"livePhotoUrl",@"live_photo_url",@"live_photo_video",@"animated_url",@"videoURL",@"video_url",@"videoUrl",
         @"clipVideo.playURL.originURLList",@"clipVideo.playURL.urlList",@"clipVideo.playURL.origin_url_list",@"clipVideo.playURL.url_list",@"clipVideo.playURL.url",
         @"clipVideo.h264URL.originURLList",@"clipVideo.h264URL.urlList",
         @"clip_video.play_addr.url_list",@"clip_video.play_url.url_list",@"clip_video.play_url"]);
@@ -118,10 +321,12 @@ static void DyyinShareModelCollectURLs(id value, NSMutableArray<NSString *> *url
     }
     if (![value isKindOfClass:NSDictionary.class]) return;
     NSDictionary *dictionary=value;
-    for (NSString *key in @[@"originURLList",@"origin_url_list",@"URLList",@"url_list",@"urlList",@"url",@"uri",@"src",@"origin_url",@"originUrl",
-                            @"image_url",@"imageUrl",@"display_image",@"origin_image",@"image"]) {
-        id candidate=dictionary[key];
-        if (candidate) DyyinShareModelCollectURLs(candidate,urls,depth+1);
+    NSSet *wanted=[NSSet setWithArray:@[@"originurllist",@"urllist",@"url",@"uri",@"src",@"href",@"link",@"originurl",
+        @"imageurl",@"picurl",@"photourl",@"displayimage",@"originimage",@"image",@"downloadurl",@"playurl"]];
+    for (id key in dictionary) {
+        if (![key isKindOfClass:NSString.class]) continue;
+        if (![wanted containsObject:DyyinShareNormKey(key)]) continue;
+        DyyinShareModelCollectURLs(dictionary[key],urls,depth+1);
         if (urls.count>=100) break;
     }
 }
@@ -140,12 +345,24 @@ static BOOL DyyinShareModelVideoURL(NSString *value) {
     return [parts.path.lowercaseString containsString:@"/video/"];
 }
 
+static NSString *DyyinShareModelSizeText(id value) {
+    NSString *text=DyyinShareModelText(value);
+    if (!text.length) return @"";
+    if ([text rangeOfCharacterFromSet:[[NSCharacterSet decimalDigitCharacterSet] invertedSet]].location==NSNotFound) {
+        double bytes=text.doubleValue;
+        if (bytes>=1024.0*1024.0) return [NSString stringWithFormat:@"%.2fMB",bytes/1024.0/1024.0];
+        if (bytes>=1024.0) return [NSString stringWithFormat:@"%.1fKB",bytes/1024.0];
+        if (bytes>0) return [NSString stringWithFormat:@"%@B",text];
+        return @"";
+    }
+    return text;
+}
 static NSDictionary *DyyinShareModelMediaEntry(id entry, NSUInteger index, NSString *forcedLive) {
     NSString *url=DyyinShareModelURL(entry);
-    NSString *label=DyyinShareModelText(DyyinShareModelPick(entry,@[@"level",@"label",@"title",@"type"]));
-    NSString *kind=DyyinShareModelText(DyyinShareModelValue(entry,@"kind")).lowercaseString;
+    NSString *label=DyyinShareModelText(DyyinShareModelPick(entry,@[@"level",@"label",@"title",@"type",@"quality",@"resolution",@"name"]));
+    NSString *kind=DyyinShareModelText(DyyinShareModelPick(entry,@[@"kind",@"media_type",@"mediaType",@"type"])).lowercaseString;
     NSString *live=forcedLive.length ? forcedLive : DyyinShareModelLiveURL(entry);
-    NSString *image=DyyinShareModelURL(DyyinShareModelPick(entry,@[@"imageURL",@"image_url",@"cover",@"cover_url",@"origin_image"]));
+    NSString *image=DyyinShareModelURL(DyyinShareModelPick(entry,@[@"imageURL",@"image_url",@"pic_url",@"photo_url",@"cover",@"cover_url",@"thumbnail",@"thumb",@"origin_image",@"display_image"]));
     BOOL isLive=live.length || [kind isEqual:@"live"] || [label containsString:@"实况"] || [label containsString:@"动图"] || [label.lowercaseString containsString:@"live"];
     BOOL isVideo=[kind isEqual:@"video"] || DyyinShareModelVideoURL(url);
     if (isLive) {
@@ -158,7 +375,9 @@ static NSDictionary *DyyinShareModelMediaEntry(id entry, NSUInteger index, NSStr
     NSString *noun=[kind isEqual:@"live"] ? @"实况" : ([kind isEqual:@"video"] ? @"视频" : @"图片");
     return @{@"kind":kind,@"imageURL":image ?: @"",@"videoURL":live ?: @"",@"index":@(index),
         @"label":[NSString stringWithFormat:@"第 %lu 张%@",(unsigned long)index+1,noun],
-        @"size":DyyinShareModelText(DyyinShareModelValue(entry,@"size"))};
+        @"size":DyyinShareModelSizeText(DyyinShareModelPick(entry,@[@"size",@"file_size",@"fileSize",@"filesize"])),
+        @"fps":DyyinShareModelText(DyyinShareModelPick(entry,@[@"fps",@"frame_rate",@"frameRate"])),
+        @"level":DyyinShareModelText(DyyinShareModelPick(entry,@[@"level",@"quality",@"resolution",@"label"]))};
 }
 
 NSArray<NSDictionary *> *DyyinShareParserMediaItems(NSDictionary *result) {
@@ -224,7 +443,8 @@ static void DyyinShareMergeStatistics(NSMutableDictionary *mapped, id post) {
     for (NSString *key in aliases) {
         if ([key isEqual:@"viewsExact"] && DyyinShareModelText(mapped[key]).length) continue;
         for (NSString *name in aliases[key]) {
-            id raw=DyyinShareModelValue(statistics,name) ?: DyyinShareModelValue(post,name);
+            id raw=DyyinShareModelValue(statistics,name) ?: DyyinShareModelValueCI(statistics,name)
+                ?: DyyinShareModelValue(post,name) ?: DyyinShareModelValueCI(post,name);
             if ([raw isKindOfClass:[@YES class]]) continue;
             NSString *value=DyyinShareModelText(raw);
             if (!value.length || value.length>28 || [value rangeOfString:pattern options:NSRegularExpressionSearch].location==NSNotFound) continue;
@@ -260,7 +480,7 @@ static NSString *DyyinShareModelDate(id value) {
 static NSArray *DyyinShareAvatarCandidates(id data,NSArray *paths) {
     NSMutableArray *urls=[NSMutableArray new];
     for (NSString *path in paths) {
-        id raw=DyyinShareModelValue(data,path);
+        id raw=DyyinShareModelValue(data,path) ?: DyyinShareModelValueCI(data,path);
         if (raw && ![raw isKindOfClass:NSString.class] && ![raw isKindOfClass:NSArray.class] && ![raw isKindOfClass:NSDictionary.class])
             {
             NSMutableArray *native=[NSMutableArray new];
@@ -297,32 +517,145 @@ NSDictionary *DyyinShareParserAvatarProfileResult(NSDictionary *result,id respon
     updated[@"avatarSource"]=@"verified_profile";
     return updated;
 }
+NSString *DyyinShareParserErrorMessage(id json) {
+    if ([json isKindOfClass:NSString.class]) {
+        id parsed=DyyinShareParseTextJSON(json);
+        if (parsed) return DyyinShareParserErrorMessage(parsed);
+        NSString *text=DyyinShareModelText(json);
+        if (text.length && text.length<=200 && !DyyinShareExtractURLs(text).count &&
+            ([text containsString:@"失败"] || [text containsString:@"错误"] ||
+             [text.lowercaseString containsString:@"error"] || [text.lowercaseString containsString:@"fail"]))
+            return [NSString stringWithFormat:@"解析失败：%@",text];
+        return @"";
+    }
+    if (![json isKindOfClass:NSDictionary.class]) return @"";
+    NSString *message=DyyinShareModelText(DyyinShareModelPick(json,
+        @[@"msg",@"message",@"error_msg",@"errorMsg",@"error_message",@"error",@"detail",@"reason",@"tip",@"errmsg"]));
+    id success=DyyinShareModelPick(json,@[@"success",@"is_success",@"ok"]);
+    if (success && [success respondsToSelector:@selector(boolValue)] && ![success boolValue] &&
+        !DyyinShareModelPick(json,@[@"data",@"result",@"content",@"payload"]))
+        return message.length ? [NSString stringWithFormat:@"解析失败：%@",message] : @"解析失败（接口返回失败状态）";
+    for (NSString *key in @[@"code",@"status_code",@"statusCode",@"errno",@"errcode",@"err_code",
+                            @"error_code",@"ret",@"retcode",@"result_code",@"status",@"state"]) {
+        id code=DyyinShareModelValueCI(json,key);
+        if (!code || code==NSNull.null) continue;
+        if ([code isKindOfClass:NSDictionary.class] || [code isKindOfClass:NSArray.class]) continue;
+        NSString *value=DyyinShareModelText(code);
+        NSString *lower=value.lowercaseString;
+        if ([@[@"0",@"200",@"1",@"success",@"ok",@"true",@"yes",@"succeed",@"successful"] containsObject:lower]) continue;
+        // A bare status word only counts as failure when it says so.
+        if (([key isEqual:@"status"] || [key isEqual:@"state"]) &&
+            ![lower containsString:@"error"] && ![lower containsString:@"fail"] &&
+            ![lower isEqual:@"false"]) continue;
+        return message.length ? [NSString stringWithFormat:@"解析失败：%@",message]
+                              : [NSString stringWithFormat:@"解析失败（接口返回 %@）",value];
+    }
+    return @"";
+}
+// Descend through wrapper keys (data/result/content/...) merging each level,
+// so author/title kept at an outer level survive a nested media object.
+// String wrappers may hold JSON text or a bare link; arrays may be media lists.
+static NSDictionary *DyyinShareModelUnwrap(id json) {
+    id current=json;
+    if ([current isKindOfClass:NSString.class]) {
+        id parsed=DyyinShareParseTextJSON(current);
+        if (parsed) current=parsed;
+        else return DyyinShareSyntheticData(DyyinShareExtractURLs(current));
+    }
+    NSMutableDictionary *merged=[NSMutableDictionary new];
+    for (NSUInteger depth=0;depth<8;depth++) {
+        if ([current isKindOfClass:NSString.class]) {
+            id parsed=DyyinShareParseTextJSON(current);
+            if (parsed) { current=parsed; continue; }
+            NSDictionary *synthetic=DyyinShareSyntheticData(DyyinShareExtractURLs(current));
+            if (synthetic) [merged addEntriesFromDictionary:synthetic];
+            break;
+        }
+        if ([current isKindOfClass:NSArray.class]) {
+            NSArray *array=current;
+            if (!array.count) break;
+            BOOL allText=YES, allMedia=YES;
+            for (id item in array) {
+                if (![item isKindOfClass:NSString.class]) allText=NO;
+                if ([item isKindOfClass:NSDictionary.class]) {
+                    if (DyyinShareModelPick(item,@[@"title",@"desc",@"author",@"nickname",@"caption"]))
+                        allMedia=NO;
+                } else if (![item isKindOfClass:NSString.class]) allMedia=NO;
+            }
+            if (allText) {
+                NSMutableArray<NSString *> *urls=[NSMutableArray new];
+                for (id item in array) [urls addObjectsFromArray:DyyinShareExtractURLs(item)];
+                NSDictionary *synthetic=DyyinShareSyntheticData(urls);
+                if (synthetic) [merged addEntriesFromDictionary:synthetic];
+                break;
+            }
+            if (allMedia && array.count>1) {
+                BOOL qualityLike=NO;
+                for (id item in array)
+                    if ([item isKindOfClass:NSDictionary.class] &&
+                        DyyinShareModelPick(item,@[@"quality",@"level",@"resolution",@"bitrate",@"height"]))
+                        qualityLike=YES;
+                merged[qualityLike ? @"video_list" : @"images"]=array;
+                break;
+            }
+            current=[array firstObject];
+            continue;
+        }
+        if (![current isKindOfClass:NSDictionary.class]) break;
+        NSDictionary *dict=current;
+        id nested=nil; NSString *nestedKey=nil;
+        for (NSString *key in @[@"data",@"result",@"content",@"payload",@"aweme_detail",@"awemeDetail",
+                                @"aweme",@"detail",@"video_info",@"videoInfo",@"item",@"post",@"work",
+                                @"info",@"response",@"return_data",@"returnData",@"media_info"]) {
+            id candidate=DyyinShareModelValueCI(dict,key);
+            if ([candidate isKindOfClass:NSDictionary.class] ||
+                [candidate isKindOfClass:NSArray.class] ||
+                ([candidate isKindOfClass:NSString.class] && [candidate length])) {
+                // Only descend when the wrapper plausibly holds the work itself:
+                // a sibling media/title field means this level already is the work.
+                BOOL selfContained=DyyinShareModelPick(dict,@[@"video_url",@"play_url",@"download_url",
+                    @"images",@"image_list",@"video_list",@"title",@"desc",@"author",@"nickname"])!=nil;
+                if (selfContained && ![key isEqual:@"data"] && ![key isEqual:@"result"]) continue;
+                nested=candidate; nestedKey=key; break;
+            }
+        }
+        for (id key in dict) {
+            if ([key isKindOfClass:NSString.class] &&
+                [DyyinShareNormKey(key) isEqual:DyyinShareNormKey(nestedKey ?: @"")]) continue;
+            merged[key]=dict[key];
+        }
+        if (!nested) break;
+        current=nested;
+    }
+    return merged.count ? [merged copy] : nil;
+}
 NSDictionary *DyyinShareParserMappedResult(id json, NSString *sourceURL) {
     if ([json isKindOfClass:NSDictionary.class] && [json[@"__dyyin_share_parser_v2"] boolValue] && [json[@"source"] isEqual:sourceURL]) {
         NSMutableDictionary *cached=[json mutableCopy];
         cached[@"mediaItems"]=DyyinShareParserMediaItems(json);
         return [cached copy];
     }
-    if ([json isKindOfClass:NSDictionary.class]) {
-        id code=json[@"code"];
-        if (code && code!=NSNull.null) {
-            NSString *value=DyyinShareModelText(code);
-            if (![value isEqual:@"200"] && [value caseInsensitiveCompare:@"success"]!=NSOrderedSame) return nil;
-        }
-    }
+    if (DyyinShareParserErrorMessage(json).length) return nil;
     NSDictionary *data=DyyinShareModelUnwrap(json);
     if (!data || !sourceURL.length) return nil;
-    NSString *name=DyyinShareModelText(DyyinShareModelPick(data,@[@"author.nickname",@"author_name",@"authorname",@"nickname",@"author"]));
-    NSArray *avatarURLs=DyyinShareAvatarCandidates(data,@[@"author.avatar_larger",@"author.avatar300",@"author.avatar_medium",@"author.avatar_thumb",@"author.avatar",@"avatar",@"avatar_url",@"author_avatar_url"]);
-    NSArray *originalAvatars=DyyinShareAvatarCandidates(data,@[@"author.avatar_larger",@"author.avatar_medium",@"author.avatar_thumb",@"author.avatar",@"avatar",@"avatar_url",@"author_avatar_url"]);
+    NSString *name=DyyinShareModelText(DyyinShareModelPick(data,@[@"author.nickname",@"author.name",@"user.nickname",@"user.name",
+        @"owner.nickname",@"owner.name",@"creator.nickname",@"creator.name",@"author_name",@"authorname",@"nickname",
+        @"user_name",@"username",@"uploader",@"author"]));
+    if ([name hasPrefix:@"http"]) name=@"";
+    NSArray *avatarURLs=DyyinShareAvatarCandidates(data,@[@"author.avatar_larger",@"author.avatar300",@"author.avatar_medium",@"author.avatar_thumb",@"author.avatar",
+        @"user.avatar_larger",@"user.avatar_medium",@"user.avatar_thumb",@"user.avatar",@"owner.avatar",@"creator.avatar",
+        @"avatar",@"avatar_url",@"author_avatar_url",@"author_avatar",@"profile_pic",@"head_url",@"avatar_larger",@"avatar_medium",@"avatar_thumb"]);
+    NSArray *originalAvatars=DyyinShareAvatarCandidates(data,@[@"author.avatar_larger",@"author.avatar_medium",@"author.avatar_thumb",@"author.avatar",
+        @"user.avatar_larger",@"user.avatar",@"avatar",@"avatar_url",@"author_avatar_url",@"author_avatar",@"profile_pic",@"head_url"]);
     NSString *avatar=avatarURLs.firstObject ?: @"";
-    NSString *bio=DyyinShareModelText(DyyinShareModelPick(data,@[@"author.signature",@"author.bio",@"author_desc",@"signature"]));
+    NSString *bio=DyyinShareModelText(DyyinShareModelPick(data,@[@"author.signature",@"author.bio",@"author.desc",@"user.signature",@"author_desc",@"signature",@"bio"]));
     NSMutableArray<NSString *> *images=[NSMutableArray new];
-    for (NSString *path in @[@"images",@"image_list",@"imageList",@"image_urls",@"imageUrls",@"photo_urls",@"photoUrls",@"photos",@"album_images",@"albumImages",@"image"]) {
-        DyyinShareModelCollectURLs(DyyinShareModelValue(data,path),images,0);
+    for (NSString *path in @[@"images",@"image_list",@"imageList",@"image_urls",@"imageUrls",@"photo_urls",@"photoUrls",@"photos",@"photo_list",
+                             @"pics",@"pic_list",@"img_list",@"imgs",@"pictures",@"picture_list",@"album_images",@"albumImages",@"album",@"gallery",@"image"]) {
+        DyyinShareModelCollectURLs(DyyinShareModelValueCI(data,path),images,0);
         if (images.count>=100) break;
     }
-    id rawURL=DyyinShareModelPick(data,@[@"url"]);
+    id rawURL=DyyinShareModelPick(data,@[@"url",@"link",@"href",@"src",@"media_url",@"file_url",@"direct_url",@"resource_url"]);
     NSString *mediaType=DyyinShareModelText(DyyinShareModelPick(data,@[@"media_type",@"mediaType",@"type",@"aweme_type"])).lowercaseString;
     BOOL imageType=[mediaType containsString:@"image"] || [mediaType containsString:@"photo"] ||
         [mediaType containsString:@"album"] || [mediaType containsString:@"图"] || [mediaType isEqual:@"68"];
@@ -340,23 +673,118 @@ NSDictionary *DyyinShareParserMappedResult(id json, NSString *sourceURL) {
         if (imageType || [@[@"jpg",@"jpeg",@"png",@"webp",@"heic"] containsObject:extension])
             [images addObjectsFromArray:DyyinShareModelURLs(rawURL)];
     }
-    NSString *video=DyyinShareModelURL(DyyinShareModelPick(data,@[@"video.play_addr",@"video.download_addr",@"video.playAddr",@"video_url",@"videoUrl",@"play_url",@"playUrl"]));
-    if (!video.length && !images.count) video=DyyinShareModelURL(rawURL);
-    NSString *music=DyyinShareModelURL(DyyinShareModelPick(data,@[@"music.play_url",@"music.playUrl",@"music_url",@"music.url"]));
-    NSString *fuzzy=DyyinShareModelText(DyyinShareModelPick(data,@[@"play_count_fuzzy",@"statistics.play_count_fuzzy",@"statistics.play_count",@"play_count",@"view_count",@"views"]));
-    NSString *exact=DyyinShareModelText(DyyinShareModelPick(data,@[@"play_count_exact",@"statistics.play_count_exact",@"play_count",@"view_count",@"views"]));
+    NSString *video=DyyinShareModelURL(DyyinShareModelPick(data,@[@"video.play_addr",@"video.download_addr",@"video.playAddr",@"video.url",@"video.src",
+        @"nwm_url",@"no_watermark_url",@"nowatermark_url",@"url_nwm",@"original_url",@"hd_url",@"video_url",@"videoUrl",
+        @"download_url",@"downloadURL",@"play_url",@"playUrl",@"media_url",@"file_url",@"direct_url",@"resource_url",
+        @"video_link",@"videoLink",@"wm_url",@"watermark_url"]));
+    if (DyyinShareIsPageURL(video)) video=@"";
+    NSString *cover=DyyinShareModelURL(DyyinShareModelPick(data,@[@"cover",@"cover_url",@"coverUrl",@"thumbnail",@"thumb",@"poster",
+        @"video_cover",@"origin_cover",@"dynamic_cover",@"video.cover",@"video.cover_url",@"video.thumbnail"]));
+    // Quality lists under any common key; entries may use any alias set.
+    NSMutableArray *qualities=[NSMutableArray new];
+    NSDictionary *bestQuality=nil; double bestQualityScore=-1;
+    NSArray *qualityList=nil;
+    for (NSString *key in @[@"video_list",@"videoList",@"qualities",@"quality_list",@"qualityList",@"streams",
+                            @"bitrate_list",@"play_list",@"download_list",@"video_urls",@"videoUrls",
+                            @"formats",@"medias",@"media_list",@"urls"]) {
+        id candidate=DyyinShareModelValueCI(data,key);
+        if ([candidate isKindOfClass:NSArray.class] && [candidate count]) { qualityList=candidate; break; }
+    }
+    if (qualityList) for (id raw in qualityList) {
+        if (qualities.count>=32) break;
+        NSString *qURL=@"";
+        NSDictionary *entry=[raw isKindOfClass:NSDictionary.class] ? raw : nil;
+        if (entry) qURL=DyyinShareModelURL(DyyinShareModelPick(entry,@[@"url",@"play_url",@"video_url",@"download_url",
+            @"nwm_url",@"original_url",@"hd_url",@"src",@"link",@"href",@"file_url",@"media_url"]));
+        else qURL=DyyinShareModelURL(raw);
+        if (!qURL.length || DyyinShareIsPageURL(qURL)) continue;
+        if (entry && DyyinShareURLKind(qURL)==2) continue; // image entry, not a quality
+        BOOL original=entry && ([DyyinShareModelPick(entry,@[@"original",@"is_original",@"isOriginal"]) boolValue] ||
+            DyyinShareModelPick(entry,@[@"nwm_url",@"no_watermark_url"])!=nil);
+        double height=[DyyinShareModelText(DyyinShareModelPick(entry,@[@"height",@"video_height"])) doubleValue];
+        double bitrate=[DyyinShareModelText(DyyinShareModelPick(entry,@[@"bitrate",@"bit_rate",@"br"])) doubleValue];
+        NSString *resText=DyyinShareModelText(DyyinShareModelPick(entry,@[@"resolution",@"label",@"quality",@"level",@"name"]));
+        if (!height) { // "1080x1920" / "1080P" style labels
+            NSRegularExpression *rx=[NSRegularExpression regularExpressionWithPattern:@"(\\d{3,4})\\s*[xX×]\\s*(\\d{3,4})|(\\d{3,4})\\s*[pP]"
+                options:0 error:nil];
+            NSTextCheckingResult *m=[rx firstMatchInString:resText options:0 range:NSMakeRange(0,resText.length)];
+            if (m) for (NSUInteger g=1;g<m.numberOfRanges;g++)
+                if ([m rangeAtIndex:g].location!=NSNotFound)
+                    height=MAX(height,[resText substringWithRange:[m rangeAtIndex:g]].doubleValue);
+        }
+        NSDictionary *quality=@{@"quality":DyyinShareModelText(DyyinShareModelPick(entry,@[@"quality",@"name"])),
+            @"label":DyyinShareModelText(DyyinShareModelPick(entry,@[@"label",@"name",@"title"])),
+            @"level":DyyinShareModelText(DyyinShareModelPick(entry,@[@"level",@"quality",@"definition",@"clarity"])),
+            @"resolution":DyyinShareModelText(DyyinShareModelPick(entry,@[@"resolution",@"size_text"])),
+            @"fps":DyyinShareModelText(DyyinShareModelPick(entry,@[@"fps",@"frame_rate",@"frameRate"])),
+            @"size":DyyinShareModelSizeText(DyyinShareModelPick(entry,@[@"size",@"file_size",@"fileSize",@"filesize"])),
+            @"url":qURL,
+            @"backupURL":DyyinShareModelURL(DyyinShareModelPick(entry,@[@"backup_url",@"backupUrl",@"backup"])),
+            @"original":@(original),@"height":@(height),@"bitrate":@(bitrate),
+            @"width":@([DyyinShareModelText(DyyinShareModelPick(entry,@[@"width",@"video_width"])) doubleValue])};
+        [qualities addObject:quality];
+        double score=(original ? 1e12 : 0)+height*1e6+bitrate;
+        if (!bestQuality || score>bestQualityScore) { bestQuality=quality; bestQualityScore=score; }
+    }
+    // Only let a quality list override the main video when it is the original
+    // or no main video was found; image galleries keep their images.
+    if (bestQuality && !images.count && (!video.length || [bestQuality[@"original"] boolValue]))
+        video=bestQuality[@"url"];
+    if (!video.length && !images.count) {
+        video=DyyinShareModelURL(rawURL);
+        if (DyyinShareIsPageURL(video)) video=@"";
+    }
+    NSString *music=DyyinShareModelURL(DyyinShareModelPick(data,@[@"music.play_url",@"music.playUrl",@"music.download_url",@"music.url",@"music.src",
+        @"music_url",@"audio_url",@"bgm_url",@"mp3_url",@"song_url",@"audio.url",@"bgm.url"]));
+    id playAvailable=DyyinShareModelValueCI(data,@"play_count_available");
+    BOOL playCountAvailable=playAvailable==nil || [playAvailable boolValue];
+    NSString *fuzzy=playCountAvailable ? DyyinShareModelText(DyyinShareModelPick(data,@[@"play_count_fuzzy",@"playCountFuzzy",@"statistics.play_count_fuzzy",@"statistics.play_count",@"play_count",@"playCount",@"view_count",@"viewCount",@"views",@"watched_count"])) : @"";
+    NSString *exact=playCountAvailable ? DyyinShareModelText(DyyinShareModelPick(data,@[@"play_count_exact",@"playCountExact",@"statistics.play_count_exact",@"play_count",@"playCount",@"view_count",@"viewCount",@"views"])) : @"";
+    // Unknown nesting fallback: deep-scan the whole response for media links.
+    if ((!video.length && !images.count) || !music.length || !cover.length) {
+        NSDictionary *deep=DyyinShareDeepMedia(json);
+        if (!video.length && !images.count && [deep[@"video"] length]) video=deep[@"video"];
+        if (!video.length && !images.count && [deep[@"images"] count])
+            [images addObjectsFromArray:deep[@"images"]];
+        if (!music.length && [deep[@"music"] length]) music=deep[@"music"];
+        if (!cover.length && [deep[@"cover"] length]) cover=deep[@"cover"];
+    }
+    NSString *durationText=@"";
+    double durationMs=[DyyinShareModelText(DyyinShareModelPick(data,@[@"duration",@"duration_ms",@"durationMs",@"video_duration",@"video.duration",@"length_seconds"])) doubleValue];
+    if (durationMs>0) { long long seconds=(long long)llround(durationMs>10000 ? durationMs/1000.0 : durationMs);
+        durationText=[NSString stringWithFormat:@"%lld:%02lld",seconds/60,seconds%60]; }
     NSMutableArray *levelParts=[NSMutableArray new];
-    NSString *size=DyyinShareModelText(DyyinShareModelPick(data,@[@"size",@"video.size",@"file_size_text",@"LEVEL.size"]));
+    NSString *size=DyyinShareModelSizeText(DyyinShareModelPick(data,@[@"size",@"video.size",@"file_size",@"fileSize",@"filesize",@"file_size_text",@"LEVEL.size"]));
+    if (!size.length && bestQuality) size=bestQuality[@"size"];
     NSString *fps=DyyinShareModelText(DyyinShareModelPick(data,@[@"fps",@"frame_rate",@"frameRate",@"video.fps",@"video.frame_rate",@"LEVEL.fps"]));
+    if (!fps.length && bestQuality) fps=bestQuality[@"fps"];
     if (size.length) [levelParts addObject:[NSString stringWithFormat:@"文件大小 %@",size]];
     if (fps.length) [levelParts addObject:[fps.lowercaseString containsString:@"fps"] ? fps : [NSString stringWithFormat:@"%@ fps",fps]];
-    NSString *level=DyyinShareModelLevel(DyyinShareModelPick(data,@[@"LEVEL",@"level",@"video.level"]));
+    NSString *level=DyyinShareModelLevel(DyyinShareModelPick(data,@[@"LEVEL",@"level",@"quality",@"resolution",@"definition",@"clarity",@"video.level",@"video.quality"]));
+    if (!level.length && bestQuality) level=DyyinShareModelText(bestQuality[@"level"]);
     if (!level.length) level=[levelParts componentsJoinedByString:@" · "];
     NSMutableArray *mediaItems=[NSMutableArray new];
-    NSArray *serviceItems=[data[@"images"] isKindOfClass:NSArray.class] ? data[@"images"] : nil;
-    if (serviceItems) for (id raw in serviceItems) {
+    NSArray *serviceItems=nil;
+    for (NSString *key in @[@"images",@"image_list",@"imageList",@"photos",@"photo_list",@"pics",@"pic_list",
+                            @"img_list",@"imgs",@"pictures",@"picture_list",@"album_images",@"album",@"gallery"]) {
+        id candidate=DyyinShareModelValueCI(data,key);
+        if ([candidate isKindOfClass:NSArray.class] && [candidate count]) { serviceItems=candidate; break; }
+    }
+    NSArray *liveItems=@[];
+    for (NSString *key in @[@"live_items",@"live_list",@"live_photos",@"livePhotos",@"motion_list"]) {
+        id candidate=DyyinShareModelValueCI(data,key);
+        if ([candidate isKindOfClass:NSArray.class] && [candidate count]) { liveItems=candidate; break; }
+    }
+    if (serviceItems) for (NSUInteger i=0;i<serviceItems.count;i++) {
         if (mediaItems.count>=100) break;
-        NSDictionary *entry=DyyinShareModelMediaEntry(raw,mediaItems.count,@"");
+        NSString *forcedLive=i<liveItems.count ? DyyinShareModelLiveURL(liveItems[i]) : @"";
+        if (!forcedLive.length && i<liveItems.count) forcedLive=DyyinShareModelURL(liveItems[i]);
+        NSDictionary *entry=DyyinShareModelMediaEntry(serviceItems[i],mediaItems.count,forcedLive);
+        if (entry) [mediaItems addObject:entry];
+    }
+    if (!mediaItems.count && liveItems.count) for (id raw in liveItems) {
+        if (mediaItems.count>=100) break;
+        NSDictionary *entry=DyyinShareModelMediaEntry(raw,mediaItems.count,DyyinShareModelLiveURL(raw));
         if (entry) [mediaItems addObject:entry];
     }
     if (!mediaItems.count) for (NSUInteger i=0;i<images.count;i++) {
@@ -368,21 +796,22 @@ NSDictionary *DyyinShareParserMappedResult(id json, NSString *sourceURL) {
         [images removeAllObjects];
         for (NSDictionary *entry in mediaItems) if ([entry[@"imageURL"] length]) [images addObject:entry[@"imageURL"]];
     }
-    if (!mediaItems.count && video.length) [mediaItems addObject:@{@"kind":@"video",@"imageURL":@"",@"videoURL":video,@"index":@0,@"label":@"视频作品",@"size":size}];
+    if (!mediaItems.count && video.length) [mediaItems addObject:@{@"kind":@"video",@"imageURL":cover ?: @"",@"videoURL":video,@"index":@0,@"label":@"视频作品",@"size":size,@"fps":fps,@"level":level}];
     NSDictionary *result=@{
         @"__dyyin_share_parser_v2":@YES,@"source":sourceURL,@"author":name,@"avatar":avatar,@"avatarURLs":avatarURLs,@"avatarOriginalURLs":originalAvatars,@"bio":bio,
         @"video":video,@"images":[images copy],@"music":music,@"mediaItems":[mediaItems copy],
-        @"authorDisplayID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author.unique_id",@"author.uniqueID",@"author.short_id",@"unique_id"])),
-        @"authorUID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author.uid",@"author.userID",@"author_uid"])),
-        @"authorSecUID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author.sec_uid",@"author.secUserID",@"sec_uid"])),
-        @"authorID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author_id",@"aweme_author_id"])),
-        @"workID":DyyinShareModelText(DyyinShareModelPick(data,@[@"aweme_id",@"itemID",@"id"])),
-        @"musicName":DyyinShareModelText(DyyinShareModelPick(data,@[@"music.title",@"music_name",@"music"])),
-        @"caption":DyyinShareModelText(DyyinShareModelPick(data,@[@"desc",@"caption",@"aweme_desc",@"title"])),
+        @"authorDisplayID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author.unique_id",@"author.uniqueID",@"author.short_id",@"user.unique_id",@"unique_id",@"douyin_id"])),
+        @"authorUID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author.uid",@"author.userID",@"author.id",@"user.uid",@"author_uid",@"uid"])),
+        @"authorSecUID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author.sec_uid",@"author.secUserID",@"user.sec_uid",@"sec_uid",@"secUid"])),
+        @"authorID":DyyinShareModelText(DyyinShareModelPick(data,@[@"author_id",@"authorId",@"aweme_author_id"])),
+        @"workID":DyyinShareModelText(DyyinShareModelPick(data,@[@"aweme_id",@"awemeId",@"item_id",@"itemID",@"video_id",@"videoId",@"work_id",@"post_id",@"note_id",@"id"])),
+        @"musicName":DyyinShareModelText(DyyinShareModelPick(data,@[@"music.title",@"music.name",@"music_name",@"musicName",@"bgm_name",@"song_name",@"audio_name"])),
+        @"caption":DyyinShareModelText(DyyinShareModelPick(data,@[@"desc",@"description",@"caption",@"aweme_desc",@"title",@"video_title",@"share_title",@"content",@"text"])),
         @"views":fuzzy,@"viewsExact":exact,
-        @"date":DyyinShareModelDate(DyyinShareModelPick(data,@[@"create_time",@"createTime",@"publish_time",@"publishTime",@"publish_time_text"])),
-        @"ip":DyyinShareModelText(DyyinShareModelPick(data,@[@"ip_location",@"ipAttribution",@"ip_attribution",@"ipLocation",@"publish_ip",@"ip"])),
-        @"level":level,@"size":size,@"fps":fps,
+        @"date":DyyinShareModelDate(DyyinShareModelPick(data,@[@"create_time",@"createTime",@"created_at",@"publish_time",@"publishTime",@"published_at",@"upload_time",@"publish_time_text",@"timestamp",@"date"])),
+        @"ip":DyyinShareModelText(DyyinShareModelPick(data,@[@"ip_location",@"ipAttribution",@"ip_attribution",@"ipLocation",@"publish_ip",@"location",@"region",@"ip"])),
+        @"level":level,@"size":size,@"fps":fps,@"cover":cover,@"duration":durationText,
+        @"qualities":[qualities copy],@"videoBackup":DyyinShareModelURL(DyyinShareModelPick(data,@[@"backup_url",@"backupUrl",@"backup_urls.0",@"backupUrls.0"])),
         @"cityCode":DyyinShareModelText(DyyinShareModelPick(data,@[@"city_code",@"cityCode"]))
     };
     NSMutableDictionary *withMetadata=[result mutableCopy];

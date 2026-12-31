@@ -157,7 +157,12 @@ BOOL DyyinShareDownloadMedia(NSDictionary *result,NSIndexSet *indexes) {
     NSMutableArray *selected=[NSMutableArray new];
     [indexes enumerateIndexesUsingBlock:^(NSUInteger index,BOOL *stop) { [selected addObject:[NSString stringWithFormat:@"%lu",(unsigned long)index]]; }];
     NSString *selection=indexes ? [selected componentsJoinedByString:@","] : @"all";
-    NSString *key=[NSString stringWithFormat:@"media:%@:%@",result[@"source"] ?: items.firstObject[@"videoURL"] ?: @"",selection];
+    NSMutableArray *selectedURLs=[NSMutableArray new];
+    if (indexes) [indexes enumerateIndexesUsingBlock:^(NSUInteger index,BOOL *stop) {
+        NSDictionary *item=items[index];
+        [selectedURLs addObject:item[@"videoURL"] ?: item[@"imageURL"] ?: @""];
+    }]; else for (NSDictionary *item in items) [selectedURLs addObject:item[@"videoURL"] ?: item[@"imageURL"] ?: @""];
+    NSString *key=[NSString stringWithFormat:@"media:%@:%@:%@",result[@"source"] ?: @"",selection,[selectedURLs componentsJoinedByString:@"|"]];
     DyyinShareDownloadJob *job=DyyinShareCreateJob(key); if (!job) return NO;
     [job beginMedia:[result copy] indexes:[indexes copy]]; return YES;
 }

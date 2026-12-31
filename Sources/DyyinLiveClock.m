@@ -32,6 +32,75 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
 - (void)refresh;
 - (void)stop;
 @end
+// 1.0.47 已开播胶囊避开原生顶部按钮（礼物模拟/主播充能等）：
+// 扫描顶部区域带这些文字的可见控件，胶囊与之重叠时挪到其左/下/上空位，
+// 不再盖住按钮文字。只在胶囊位于屏幕上部时扫描，预算封顶防卡。
+static NSArray<NSValue *> *DyyinClockObstacles(UIView *root, UIView *capsule) {
+    NSMutableArray<NSValue *> *boxes=[NSMutableArray new];
+    if (!root || !capsule) return boxes;
+    NSArray<NSString *> *words=@[@"礼物模拟",@"主播充能",@"充能"];
+    NSMutableArray<UIView *> *stack=[NSMutableArray arrayWithObject:root];
+    NSUInteger budget=2500;
+    while (stack.count && budget--) {
+        UIView *view=stack.lastObject; [stack removeLastObject];
+        if (view==capsule || [view isDescendantOfView:capsule]) continue;
+        if (view.hidden || view.alpha<.05) continue;
+        if (view!=root) {
+            CGRect frame=[view convertRect:view.bounds toView:root];
+            if (!CGRectIsEmpty(frame) && CGRectGetMinY(frame) > root.bounds.size.height*.35) continue;
+        }
+        [stack addObjectsFromArray:view.subviews];
+        NSString *text=nil;
+        if ([view isKindOfClass:UILabel.class]) text=((UILabel *)view).text;
+        else if ([view isKindOfClass:UIButton.class]) text=[(UIButton *)view titleForState:UIControlStateNormal];
+        if (!text.length) text=view.accessibilityLabel;
+        if (!text.length || text.length>24) continue;
+        BOOL hit=NO;
+        for (NSString *word in words) if ([text containsString:word]) { hit=YES; break; }
+        if (!hit) continue;
+        CGRect box=[view convertRect:view.bounds toView:root];
+        if (CGRectIsEmpty(box) || box.size.width<24 || box.size.height<14 ||
+            box.size.width>root.bounds.size.width*.8 || box.size.height>90) continue;
+        if (CGRectGetMinY(box) > root.bounds.size.height*.35) continue;
+        // 文字子视图与按钮本体重复命中时只留较大的框
+        BOOL covered=NO;
+        for (NSValue *value in boxes) if (CGRectContainsRect(value.CGRectValue,box)) { covered=YES; break; }
+        if (!covered) [boxes addObject:[NSValue valueWithCGRect:CGRectInset(box,-4,-4)]];
+        if (boxes.count>=12) break;
+    }
+    return boxes;
+}
+static CGRect DyyinClockClearFrame(CGRect frame, CGRect available, NSArray<NSValue *> *obstacles) {
+    if (!obstacles.count) return frame;
+    BOOL (^clear)(CGRect)=^BOOL(CGRect candidate){
+        if (!CGRectContainsRect(available,candidate)) return NO;
+        for (NSValue *value in obstacles) if (CGRectIntersectsRect(candidate,value.CGRectValue)) return NO;
+        return YES;
+    };
+    if (clear(frame)) return frame;
+    NSMutableArray<NSValue *> *candidates=[NSMutableArray new];
+    for (NSValue *value in obstacles) {
+        CGRect box=value.CGRectValue;
+        CGRect left=frame; left.origin.x=CGRectGetMinX(box)-frame.size.width-6;
+        CGRect below=frame; below.origin.y=CGRectGetMaxY(box)+6;
+        CGRect above=frame; above.origin.y=CGRectGetMinY(box)-frame.size.height-6;
+        CGRect right=frame; right.origin.x=CGRectGetMaxX(box)+6;
+        CGRect belowLeft=below; belowLeft.origin.x=CGRectGetMinX(available);
+        [candidates addObjectsFromArray:@[[NSValue valueWithCGRect:left],[NSValue valueWithCGRect:below],
+            [NSValue valueWithCGRect:above],[NSValue valueWithCGRect:right],
+            [NSValue valueWithCGRect:belowLeft]]];
+    }
+    CGRect best=frame; CGFloat bestCost=CGFLOAT_MAX;
+    for (NSValue *value in candidates) {
+        CGRect candidate=value.CGRectValue;
+        candidate.origin.x=MAX(CGRectGetMinX(available),MIN(candidate.origin.x,CGRectGetMaxX(available)-candidate.size.width));
+        candidate.origin.y=MAX(CGRectGetMinY(available),MIN(candidate.origin.y,CGRectGetMaxY(available)-candidate.size.height));
+        if (!clear(candidate)) continue;
+        CGFloat cost=fabs(candidate.origin.x-frame.origin.x)+fabs(candidate.origin.y-frame.origin.y);
+        if (cost<bestCost) { bestCost=cost; best=candidate; }
+    }
+    return best;
+}
 @implementation DyyinLiveClockState
 - (void)dealloc { [_timer invalidate]; [_hold.view removeGestureRecognizer:_hold]; [_capsule removeFromSuperview]; }
 - (void)removeCapsule {
@@ -107,6 +176,9 @@ static id DyyinClockRoom(id owner, NSUInteger depth) {
     }
     py=MAX(CGRectGetMinY(available),MIN(py,CGRectGetMaxY(available)-size.height));
     CGRect frame=CGRectMake(round(px),round(py),ceil(size.width),ceil(size.height));
+    // 顶部重叠原生按钮（礼物模拟等）时自动让位；拖动中不抢位置
+    if (CGRectGetMinY(frame) < available.size.height*.35)
+        frame=DyyinClockClearFrame(frame,available,DyyinClockObstacles(root,self.capsule));
     if (!CGRectEqualToRect(self.capsule.frame,frame)) self.capsule.frame=frame;
     if (root.subviews.lastObject!=self.capsule && !DyyinLiveEntriesMenuVisible(self.owner)) [root bringSubviewToFront:self.capsule];
 }

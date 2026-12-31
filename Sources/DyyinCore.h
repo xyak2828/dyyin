@@ -15,6 +15,7 @@ FOUNDATION_EXPORT NSUserDefaults *DyyinPreferences(void);
 FOUNDATION_EXPORT BOOL DyyinBool(NSString *key);
 FOUNDATION_EXPORT double DyyinNumber(NSString *key);
 FOUNDATION_EXPORT NSString *DyyinString(NSString *key);
+FOUNDATION_EXPORT NSString *DyyinShareParserEndpoint(void); // 公开源码默认接口为空，返回自定义接口
 FOUNDATION_EXPORT NSString *DyyinRecallMarkerText(void);
 FOUNDATION_EXPORT NSString *DyyinEditMarkerText(void);
 FOUNDATION_EXPORT void DyyinSet(NSString *key, id value);

@@ -55,23 +55,69 @@ static BOOL PKCurrentProvider(id provider, NSString *roomID) {
     return DyyinSeatRoomIsLive(DyyinSeatResolveRoomModel(provider,roomID),YES);
 }
 
+// 1.0.52 合并参与者字段：旧提取只回 user 本体，roomID/currentRoomID/
+// isAnchor/linkStatus 全丢，跨房主播被判成同房嘉宾、全格共用本房人数。
+static id PKMergedParticipant(id participant, NSArray *holders) {
+    NSString *uid = DyyinSeatParticipantID(participant);
+    if (!uid) return participant;
+    NSMutableDictionary *merged = [NSMutableDictionary dictionaryWithObject:uid forKey:@"userID"];
+    NSArray<NSString *> *keys = @[@"roomID", @"currentRoomID", @"liveRoomID", @"fromRoomID",
+        @"anchorRoomID", @"hostRoomID", @"ownRoomID", @"sourceRoomID", @"isAnchor", @"isHost",
+        @"isGuest", @"linkStatus", @"linkType", @"anchorType", @"roleType", @"guestType",
+        @"preLink", @"inWaitingList", @"room", @"user", @"guest", @"anchor"];
+    for (id holder in holders) {
+        if (!holder) continue;
+        for (NSString *key in keys) {
+            if (merged[key]) continue;
+            id value = DyyinLiveRoomValue(holder, key);
+            if (value) merged[key] = value;
+        }
+    }
+    if (!merged[@"user"]) {
+        id user = DyyinLiveRoomValue(participant, @"user") ?: DyyinLiveRoomValue(participant, @"guest") ?:
+            DyyinLiveRoomValue(participant, @"anchor");
+        if (user) merged[@"user"] = user;
+        else if (![participant isKindOfClass:NSDictionary.class]) merged[@"user"] = participant;
+    }
+    return merged;
+}
+
+static NSString *PKOwnRoomID(id participant) {
+    for (NSString *key in @[@"fromRoomID", @"anchorRoomID", @"hostRoomID", @"ownRoomID",
+                             @"sourceRoomID", @"currentRoomID", @"liveRoomID"]) {
+        id value = DyyinLiveRoomValue(participant, key) ?:
+            DyyinLiveRoomValue(DyyinLiveRoomValue(participant, @"user"), key) ?:
+            DyyinLiveRoomValue(DyyinLiveRoomValue(participant, @"guest"), key);
+        NSString *rid = value ? DyyinSeatRoomID(@{@"roomID": value}) : nil;
+        if (rid) return rid;
+    }
+    return nil;
+}
+
 static id PKParticipant(id participant, BOOL primary, NSString *viewingRoomID) {
+    participant = PKMergedParticipant(participant, @[participant ?: NSNull.null]);
     NSString *uid = DyyinSeatParticipantID(participant);
     if (!uid || [DyyinLiveRoomValue(participant,@"preLink") boolValue] ||
         [DyyinLiveRoomValue(participant,@"inWaitingList") boolValue]) return nil;
     id room = DyyinLiveRoomValue(participant,@"room");
     id user = DyyinLiveRoomValue(participant,@"user");
-    id own = DyyinLiveRoomValue(user,@"currentRoomID");
-    NSString *ownID = own ? DyyinSeatRoomID(@{@"roomID":own}) : nil;
+    NSString *ownID = PKOwnRoomID(participant);
     id raw = DyyinLiveRoomValue(participant,@"roomID");
     NSString *declared = raw ? DyyinSeatRoomID(@{@"roomID":raw}) : nil;
     NSString *embedded = DyyinSeatRoomID(room);
-    BOOL anchor = primary || [DyyinLiveRoomValue(participant,@"isAnchor") boolValue] || [DyyinSeatOwnerID(room) isEqual:uid];
+    BOOL anchor = primary || [DyyinLiveRoomValue(participant,@"isAnchor") boolValue] ||
+        [DyyinLiveRoomValue(participant,@"isHost") boolValue] ||
+        [DyyinLiveRoomValue(participant,@"linkStatus") integerValue] == 2 ||
+        [DyyinSeatOwnerID(room) isEqual:uid];
     if (!anchor) {
-
-        if ([DyyinLiveRoomValue(participant,@"linkStatus") integerValue] != 2 || !ownID ||
-            [ownID isEqual:viewingRoomID] || (declared && ![declared isEqual:ownID]) ||
-            (embedded && ![embedded isEqual:ownID])) return nil;
+        // 1.0.47 同房嘉宾（聊天室/多人连线格）没有自己的房间：放行到
+        // SeatAudience，由席位数量门控决定是否显示；跨房仍须 linkStatus=2
+        // 且声明/内嵌房间与自己房间一致，防串房不变。
+        BOOL crossRoom = ownID && ![ownID isEqual:viewingRoomID];
+        if (crossRoom && ([DyyinLiveRoomValue(participant,@"linkStatus") integerValue] != 2 ||
+            (declared && ![declared isEqual:ownID]) ||
+            (embedded && ![embedded isEqual:ownID]))) return nil;
+        if (!crossRoom && declared && embedded && ![declared isEqual:embedded]) return nil;
     }
     if (declared || embedded || !ownID) return participant;
     NSMutableDictionary *candidate = [@{@"userID":uid, @"roomID":ownID, @"isAnchor":@(anchor), @"user":user} mutableCopy];
@@ -90,36 +136,95 @@ static NSString *PKLinkID(id model) {
 }
 
 typedef NSArray<UIView *> *(^PKInfoViews)(void);
+// 1.0.48 多人格小格信息视图不止 MultiLinker 一种：聊天室/派对小格是
+// BigPartyGuestInfoView（IPA strings 实证），观众互动/KTV 格另有其类。
+// 只认前两种时上面两大格有、下面小格全漏。
+static BOOL PKIsInfoView(UIView *view) {
+    static NSArray<Class> *classes;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        NSMutableArray<Class> *found = [NSMutableArray new];
+        for (NSString *name in @[@"IESLiveMultiLinkerInfoView", @"IESLiveMediaMultiLinkerInfoView",
+                                 @"IESLiveBigPartyGuestInfoView", @"IESLiveAudienceInteractiveInfoView",
+                                 @"IESLiveAudienceInteractiveNormalInfoView", @"IESLiveMultiAudioKTVGuestInfoView",
+                                 @"IESLivePKGuestInteractiveNormalInfoView", @"IESLiveGuestBattleInfoView",
+                                 @"IESLiveMultiLinkerExtraInfoView", @"IESLivePKChatGuestInfoView",
+                                 @"IESLiveScreencastLinkGuestInfoView", @"AWELiveBigPartyGuestListCell",
+                                 @"IESLiveBigPartyGuestInfoStackView"]) {
+            Class cls = NSClassFromString(name);
+            if (cls) [found addObject:cls];
+        }
+        classes = [found copy];
+    });
+    for (Class cls in classes) if ([view isKindOfClass:cls]) return YES;
+    return NO;
+}
+
+// 信息视图上的参与者挂法不一：直接 user/guest，或藏在 viewModel/model 里。
+static id PKInfoParticipant(UIView *info) {
+    // 1.0.52 回参与者时把信息视图/viewModel 上的房间与主播字段一并带上，
+    // 否则跨房主播只剩 user 本体、被判同房共用人数。
+    for (NSString *key in @[@"user", @"guest", @"participant", @"linkmicUser", @"anchor", @"guestUser"]) {
+        id value = DyyinLiveRoomValue(info, key);
+        if (!value) continue;
+        if (DyyinSeatParticipantID(value)) return PKMergedParticipant(value, @[value, info]);
+        if (DyyinSeatParticipantID(@{@"user": value}))
+            return PKMergedParticipant(@{@"user": value}, @[info, @{@"user": value}]);
+    }
+    for (NSString *key in @[@"viewModel", @"bigPartyViewModel", @"guestInfoViewModel", @"model", @"data",
+                             @"infoModel", @"guestModel", @"seatModel", @"linkmicModel", @"guestInfo"]) {
+        id holder = DyyinLiveRoomValue(info, key);
+        if (!holder || holder == info) continue;
+        if (DyyinSeatParticipantID(holder)) return PKMergedParticipant(holder, @[holder, info]);
+        for (NSString *inner in @[@"user", @"guest", @"participant", @"linkmicUser", @"userModel",
+                                   @"guestUser", @"anchorUser", @"anchor", @"owner"]) {
+            id value = DyyinLiveRoomValue(holder, inner);
+            if (!value) continue;
+            if (DyyinSeatParticipantID(value)) return PKMergedParticipant(value, @[value, holder, info]);
+            if (DyyinSeatParticipantID(@{@"user": value}))
+                return PKMergedParticipant(@{@"user": value}, @[holder, info, @{@"user": value}]);
+        }
+    }
+    // 1.0.50 小格信息视图可能只挂 uid/linkmic id，不挂完整参与者。
+    for (NSString *key in @[@"userID", @"uid", @"guestID", @"guestId", @"anchorID",
+                             @"linkmicIdStr", @"linkmicID", @"linkmicId"]) {
+        id value = DyyinLiveRoomValue(info, key);
+        if (value && DyyinSeatParticipantID(@{@"userID": value}))
+            return PKMergedParticipant(@{@"userID": value}, @[info, @{@"userID": value}]);
+        id holder = DyyinLiveRoomValue(info, @"viewModel") ?: DyyinLiveRoomValue(info, @"bigPartyViewModel");
+        value = DyyinLiveRoomValue(holder, key);
+        if (value && DyyinSeatParticipantID(@{@"userID": value}))
+            return PKMergedParticipant(@{@"userID": value}, @[holder ?: NSNull.null, info, @{@"userID": value}]);
+    }
+    return nil;
+}
+
 static NSArray<UIView *> *PKCollectInfoViews(UIView *root) {
-    Class type = NSClassFromString(@"IESLiveMultiLinkerInfoView");
-    Class mediaType = NSClassFromString(@"IESLiveMediaMultiLinkerInfoView");
-    if ((!type && !mediaType) || !root) return @[];
+    if (!root) return @[];
     NSMutableArray *found = [NSMutableArray new];
     NSMutableArray *pending = [NSMutableArray arrayWithObject:root];
-    while (pending.count) {
+    // 1.0.50 直播间视图树很大，4000 预算常在走到下面小格前耗尽；
+    // 放宽预算，且信息视图内部可能嵌套小格信息视图，一并往下找。
+    NSUInteger budget = 16000;
+    while (pending.count && budget--) {
         UIView *view = pending.lastObject;
         [pending removeLastObject];
         if (view.hidden || view.alpha < .05) continue;
-        if ([view isKindOfClass:type] || [view isKindOfClass:mediaType]) [found addObject:view];
-        else [pending addObjectsFromArray:view.subviews];
+        if (PKIsInfoView(view)) [found addObject:view];
+        [pending addObjectsFromArray:view.subviews];
     }
     return found;
 }
 
 static UIView *PKMatchingInfo(NSArray *views, id provider, UIView *root, NSString *roomID, NSString *uid, NSString *link) {
     UIView *match = nil;
-    Class type = NSClassFromString(@"IESLiveMultiLinkerInfoView");
-    Class mediaType = NSClassFromString(@"IESLiveMediaMultiLinkerInfoView");
     for (UIView *view in views) {
-        if ((![view isKindOfClass:type] && ![view isKindOfClass:mediaType]) || view.bounds.size.width < 50 || view.bounds.size.height < 40 || !PKVisible(view,root)) continue;
+        // 小格信息视图可能只是底部昵称条（高 <40），尺寸门槛放宽，认人仍靠 uid/link 核对。
+        if (!PKIsInfoView(view) || view.bounds.size.width < 40 || view.bounds.size.height < 16 || !PKVisible(view,root)) continue;
         id host = DyyinLiveRoomValue(view,@"provider");
         if (host && host != provider && !PKCurrentProvider(host,roomID)) continue;
-        id guest = DyyinLiveRoomValue(view,@"user") ?: DyyinLiveRoomValue(view,@"guest");
+        id guest = PKInfoParticipant(view);
         NSString *guestUID = DyyinSeatParticipantID(guest);
-        if (!guestUID && guest) {
-            if (DyyinLiveRoomValue(guest,@"user")) continue;
-            guestUID = DyyinSeatParticipantID(@{@"user":guest});
-        }
         NSString *guestLink = PKLinkID(guest) ?: PKLinkID(view);
         if ((guestUID && ![guestUID isEqual:uid]) || (guestLink && link && ![guestLink isEqual:link])) continue;
         if (![guestUID isEqual:uid] && !(link && [guestLink isEqual:link])) continue;
@@ -127,6 +232,23 @@ static UIView *PKMatchingInfo(NSArray *views, id provider, UIView *root, NSStrin
         match = view;
     }
     return match;
+}
+
+// 信息视图若只是昵称条，胶囊塞不进去：向上找整格大小的祖先当席位
+// （小格约 98x110，父级可能还是条状 stack，再上一层才是整格）。
+static UIView *PKSeatForInfo(UIView *info, UIView *root, CGRect *bounds) {
+    *bounds = info.bounds;
+    if (info.bounds.size.height >= 60) return info;
+    UIView *node = info.superview;
+    for (NSUInteger depth = 0; node && node != root && depth < 4; depth++, node = node.superview) {
+        if (node.bounds.size.height >= 60 && node.bounds.size.height <= 420 &&
+            node.bounds.size.width >= 50 && node.bounds.size.width <= root.bounds.size.width * .65 &&
+            PKVisible(node, root)) {
+            *bounds = node.bounds;
+            return node;
+        }
+    }
+    return info;
 }
 
 static CGRect PKAnchorRegion(NSDictionary *frames, NSString *uid, UIView *media) {
@@ -141,10 +263,13 @@ static CGRect PKAnchorRegion(NSDictionary *frames, NSString *uid, UIView *media)
 
 static void PKVisitProviderParticipant(id provider, id nativeUser, BOOL primary, id room, UIView *root, PKInfoViews infoViews, DyyinSeatPKVisitor emit) {
     NSString *roomID = DyyinSeatRoomID(room);
+    if (nativeUser && !DyyinSeatParticipantID(nativeUser) &&
+        DyyinSeatParticipantID(@{@"user":nativeUser})) nativeUser=@{@"user":nativeUser};
     id participant=PKParticipant(nativeUser,primary,roomID);
     NSString *uid=DyyinSeatParticipantID(participant);
     NSString *reason=nil;
-    if (!uid || !DyyinSeatCandidateRoomReason(participant,room,roomID,&reason)) {
+    if (!uid || (!DyyinSeatCandidateRoomReason(participant,room,roomID,&reason) &&
+                 !DyyinSeatParticipantIsSameRoom(participant,room,roomID))) {
 
         return;
     }
@@ -194,7 +319,11 @@ static void PKVisitProviderParticipant(id provider, id nativeUser, BOOL primary,
              emit(media,score,name,participant,bounds,nil); return;
         }
     }
-    if (info) {  emit(info,score,name,participant,info.bounds,nil); return; }
+    if (info) {
+        CGRect seatBounds;
+        UIView *seat = PKSeatForInfo(info, root, &seatBounds);
+        emit(seat,score,name,participant,seatBounds,nil); return;
+    }
 
 }
 
@@ -216,10 +345,13 @@ static void PKVisitProvider(id provider, UIView *root, NSString *roomID, PKInfoV
     id mapped=DyyinLiveRoomValue(provider,@"infoViewsMap");
     if ([mapped isKindOfClass:NSDictionary.class] && [mapped count]<=64) {
         for (UIView *view in [mapped allValues]) {
-            if (![view isKindOfClass:NSClassFromString(@"IESLiveMediaMultiLinkerInfoView")] || !PKVisible(view,root) ||
-                DyyinLiveRoomValue(view,@"provider")!=provider) continue;
-            id user=DyyinLiveRoomValue(view,@"user");
-            if (user && DyyinSeatParticipantID(user)) [users addObject:user];
+            // 1.0.48 多人格信息视图各类都收（含 BigParty 小格），
+            // 参与者挂法不一，统一走 PKInfoParticipant。
+            if (!PKIsInfoView(view) || !PKVisible(view,root)) continue;
+            id host=DyyinLiveRoomValue(view,@"provider");
+            if (host && host!=provider && !PKCurrentProvider(host,roomID)) continue;
+            id user=PKInfoParticipant(view);
+            if (user) [users addObject:user];
         }
     }
 
@@ -329,7 +461,13 @@ void DyyinSeatPKEnumerate(UIViewController *owner, NSString *viewingRoomID, Dyyi
         if (!visibleInfos) visibleInfos = PKCollectInfoViews(root);
         return visibleInfos;
     };
-    for (id fragment in providers) PKVisitProvider(fragment,root,viewingRoomID,infoViews,emit);
+    NSMutableSet<NSString *> *emittedUIDs=[NSMutableSet new];
+    DyyinSeatPKVisitor countingEmit=^(UIView *seat,UIView *gift,UIView *name,id participant,CGRect bounds,NSArray<UIView *> *avoid){
+        NSString *uid=DyyinSeatParticipantID(participant);
+        if (uid) [emittedUIDs addObject:uid];
+        emit(seat,gift,name,participant,bounds,avoid);
+    };
+    for (id fragment in providers) PKVisitProvider(fragment,root,viewingRoomID,infoViews,countingEmit);
     id currentList = nil;
     NSMutableSet *components = [NSMutableSet setWithArray:PKScoreComponents.allObjects ?: @[]];
     Class scoreClass = NSClassFromString(@"IESLivePKComponentInteractScore");
@@ -344,10 +482,30 @@ void DyyinSeatPKEnumerate(UIViewController *owner, NSString *viewingRoomID, Dyyi
         currentList = PKView(DyyinLiveRoomValue(plugin, @"guestInstance"), @"pkGuestListView");
     }
 
-    for (id component in components) PKVisitPair(component, root, viewingRoomID, infoViews, emit);
-    if (currentList) PKVisitList(currentList, root, viewingRoomID, YES, emit);
+    for (id component in components) PKVisitPair(component, root, viewingRoomID, infoViews, countingEmit);
+    if (currentList) PKVisitList(currentList, root, viewingRoomID, YES, countingEmit);
     for (UIView *list in PKGuestLists.allObjects)
-        if (list != currentList) PKVisitList(list, root, viewingRoomID, NO, emit);
+        if (list != currentList) PKVisitList(list, root, viewingRoomID, NO, countingEmit);
+    // 1.0.48 兜底常开：旧逻辑 emitted<3 才扫，但 emitted 数的是重复上报
+    // （多个 provider 重复报上面两大格就凑满 3），下面小格永远扫不到。
+    // 改为每轮都扫画面信息视图逐格认人，已上报 uid 跳过；同房/跨房
+    // 判定仍在 SeatAudience 门控，这里只负责把每格参与者交出去。
+    for (UIView *info in infoViews()) {
+        if (!PKVisible(info,root) || info.bounds.size.width < 40 || info.bounds.size.height < 16) continue;
+        id participant=PKInfoParticipant(info);
+        NSString *uid=DyyinSeatParticipantID(participant);
+        if (!uid || [emittedUIDs containsObject:uid]) continue;
+        if ([DyyinLiveRoomValue(info,@"isPreView") boolValue] ||
+            [DyyinLiveRoomValue(info,@"isConnecting") boolValue]) continue;
+        UIView *score=PKView(info,@"scoreView"), *name=PKView(info,@"nameLabel");
+        if ([info isKindOfClass:NSClassFromString(@"IESLiveMediaMultiLinkerInfoView")]) {
+            UIView *focus=PKView(info,@"focusProfileView");
+            name=PKVisible(focus,root) ? focus : PKView(info,@"profileView");
+        }
+        CGRect bounds;
+        UIView *seat=PKSeatForInfo(info,root,&bounds);
+        countingEmit(seat,score,name,participant,bounds,nil);
+    }
 }
 
 static void PKTrack(id object, NSHashTable *table, BOOL remove) {

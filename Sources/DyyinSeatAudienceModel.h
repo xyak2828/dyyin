@@ -9,6 +9,7 @@ FOUNDATION_EXPORT NSString *DyyinSeatParticipantID(id participant);
 FOUNDATION_EXPORT id DyyinSeatProviderContainer(id seatProviderView);
 FOUNDATION_EXPORT NSString *DyyinSeatCandidateRoom(id participant, id viewingRoom, NSString *viewingRoomID);
 FOUNDATION_EXPORT NSString *DyyinSeatCandidateRoomReason(id participant, id viewingRoom, NSString *viewingRoomID, NSString **reason);
+FOUNDATION_EXPORT BOOL DyyinSeatParticipantIsSameRoom(id participant, id viewingRoom, NSString *viewingRoomID);
 
 FOUNDATION_EXPORT BOOL DyyinSeatRoomIsLive(id room, BOOL visibleOwner);
 FOUNDATION_EXPORT BOOL DyyinSeatRoomEnded(id room);
@@ -24,6 +25,8 @@ FOUNDATION_EXPORT NSString *DyyinSeatFormatCount(NSString *value, BOOL compact);
 - (void)observeRoom:(id)model visibleOwner:(BOOL)own at:(NSTimeInterval)now;
 - (NSString *)textAt:(NSTimeInterval)now;
 @property(nonatomic) NSTimeInterval refreshInterval;
+@property(nonatomic, copy, readonly) NSString *countSource;
+- (NSTimeInterval)countAgeAt:(NSTimeInterval)now;
 - (BOOL)readyAt:(NSTimeInterval)now;
 - (void)begin:(id)request at:(NSTimeInterval)now;
 - (BOOL)finish:(id)request room:(id)room error:(id)error at:(NSTimeInterval)now;

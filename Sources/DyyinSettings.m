@@ -916,19 +916,23 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     } else if ([self.page isEqualToString:@"shareParser"]) {
         self.title=@"作品解析";
         self.sections=@[
-            DyyinSection(@"分享栏按钮",@"关闭开关可隐藏对应按钮，长按任意一行拖动排序，修改立即生效。开启解析按钮后，“解析作品”也可参与排序。",@[
+            DyyinSection(@"分享栏按钮",@"关闭开关可隐藏对应按钮，长按任意一行拖动排序，修改立即生效。“解析作品”与“原画播放”都可参与排序。",@[
                 DyyinRow(@"配置分享栏按钮",@"长按拖动排序 · 开关控制显示 · 可添加自定义名称",@"action",@"shareParser.hiddenTitles",@"text.alignleft"),
-                DyyinRow(@"显示解析按钮",@"与原生分享按钮并列显示",@"switch",@"shareParser.showParserButton",@"sparkles.rectangle.stack.fill")]),
+                DyyinRow(@"显示解析按钮",@"与原生分享按钮并列显示",@"switch",@"shareParser.showParserButton",@"sparkles.rectangle.stack.fill"),
+                DyyinRow(@"显示原画按钮",@"分享栏点按弹画质选档面板 · 默认显示",@"switch",@"shareParser.showOriginalButton",@"play.rectangle")]),
+            DyyinSection(@"原画播放",@"开启后自动挑当前视频真正原画档（分辨率→帧率→码率最高）并用原画源地址直接换源播放，不只改码率标记；分享栏「原画播放」点按弹选档面板，可手动选任意一档。新源就绪后先 seek 到原生当前进度并校验实际时间对齐才揭示，不从头播、画面声音与进度条一致，揭示后持续对齐纠偏；多地址逐个重试，失败保持原画面原画质；划到下一条自动撤下原画源、恢复原生画面声音；竖屏视频铺满全屏不露黑边、横屏视频按原比例完整显示不拉满变形；切换后持续校验单声有声（叠层源无音频轨时保留原生声音），不双声也不无声，切回低档同样直接换源；叠层播放时进度条拉动、暂停、倍速都跟随原生；原画诊断会写明卡在哪一步；选档含原画/4K/2K/自适应等全部档位，换源后校验实际出帧分辨率与目标档相符才算成功，不只看码率。普通视频本身没有更高档时提升不大。",@[
+                DyyinRow(@"原画播放",@"原画源直接换源 · 分片竞速验证 · 失败自动恢复",@"switch",@"shareParser.originalPlayback",@"play.rectangle.fill"),
+                DyyinRow(@"原画诊断（最近一次）",DyyinString(@"shareParser.originalDiag").length?DyyinString(@"shareParser.originalDiag"):@"暂无：开启后播放一条视频，再回来刷新本页",@"info",@"shareParser.originalDiag",@"stethoscope")]),
             DyyinSection(@"分享防误建群", @"默认关闭。开启后，在分享栏多选联系人私信时移除“建群并发送”，保留原生“分别发送”并使用完整按钮宽度。多人私信、已有群聊以及个人与群混选仍按所选对象正常发送；不修改收件人、附言或其他建群入口。修改后重新打开分享栏生效。", @[
                 DyyinRow(@"分享防误建群", @"移除建群按钮，原“分别发送”铺满整行", @"switch", @"share.hideCreateGroup", @"person.2.slash")]),
-            DyyinSection(@"解析接口",@"普通作品需先设置自定义接口，清空后停止请求。请填写以 url= 结尾的接口地址，作品链接会自动编码附加。",@[
-                DyyinRow(@"自定义解析接口",DyyinString(@"shareParser.endpoint").length?@"已设置自定义接口 · 点击修改或清空":@"未设置 · 点击填写",@"action",@"shareParser.endpoint",@"link")]),
+            DyyinSection(@"解析接口",@"公开源码不含默认接口，请填写自定义接口。任意自定义接口均可：地址以 url= 结尾、带 {url} 占位或只填基址都行，作品链接会自动编码附加；返回格式自动识别，不必按固定字段。",@[
+                DyyinRow(@"自定义解析接口",DyyinString(@"shareParser.endpoint").length?@"已设置自定义接口 · 点击修改或清空":@"留空 · 未配置接口，点击填写自定义接口",@"action",@"shareParser.endpoint",@"link")]),
             DyyinSection(@"弹窗外观",@"三种样式均适配深浅色；宽度、最大高度调整时，文字、胶囊、头像和间距同步适配。内容较少自动收紧，内容较多可滚动；不透明度仅调整背景，保持文字清晰。",@[
                 DyyinOptions(@"弹窗样式",@"shareParser.style",@[@"彩色胶囊",@"简洁描边",@"柔和浮层"],@[@0,@1,@2]),
                 DyyinRange(@"弹窗宽度",@"shareParser.width",.72,.94,@"%"),DyyinRange(@"弹窗最大高度",@"shareParser.height",.65,.95,@"%"),DyyinRange(@"弹窗不透明度",@"shareParser.opacity",.65,1,@"%")]),
             DyyinSection(@"自定义显示内容",@"日常作品仅使用客户端已有资料。无有效返回值时自动隐藏对应信息。开始下载后自动收起弹窗，下载继续进行，可继续浏览视频。",@[
                 DyyinRow(@"显示作者",@"头像与抖音名称居中，点按名称复制",@"switch",@"shareParser.showAuthor",@"person"),DyyinRow(@"显示作者头像",@"补取作者大图，点击直接保存，Toast显示实际尺寸并轻震动",@"switch",@"shareParser.showAvatar",@"person.crop.circle"),
-                DyyinRow(@"显示作品媒体",@"点按胶囊复制 URL，使用按钮保存原画；视频显示可用的大小与帧率，实况不显示大小",@"switch",@"shareParser.showVideo",@"photo.on.rectangle"),
+                DyyinRow(@"显示作品媒体",@"视频原画点进去可选画质下载或复制 URL；图片/实况点按胶囊复制 URL、按钮保存原画",@"switch",@"shareParser.showVideo",@"photo.on.rectangle"),
                 DyyinRow(@"显示作品文案",@"点按文案复制",@"switch",@"shareParser.showCaption",@"text.alignleft"),DyyinRow(@"显示作品播放量",@"默认简写播放量，点按切换精确数值",@"switch",@"shareParser.showViews",@"eye"),
                 DyyinRow(@"显示点赞数",@"点按复制点赞数",@"switch",@"shareParser.showLikes",@"heart"),
                 DyyinRow(@"显示评论数",@"点按复制评论数",@"switch",@"shareParser.showComments",@"bubble.right"),
@@ -948,11 +952,12 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
         self.title = @"连线主播人数";
         self.sections = @[
             DyyinSection(@"在线人数", @"进入 PK 或多人跨房连线后，各位主播的在线人数显示在对应画面内。", @[
-                DyyinRow(@"显示各房在线人数", @"在每位远端主播画面中显示其房间人数，支持双人及多人 PK", @"switch", @"seatAudience.enabled", @"person.2.fill"),
+                DyyinRow(@"显示各房在线人数", @"每格显示在线人数：跨房各算各房，多人连线/聊天室同房每格显示本房人数", @"switch", @"seatAudience.enabled", @"person.2.fill"),
                 DyyinRange(@"人数刷新间隔", @"seatAudience.refresh", 2, 10, @"秒"),
                 DyyinOptions(@"人数格式", @"liveInfo.countFormat", @[@"简洁 · 1.2万", @"完整 · 12345"], @[@"compact", @"exact"]),
                 DyyinRow(@"纯数字显示", @"隐藏人数前的“在线”", @"switch", @"seatAudience.digitsOnly", @"number"),
-                DyyinRow(@"人数口径", @"当前主播、普通观众连麦和空席不显示。沿用各房间在线数或官方约数，无数据或直播已结束时隐藏。", @"warning", @"seatAudience.scope", @"info.circle")]),
+                DyyinRow(@"人数口径", @"多人格（3 格及以上）每格都显示，含主播与同房嘉宾；双人/普通连麦仍只显示远端主播。沿用各房间在线数或官方约数，无数据或直播已结束时隐藏。", @"warning", @"seatAudience.scope", @"info.circle"),
+                DyyinRow(@"连线诊断（最近一次）", DyyinString(@"seatAudience.diag").length ? DyyinString(@"seatAudience.diag") : @"暂无：开启后进入多人连线停留几秒，再回来刷新本页", @"info", @"seatAudience.diag", @"stethoscope")]),
             DyyinSection(@"胶囊外观", @"首选位置放不下时，自动尝试席位内的其他位置。", @[
                 DyyinOptions(@"画面内位置", @"seatAudience.position", @[@"左上角", @"左下角", @"右上角", @"右下角"], @[@"topLeft", @"bottomLeft", @"topRight", @"bottomRight"]),
                 DyyinRange(@"胶囊大小", @"seatAudience.scale", .75, 1.5, @"%"),
@@ -2632,7 +2637,7 @@ static UIImage *DyyinUITiledIcon(NSString *symbol, UIColor *tint) {
     if ([key isEqualToString:@"fans.anchorClub"]) { DyyinPresentController(self,DyyinAnchorClubController()); return; }
     if ([key isEqualToString:@"fans.levelStyle"]) { DyyinPresentFansLevelStyle(self); return; }
     if ([key isEqualToString:@"shareParser.hiddenTitles"]){DyyinPresentController(self,DyyinShareTextEditorController(key));return;}
-    if ([key isEqualToString:@"shareParser.endpoint"]){UIAlertController *alert=[UIAlertController alertControllerWithTitle:@"自定义解析接口" message:@"留空停止解析普通作品；接口基址需以 url= 结尾，作品链接会自动编码附加。" preferredStyle:UIAlertControllerStyleAlert];[alert addTextFieldWithConfigurationHandler:^(UITextField *f){f.text=DyyinString(key);f.placeholder=@"https://example/api?url=";f.autocorrectionType=UITextAutocorrectionTypeNo;f.keyboardType=UIKeyboardTypeURL;}];[alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];[alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction*a){NSString*v=[alert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];DyyinSet(key,v);[self refresh];}]];[self presentViewController:alert animated:YES completion:nil];return;}
+    if ([key isEqualToString:@"shareParser.endpoint"]){UIAlertController *alert=[UIAlertController alertControllerWithTitle:@"自定义解析接口" message:@"公开源码不含默认接口，请填写自定义接口。任意接口均可：以 url= 结尾、带 {url} 占位或只填基址都行，作品链接会自动编码附加；返回的 JSON/纯文本链接会自动识别。" preferredStyle:UIAlertControllerStyleAlert];[alert addTextFieldWithConfigurationHandler:^(UITextField *f){f.text=DyyinString(key);f.placeholder=@"填写自定义解析接口";f.autocorrectionType=UITextAutocorrectionTypeNo;f.keyboardType=UIKeyboardTypeURL;}];[alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];[alert addAction:[UIAlertAction actionWithTitle:@"保存" style:UIAlertActionStyleDefault handler:^(__unused UIAlertAction*a){NSString*v=[alert.textFields.firstObject.text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];DyyinSet(key,v);[self refresh];}]];[self presentViewController:alert animated:YES completion:nil];return;}
     if ([key isEqualToString:@"account.openSwitcher"]) { DyyinPresentAccountSwitcher(self); return; }
     if ([key isEqualToString:@"liveEntries.resetPosition"]) { DyyinResetLiveEntryPositions(); DyyinSuccessToast(@"已恢复悬浮入口位置"); return; }
     if ([kind isEqual:@"entryAppearance"]) {

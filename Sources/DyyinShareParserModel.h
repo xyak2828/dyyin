@@ -2,6 +2,7 @@
 #import <Foundation/Foundation.h>
 
 FOUNDATION_EXPORT NSDictionary *DyyinShareParserMappedResult(id json, NSString *sourceURL);
+FOUNDATION_EXPORT NSString *DyyinShareParserErrorMessage(id json);
 FOUNDATION_EXPORT NSDictionary *DyyinShareParserApplyingPostMetadata(NSDictionary *result, id aweme);
 FOUNDATION_EXPORT NSArray<NSString *> *DyyinShareParserAvatarURLs(NSDictionary *result, BOOL original);
 FOUNDATION_EXPORT NSDictionary *DyyinShareParserAvatarProfileResult(NSDictionary *result, id response);

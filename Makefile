@@ -4,7 +4,7 @@ THEOS ?= $(HOME)/theos
 export THEOS_PACKAGE_SCHEME = rootless
 export DEBUG = 0
 FINALPACKAGE = 1
-PACKAGE_VERSION = 1.0.46
+PACKAGE_VERSION = 1.0.81
 INSTALL_TARGET_PROCESSES = Aweme
 
 export DYYIN_BUILD_TIME := $(if $(DYYIN_BUILD_TIME),$(DYYIN_BUILD_TIME),$(shell TZ=Asia/Shanghai date '+%Y-%m-%d %H:%M:%S'))
